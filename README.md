@@ -6,6 +6,10 @@ Android-Rennspiel: 402 Meter Beschleunigung, nachts, in fünf Schweizer Städten
 - Aufbau: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Quellen und Lizenzen: [docs/CREDITS.md](docs/CREDITS.md)
 
+## Installieren
+
+Die signierte App für Android ab Version 10: [release/neon402-1.1.1.apk](release/neon402-1.1.1.apk) (64 MB).
+
 ## Entwickeln
 
     npm install
