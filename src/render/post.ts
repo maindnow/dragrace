@@ -137,8 +137,9 @@ void main(){
   #else
     c=S(u);
     #ifdef SHARP
-      vec3 n4=S(u+vec2(uPx.x,0.))+S(u-vec2(uPx.x,0.))+S(u+vec2(0.,uPx.y))+S(u-vec2(0.,uPx.y));
-      vec3 lo=c/(1.+c), ln=n4*.25; ln/=1.+ln; vec3 sh=clamp(lo+(lo-ln)*.38,0.,.995); c=sh/(1.-sh);
+      vec3 e=S(u+vec2(uPx.x,0.)),f=S(u-vec2(uPx.x,0.)),g4=S(u+vec2(0.,uPx.y)),h=S(u-vec2(0.,uPx.y));
+      vec3 lo=c/(1.+c), ln=(e+f+g4+h)*.25; ln/=1.+ln; vec3 a=max(max(e,f),max(g4,h)), b=min(min(e,f),min(g4,h));   // never brighter or darker than the neighbours: no dotted hairlines
+      vec3 sh=clamp(lo+(lo-ln)*.38,min(lo,b/(1.+b)),min(max(lo,a/(1.+a)),.995)); c=sh/(1.-sh);
     #endif
   #endif
   #ifdef AO

@@ -94,7 +94,7 @@ export class View implements ViewApi {
     try {
       if (this.ad.commit()) this.stale = true; await this.clearStage((p) => /garage_floor|concrete_wall|brick|shutter|fx\/|neon402/.test(p));
       const g = new Garage(this.assets, this.renderer, this.preset, this.tex.noise); this.garage = g; this.scene.add(g.group); this.camera.far = 60; await Promise.all([g.build(), this.car(1, null), this.car(0, car)]);
-      this.assets.releaseCars([car.carId]); g.bake(); this.poseGarage(); await this.rebuildEnv('garage', new THREE.Vector3(0, 1.1, -0.6), 40); this.post.applyLook(this.look(g.look)); this.gcam.jump(); this.mode = 'garage'; await this.warm();
+      this.assets.releaseCars([car.carId]); g.bake(); this.poseGarage(); if (g.studio) g.studio.visible = false; await this.rebuildEnv('garage', new THREE.Vector3(0, 1.1, -0.6), 40); if (g.studio) g.studio.visible = true; G.uEnvP.value.z = 1.5; this.post.applyLook(this.look(g.look)); this.gcam.jump(); this.mode = 'garage'; await this.warm();
     } finally { this.busy--; }
   }
   private look(l: Garage['look']) { return on('grade') ? l : { ...l, contrast: 1, saturation: 1, lift: new THREE.Vector3(), gain: new THREE.Vector3(1, 1, 1), shadowTint: new THREE.Vector3(), highTint: new THREE.Vector3(1, 1, 1), vignette: 0, grain: 0 }; }

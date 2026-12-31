@@ -43,3 +43,16 @@ python3 render.py $NEON_SCRATCH/raw/kumotori.glb out.png --views f34,r34 --set s
 
 Seat and steering wheel are adapted from "Car Concept" by Eric Chadwick, © Darmstadt Graphics Group GmbH, CC BY 4.0,
 <https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept>. Logos were removed. See `docs/CREDITS.md`.
+
+## Panel-Modellierung (`panel/`, Prototyp `kumotori`)
+
+Alternative zum impliziten Feld: Merkmalslinien → glatte Flächen → Bleche mit Fugen.
+
+- `surf.py` Fläche aus umlaufenden Linien (`Ring`, `Shell`), Haube und Dach als Höhenfeld (`Top`, `Plate`)
+- `sheet.py` `Cutter`: schneidet Bleche aus der Fläche (Fuge, Fase, Falz, dunkler Hintergrund) und vernetzt sie
+- `kit.py` Spiegelung, Reduktion, Platzhalter für Tuningteile, LOD · `details.py` Lampen, Gitter, Spiegel, Wischer
+- `kumotori_shape.py` Linien des Autos · `kumotori.py`, `kumotori_details.py` Bleche und Anbauteile
+- `quick.py` schnelle Vorschau (embree), `preview.py` Clay- und Zebra-Render mit Blender, Kameras in `views.py`
+
+`python3 panel/kumotori.py raw` schreibt nur `$NEON_SCRATCH/raw/kumotori.glb`; ohne `raw` folgen Reduktion, AO, LOD und Export.
+Die Tuningteile 1–3 sind grobe Kopien der Serienteile, `part_wide_1` nur eine schmale Lippe.

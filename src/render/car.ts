@@ -58,7 +58,27 @@ function merge(ps: Piece[]): THREE.BufferGeometry {
 interface Parsed { front: THREE.Matrix4; nodes: Record<string, THREE.Vector3>; wheel: { r: number; w: number; pos: THREE.Vector3 }[]; pieces: { slot: PartSlot | null; n: number; p: Piece }[]; foreign: boolean }
 const parsedCache = new WeakMap<GLTF, Parsed>();
 
-function parseCar(g: GLTF): Parsed {
+/**
+ * Windscreen and rear window are modelled as opaque GlassDark with a sheet of the cabin lining right behind them, although seats, wheel and dash exist.
+ * Full model only: the panes become real glass and the lining behind them is cut out. Models with real `Glass` screens are left alone.
+ */
+function openScreens(pieces: Parsed['pieces']) {
+  const panes = pieces.filter((q) => q.p.id === ID.GlassDark), G: number[] = [];
+  const at = (p: Piece, i: number) => _v.fromBufferAttribute(p.geo.attributes.position as THREE.BufferAttribute, i).applyMatrix4(p.m);
+  for (const { p } of panes) { _nm.getNormalMatrix(p.m); for (let i = 0; i < p.geo.attributes.position.count; i++) { at(p, i); _n.fromBufferAttribute(p.geo.attributes.normal as THREE.BufferAttribute, i).applyMatrix3(_nm).normalize(); G.push(_v.x, _v.y, _v.z, _n.x, _n.y, _n.z); } p.id = ID.Glass; }
+  if (!G.length) return; let y0 = 9; for (let i = 1; i < G.length; i += 6) y0 = Math.min(y0, G[i]);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), N = new THREE.Vector3(), near = (v: THREE.Vector3) => { for (let i = 0; i < G.length; i += 6) { const x = v.x - G[i], y = v.y - G[i + 1], z = v.z - G[i + 2]; if (x * x + y * y + z * z < 0.0036 && Math.abs(N.x * G[i + 3] + N.y * G[i + 4] + N.z * G[i + 5]) > 0.8) return true; } return false; };
+  for (const { p } of pieces) {
+    const I = p.geo.index; if (p.id !== ID.Interior || !I) continue; const keep: number[] = [];
+    for (let i = 0; i < I.count; i += 3) {
+      const k = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; a.copy(at(p, k[0])); b.copy(at(p, k[1])); c.copy(at(p, k[2]));
+      if (Math.max(a.y, b.y, c.y) > y0) { N.copy(b).sub(a).cross(_v.copy(c).sub(a)).normalize(); if (near(a) || near(b) || near(c) || near(_v.copy(a).add(b).add(c).divideScalar(3))) continue; }
+      keep.push(...k);
+    }
+    if (keep.length < I.count) { const g = new THREE.BufferGeometry(); for (const n in p.geo.attributes) g.setAttribute(n, p.geo.attributes[n]); g.setIndex(keep); p.geo = g; }
+  }
+}
+function parseCar(g: GLTF, full = false): Parsed {
   const hit = parsedCache.get(g); if (hit) return hit;
   const root = g.scene; root.updateMatrixWorld(true);
   const foreign = !root.getObjectByName('wheel_FL') && !root.getObjectByName('body') && !!root.getObjectByName('WheelFrontL');
@@ -80,6 +100,7 @@ function parseCar(g: GLTF): Parsed {
     w.sort((a, b) => a.pos.z - b.pos.z || a.pos.x - b.pos.x); const f = w.slice(0, 2).sort((a, b) => a.pos.x - b.pos.x), r = w.slice(2).sort((a, b) => a.pos.x - b.pos.x); out.wheel = [f[0], f[1], r[0], r[1]];
     const y = f[0].pos.y - f[0].r, zc = (f[0].pos.z + r[0].pos.z) / 2; const sh = new THREE.Matrix4().makeTranslation(0, -y, -zc); for (const p of out.pieces) p.p.m.premultiply(sh); for (const q of out.wheel) q.pos.applyMatrix4(sh);
   }
+  if (full && !foreign) openScreens(out.pieces);
   for (let i = 0; i < 4; i++) out.wheel[i] ??= { r: 0.33, w: 0.24, pos: new THREE.Vector3(i & 1 ? 0.78 : -0.78, 0.33, i < 2 ? -1.32 : 1.32) };
   parsedCache.set(g, out); return out;
 }
@@ -147,7 +168,7 @@ export class CarRig {
     const needGeo = gk !== this.geoKey, needWheel = wk !== this.wheelKey;
     if (needGeo || needWheel) {
       const [hi, lod, wh] = await Promise.all([this.assets.car(v.carId, false), needGeo ? this.assets.car(v.carId, true) : null, this.assets.wheels()]);
-      const P = hi ? parseCar(hi) : null;
+      const P = hi ? parseCar(hi, true) : null;
       if (needGeo) {
         this.geoKey = gk; this.clear(this.hi); this.clear(this.lo);
         if (P) { /* copy: the parsed model is cached */ this.wheels = P.wheel.map((w) => ({ ...w, pos: w.pos.clone() })); this.fitWide(hi!.scene, v); this.nodes = P.nodes; this.hi = this.build(P, v, false); this.makeDriver(P); if (lod) this.lo = this.build(parseCar(lod), v, true); } else this.hi = this.placeholder();

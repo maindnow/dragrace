@@ -39,6 +39,8 @@ export const G = {
   uStripXf: { value: v4(80, 1 / 840, 24, 11) },           // z0, 1/len, wall height, half width
   uStripUp: { value: v4(8, 12, 1, 0) },                   // plane y, half width, gain, on
   uBoxMin: { value: v4() }, uBoxMax: { value: v3() }, uBoxPos: { value: v3() }, // garage probe box, min.w = on
+  /** garage light rig, mirrored in x: A = two strips under the ceiling (x, y, half width, half length), B = light wall on each side (x, lower edge, upper edge, half length) */
+  uRigA: { value: v4(1.5, 4, 0.1, 7) }, uRigB: { value: v4(4.4, 0, 2.5, 8) }, uRigAc: { value: v3() }, uRigBc: { value: v3() },
   uCarP: { value: [v4(0, 0, 0, 0), v4(0, 0, 0, 0)] },     // x, y, z, on
   uCarD: { value: [v4(0.95, 2.2, 2.2, 1.35), v4(0.95, 2.2, 2.2, 1.35)] }, // half width, front, rear, height
   uHead: { value: [v3(), v3()] },
@@ -102,7 +104,7 @@ uniform vec3 uKeyDir, uKeyCol;
 uniform highp sampler2DShadow uShMap; uniform mat4 uShMat; uniform vec4 uShP;
 uniform sampler2D uLightTex; uniform vec4 uLightXf;
 uniform sampler2D uStrip; uniform vec4 uStripXf, uStripUp; uniform sampler2D uGrain;
-uniform vec4 uBoxMin; uniform vec3 uBoxMax, uBoxPos;
+uniform vec4 uBoxMin, uRigA, uRigB; uniform vec3 uBoxMax, uBoxPos, uRigAc, uRigBc;
 uniform vec4 uCarP[2]; uniform vec4 uCarD[2];
 uniform vec3 uHead[2], uNeon[2], uTail[2], uFlash[2];
 uniform vec4 uLs[8]; uniform vec3 uLc[8];
@@ -125,6 +127,21 @@ vec3 stripS(float row, float z, float h, float lod){
   vec2 uv=vec2(x, (row+clamp(h,k,1.-k))/3.);
   return textureLod(uStrip,uv,lod).rgb;
 }
+/**
+ * The studio lights of the garage as exact rectangles instead of probe texels: ray against plane, edges softened by the roughness and the
+ * distance, energy kept. A lacquer therefore shows one ruler-straight line where the 256 px probe drew stairs.
+ */
+float slab(float x,float hw,float w){ return smoothstep(-1.,1.,(x+hw)/w)-smoothstep(-1.,1.,(x-hw)/w); }
+vec3 rig(vec3 P, vec3 R, float r){
+  float k=.004+r*r*1.5; vec3 s=vec3(0.);
+  if(R.y>.02){ float t=(uRigA.y-P.y)/R.y; vec2 U=abs(P.xz+R.xz*t), w=k*t*(1.+abs(R.xz)/R.y);
+    s=uRigAc*slab(U.x-uRigA.x,uRigA.z,w.x)*slab(U.y,uRigA.w,w.y+.5); }
+  float t=(uRigB.x-P.x*sign(R.x))/max(abs(R.x),.02), h=P.y+R.y*t, w=k*t*(1.+abs(R.y)/max(abs(R.x),.02))+.02;
+  // dark at the floor, brightest right below the upper edge: soft gradient on the flank, crisp end on the shoulder
+  float g=SAT((h-uRigB.y)/(uRigB.z-uRigB.y)), nr=smoothstep(-1.5,1.5,cameraPosition.x*sign(R.x));   // full card on the side of the camera, only its bright upper edge beyond the car: a line across bonnet and roof
+  s+=uRigBc*(mix(0.,.04+.96*g*g*g,nr)+slab(h-uRigB.z+.09,.09,w)*mix(1.2,1.6,nr))*smoothstep(uRigB.y-.3-w,uRigB.y+.3+w,h)*smoothstep(-1.,1.,(uRigB.z-h)/w)*slab(P.z+R.z*t,uRigB.w,2.+w);
+  return s;
+}
 /** reflected radiance along R from P: probe cube, plus street panorama with correct parallax */
 vec3 radianceAt(vec3 P, vec3 R, float r){
   vec3 D=R;
@@ -134,6 +151,7 @@ vec3 radianceAt(vec3 P, vec3 R, float r){
     D=P+R*t-uBoxPos;
   }
   vec3 c=textureLod(uEnv, rotY(D), uEnvP.x*r*(2.-r)).rgb*uEnvP.y;
+  if(uBoxMin.w>.5) c+=rig(P,R,r);
   if(uStripUp.w>.5){
     float px=max(abs(R.x),1e-3);
     float t=(uStripXf.w-P.x*sign(R.x))/px; vec3 H=P+R*t;
@@ -165,7 +183,9 @@ vec3 radianceAt(vec3 P, vec3 R, float r){
   return c;
 }
 /** geometric specular anti-aliasing: tight bevels get rougher instead of sparkling */
-float aaR(vec3 N,float r){ vec3 a=dFdx(N),b=dFdy(N); float v=min((dot(a,a)+dot(b,b))*.5,.25); return sqrt(sqrt(min(r*r*r*r+v*.6,1.))); }
+float nVar(vec3 N){ vec3 a=dFdx(N),b=dFdy(N); return min((dot(a,a)+dot(b,b))*.5,.25); }
+float aaV(float v,float r){ return sqrt(sqrt(min(r*r*r*r+v*.6,1.))); }
+float aaR(vec3 N,float r){ return aaV(nVar(N),r); }
 /**
  * One wet surface for everything. por: porosity 0 (metal, car paint, glass, glazed tile) .. 1 (raw concrete, mortar),
  * asphalt .85, pavers and sandstone .75, granite and roof tiles .5. film: damp 0..1, pool: standing water 0..1.
