@@ -76,8 +76,8 @@ export interface EffectiveSpec extends CarSpec {
 const TIRE_MU = [1.0, 1.09, 1.19, 1.3, 1.43, 1.57];
 /** tyre/chassis advantage per car: [stock, with stage-5 tyres] */
 const CAR_GRIP: Record<CarId, [number, number]> = {
-  civra: [1.03, 1.03], camaru: [0.95, 1], rz7: [1, 1], mustero: [1.03, 1.04], lanza: [1, 1],
-  charrok: [0.96, 1.02], suprex: [1.04, 1.04], skyra: [1.06, 1.056], hellion: [1.74, 1.335], aventis: [1.62, 1.0],
+  hibana: [1.03, 1.03], stormjaw: [0.95, 1], kagero: [1, 1], duskrider: [1.03, 1.04], yamori: [1, 1],
+  gravelhorn: [0.96, 1.02], akatombo: [1.04, 1.04], kumotori: [1.06, 1.056], vexhammer: [1.74, 1.335], amagumo: [1.62, 1.0],
 };
 const NITRO_TORQUE = [0, 0.1, 0.15, 0.2, 0.26, 0.32];
 const NITRO_SECONDS = [0, 2.5, 3, 3.5, 4, 4.5];
@@ -230,7 +230,7 @@ export function autoTune(car: Pick<OwnedCar, 'carId' | 'upgrades'>): FineTune {
 }
 
 export function makeOwnedCar(carId: CarId, upgrades: Partial<Upgrades> = {}, visual?: CarVisual, tune?: FineTune): OwnedCar {
-  const id = CAR_IDS.includes(carId) ? carId : 'civra';
+  const id = CAR_IDS.includes(carId) ? carId : 'hibana';
   return {
     carId: id, visual: visual ?? defaultVisual(id), upgrades: cleanUpgrades(upgrades), tune: tune ?? defaultTune(id),
     bestEt: null, topSpeedKmh: 0, races: 0, wins: 0,

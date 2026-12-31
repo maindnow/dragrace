@@ -33,7 +33,7 @@ async function open({ save, noAudio } = {}) {
 const ready = p => p.waitForFunction(() => window.neon402?.ui?.current === 'title' && !window.neon402.ui.loader, null, { timeout: 300000, polling: 200 });
 const setup = (p, patch = {}) => p.evaluate(patch => {
   const g = window.neon402, h = g.ui.host;
-  if (!g.profile.cars.length) { h.buyCar('civra'); }
+  if (!g.profile.cars.length) { h.buyCar('hibana'); }
   g.profile = { ...g.profile, cash: 50000, tutorialDone: true, settings: { ...g.profile.settings, quality: 'low' }, ...patch }; h.updateSettings({ quality: 'low' }); g.ui.show('home');
 }, patch);
 const START = `(o => { const g = window.neon402, rival = structuredClone(g.profile.cars[0]); g.ui.ctx.startRace({ mode: 'quick', track: 'zurich', wet: false, purse: 1000, bet: 0, pinkSlip: false,

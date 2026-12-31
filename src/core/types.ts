@@ -7,9 +7,9 @@
 export const QUARTER_MILE = 402.336;
 export const EIGHTH_MILE = 201.168;
 
-/** Asian tuner scene (civra, rz7, lanza, skyra, suprex, aventis) and American muscle (camaru, mustero, charrok, hellion) */
-export type CarId = 'civra' | 'rz7' | 'lanza' | 'skyra' | 'suprex' | 'aventis' | 'camaru' | 'mustero' | 'charrok' | 'hellion';
-export const CAR_IDS: CarId[] = ['civra', 'camaru', 'rz7', 'mustero', 'lanza', 'charrok', 'suprex', 'skyra', 'hellion', 'aventis'];
+/** Asian tuner scene (hibana, kagero, yamori, kumotori, akatombo, amagumo) and American muscle (stormjaw, duskrider, gravelhorn, vexhammer) */
+export type CarId = 'hibana' | 'kagero' | 'yamori' | 'kumotori' | 'akatombo' | 'amagumo' | 'stormjaw' | 'duskrider' | 'gravelhorn' | 'vexhammer';
+export const CAR_IDS: CarId[] = ['hibana', 'stormjaw', 'kagero', 'duskrider', 'yamori', 'gravelhorn', 'akatombo', 'kumotori', 'vexhammer', 'amagumo'];
 export type CarScene = 'asia' | 'muscle';
 /** closed-off streets in Swiss cities, one per career district */
 export type TrackId = 'zurich' | 'basel' | 'bern' | 'geneva' | 'lausanne';

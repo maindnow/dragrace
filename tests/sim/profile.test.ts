@@ -11,7 +11,7 @@ const memory = (): StorageAdapter & { data: Map<string, string> } => {
 };
 
 describe('fine tune after buying parts', () => {
-  const rich = () => buyCar({ ...newProfile(), cash: 1e6 }, 'civra').profile;
+  const rich = () => buyCar({ ...newProfile(), cash: 1e6 }, 'hibana').profile;
   const tuneOf = (p: ReturnType<typeof rich>) => p.cars[0].tune;
 
   it('is re-optimised automatically until the player tunes by hand', () => {
@@ -40,7 +40,7 @@ describe('fine tune after buying parts', () => {
       saveProfile(p, store);
       return loadProfile(store).cars[0];
     };
-    expect(load(defaultTune('civra').tirePressure).tuneManual).toBeUndefined();
+    expect(load(defaultTune('hibana').tirePressure).tuneManual).toBeUndefined();
     expect(load(2.35).tuneManual).toBe(true);
   });
 });
@@ -49,9 +49,9 @@ describe('shop', () => {
   it('buys, upgrades, styles and sells without ever going negative', () => {
     let p = newProfile();
     expect(p.cash).toBe(START_CASH);
-    expect(buyCar(p, 'aventis')).toMatchObject({ ok: false, error: 'level' });
-    p = buyCar(p, 'civra').profile;
-    expect(buyCar(p, 'civra').error).toBe('owned');
+    expect(buyCar(p, 'amagumo')).toMatchObject({ ok: false, error: 'level' });
+    p = buyCar(p, 'hibana').profile;
+    expect(buyCar(p, 'hibana').error).toBe('owned');
     expect(sellCar(p, 0).error).toBe('lastCar');
     const up = buyUpgrade(p, 0, 'tires');
     expect(up.ok).toBe(true);
@@ -60,14 +60,14 @@ describe('shop', () => {
     const poor = { ...p, cash: 10 };
     expect(buyUpgrade(poor, 0, 'engine')).toMatchObject({ ok: false, error: 'cash', profile: poor });
 
-    const look = defaultVisual('civra');
+    const look = defaultVisual('hibana');
     look.paint.color = PAINTS[4].hex;
     look.parts.spoiler = 2;
     const styled = applyVisual(p, 0, look);
     expect(styled.cost).toBe(visualCost(p.cars[0].visual, look));
     expect(styled.cost).toBeGreaterThan(0);
     expect(applyVisual(styled.profile, 0, look).cost).toBe(0);
-    expect(applyVisual(p, 0, defaultVisual('rz7')).error).toBe('invalid');
+    expect(applyVisual(p, 0, defaultVisual('kagero')).error).toBe('invalid');
 
     const tuned = setTune(p, 0, { finalDrive: 99, gears: [NaN], tirePressure: -1, nitroShot: 2, boost: NaN }).profile.cars[0].tune;
     expect(tuned).toEqual({ finalDrive: 1.25, gears: [1, 1, 1, 1, 1, 1], tirePressure: 0.9, nitroShot: 1, boost: 0.5 });
@@ -91,7 +91,7 @@ describe('shop', () => {
 describe('saving', () => {
   it('round-trips and survives broken data', () => {
     const s = memory();
-    const p = buyCar(newProfile('en'), 'camaru').profile;
+    const p = buyCar(newProfile('en'), 'stormjaw').profile;
     saveProfile(p, s);
     expect(loadProfile(s)).toEqual(p);
     saveProfile({ ...p, cash: 123 }, s);
@@ -105,11 +105,24 @@ describe('saving', () => {
 
   it('migrates old saves and repairs bad values', () => {
     const s = memory();
-    s.data.set(SAVE_KEY, JSON.stringify({ cash: -5, respectXp: 'x', active: 7, cars: [{ carId: 'civra', upgrades: { engine: 99 } }, { carId: 'nope' }] }));
+    s.data.set(SAVE_KEY, JSON.stringify({ cash: -5, respectXp: 'x', active: 7, cars: [{ carId: 'hibana', upgrades: { engine: 99 } }, { carId: 'nope' }] }));
     const p = loadProfile(s);
     expect(p).toMatchObject({ version: 1, cash: 0, respectXp: 0, level: 1, active: 0 });
     expect(p.cars).toHaveLength(1);
     expect(p.cars[0].upgrades.engine).toBe(5);
+  });
+
+  it('keeps the cars of saves with the names used before 1.2.0', () => {
+    const old = { civra: 'hibana', camaru: 'stormjaw', rz7: 'kagero', mustero: 'duskrider', lanza: 'yamori', charrok: 'gravelhorn', suprex: 'akatombo', skyra: 'kumotori', hellion: 'vexhammer', aventis: 'amagumo' };
+    const s = memory();
+    s.data.set(SAVE_KEY, JSON.stringify({ version: 1, cash: 500, active: 3, cars: Object.keys(old).map(carId => ({ carId, upgrades: { engine: 3 }, visual: { ...defaultVisual('hibana'), carId, plate: 'ZH 7' } })) }));
+    const p = loadProfile(s);
+    expect(p.cars.map(c => c.carId)).toEqual(Object.values(old));
+    expect(p.cars.map(c => c.visual.carId)).toEqual(Object.values(old));
+    expect(p.cars.every(c => c.upgrades.engine === 3 && c.visual.plate === 'ZH 7')).toBe(true);
+    expect(p.active).toBe(3);
+    s.data.set(SAVE_KEY, JSON.stringify({ version: 1, cars: [{ carId: 'toString' }] }));
+    expect(loadProfile(s).cars).toHaveLength(0);
   });
 
   it('works without or with a failing storage', () => {
@@ -147,7 +160,7 @@ describe('daily and career', () => {
   });
 
   it('keeps the daily race fixed per date and limits bets to the cash', () => {
-    const p = buyCar(newProfile(), 'civra').profile;
+    const p = buyCar(newProfile(), 'hibana').profile;
     expect(dailyRace(p, '2026-12-30')).toEqual(dailyRace(p, '2026-12-30'));
     const offer = quickRaces(p, 5)[1];
     expect(withBet(offer.setup, 1e9, p.cash).bet).toBe(p.cash);

@@ -14,11 +14,11 @@ const lang = q.get('lang') === 'en' ? 'en' : 'de';
 
 function richProfile(): Profile {
   const p = newProfile(lang);
-  const civra = makeOwnedCar('civra', { engine: 2, tires: 2, nitro: 2, turbo: 1 });
-  civra.bestEt = 13.482;
-  const camaru = makeOwnedCar('camaru', { engine: 1 });
+  const hibana = makeOwnedCar('hibana', { engine: 2, tires: 2, nitro: 2, turbo: 1 });
+  hibana.bestEt = 13.482;
+  const stormjaw = makeOwnedCar('stormjaw', { engine: 1 });
   return {
-    ...p, cash: 86500, respectXp: xpForLevel(6) + 250, level: 6, cars: [civra, camaru], active: 0, tutorialDone: true,
+    ...p, cash: 86500, respectXp: xpForLevel(6) + 250, level: 6, cars: [hibana, stormjaw], active: 0, tutorialDone: true,
     careerDone: ['d1r1', 'd1r2', 'd1r3', 'd1r4', 'd1r5', 'd2r1', 'd2r2'],
     stats: { races: 24, wins: 17, perfectShifts: 61, bestEt: 13.482, earned: 112000 },
     daily: { lastClaim: null, streak: 0, challengeDone: null },

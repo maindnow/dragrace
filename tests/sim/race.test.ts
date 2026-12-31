@@ -6,7 +6,7 @@ import {
 } from '../../src/sim';
 import { CARS, OPTS, input, race } from './helpers';
 
-const owner = (): Profile => buyCar(newProfile(), 'civra').profile;
+const owner = (): Profile => buyCar(newProfile(), 'hibana').profile;
 
 /** steps until the predicate holds, returning all events */
 function until(sim: RaceSim, inp: () => DriverInput, stop: (e: RaceEvent[]) => boolean, max = 6000): RaceEvent[] {
@@ -37,7 +37,7 @@ describe('race flow', () => {
     const b = race(careerSetup('d2r2'), owner(), 0.6, 42);
     expect(a.result).toEqual(b.result);
     const run = (dt: number) => {
-      const sim = new RaceSim(careerSetup('d1r1'), makeOwnedCar('civra'), OPTS);
+      const sim = new RaceSim(careerSetup('d1r1'), makeOwnedCar('hibana'), OPTS);
       // fixed script: full throttle, launch 1 s after green, never shift
       let green = -1, t = 0;
       while (!sim.done && t < 80) {
@@ -66,7 +66,7 @@ describe('race flow', () => {
   });
 
   it('the burnout heats the tyres and can be skipped', () => {
-    const sim = new RaceSim(careerSetup('d1r1'), makeOwnedCar('civra'), OPTS);
+    const sim = new RaceSim(careerSetup('d1r1'), makeOwnedCar('hibana'), OPTS);
     until(sim, () => input({ throttle: 1 }), () => sim.snapshot().cars[0].tireTemp > 0.75);
     expect(sim.phase).toBe('burnout');
     sim.step(1 / 60, input({ launch: true }));
@@ -87,14 +87,14 @@ describe('race flow', () => {
   });
 
   it('pink slip: the winner takes the car, the loser gives it away', () => {
-    let p = buyCar({ ...newProfile(), cash: 100000 }, 'civra').profile;
-    p = buyCar({ ...p, level: 20 }, 'skyra').profile;
+    let p = buyCar({ ...newProfile(), cash: 100000 }, 'hibana').profile;
+    p = buyCar({ ...p, level: 20 }, 'kumotori').profile;
     const setup = careerSetup('d1r5', { pinkSlip: true });
     const won = race(setup, p, 1).result;
-    expect(won.carWon).toBe('camaru');
-    expect(applyResult(p, setup, won).cars.map(c => c.carId)).toEqual(['civra', 'skyra', 'camaru']);
+    expect(won.carWon).toBe('stormjaw');
+    expect(applyResult(p, setup, won).cars.map(c => c.carId)).toEqual(['hibana', 'kumotori', 'stormjaw']);
     const lost = { ...won, win: false, carWon: null, cash: 0 };
-    expect(applyResult(p, setup, lost).cars.map(c => c.carId)).toEqual(['civra']);
+    expect(applyResult(p, setup, lost).cars.map(c => c.carId)).toEqual(['hibana']);
     // never lose the only car
     expect(applyResult(owner(), setup, lost).cars).toHaveLength(1);
     expect(race(setup, owner(), 1).result.carWon).toBeNull();
@@ -140,14 +140,14 @@ describe('driving skill', () => {
   });
 
   it('feathering the throttle beats flooring it with a powerful car in the wet', () => {
-    for (const id of ['mustero', 'suprex', 'hellion'] as const) {
+    for (const id of ['duskrider', 'akatombo', 'vexhammer'] as const) {
       expect(run(id, { wet: true }).t, id).toBeLessThan(run(id, { wet: true, feather: false }).t);
     }
   });
 
   it('strong rear-wheel-drive builds lift the nose', () => {
-    expect(run('hellion', { full: true }).pitch).toBeGreaterThan(0.05);
-    expect(run('civra').pitch).toBeLessThan(0.04);
+    expect(run('vexhammer', { full: true }).pitch).toBeGreaterThan(0.05);
+    expect(run('hibana').pitch).toBeLessThan(0.04);
   });
 
   it('a better driver is quicker over a whole race', () => {

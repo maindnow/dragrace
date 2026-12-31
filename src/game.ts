@@ -242,7 +242,7 @@ export class Game {
     const p = this.profile, me = p.cars[p.active]?.visual ?? SHOWROOM, key = 'title' + JSON.stringify(me);
     if (key === this.garageKey) return;
     this.garageKey = key;
-    try { await this.view.showTitle(me, me.carId === 'hellion' ? SHOWROOM : TITLE_RIVAL); } catch (err) {
+    try { await this.view.showTitle(me, me.carId === 'vexhammer' ? SHOWROOM : TITLE_RIVAL); } catch (err) {
       this.errors.push(String((err as Error)?.stack ?? err));
       await this.view.showGarage(me, 'title');
     }
@@ -337,14 +337,14 @@ export class Game {
 
 /** opponent on the title screen */
 const TITLE_RIVAL: CarVisual = {
-  carId: 'hellion', paint: { color: '#C81E1E', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' },
+  carId: 'vexhammer', paint: { color: '#C81E1E', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' },
   rim: { id: 2, color: '#8F969E', size: 1 }, parts: { bumperF: 0, bumperR: 0, skirt: 0, hood: 1, spoiler: 0, wide: 0 }, neon: null, tint: 0.5,
   rideHeight: 0.5, camber: 0.2, caliper: '#E02020', headlight: '#EAF4FF', plate: 'BE 1291',
 };
 
 /** car on the title screen before the player owns one */
 const SHOWROOM: CarVisual = {
-  carId: 'skyra', paint: { color: '#0B4FD6', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' },
+  carId: 'kumotori', paint: { color: '#0B4FD6', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' },
   rim: { id: 1, color: '#C9CDD2', size: 1 }, parts: { bumperF: 1, bumperR: 1, skirt: 1, hood: 1, spoiler: 2, wide: 1 }, neon: '#4FB3FF', tint: 0.5,
   rideHeight: 0.5, camber: 0.2, caliper: '#FFB02E', headlight: '#EAF4FF', plate: 'ZH 402402',
 };

@@ -92,7 +92,7 @@ export class Assets {
   async car(id: CarId, lod: boolean): Promise<GLTF | null> {
     const g = await this.glb(`${BASE}cars/${id}${lod ? '_lod' : ''}.glb`);
     if (g) return g; if (this.fallbackCar) return lod ? null : this.glb(this.fallbackCar);
-    return id === 'skyra' ? null : this.car('skyra', lod);   // a finished car stands in for one that is not delivered yet
+    return id === 'kumotori' ? null : this.car('kumotori', lod);   // a finished car stands in for one that is not delivered yet
   }
   wheels() { return this.glb(`${BASE}cars/wheels.glb`); }
   /** drop parsed car files that are not needed any more (the merged buffers live in the rigs) */

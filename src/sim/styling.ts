@@ -92,13 +92,13 @@ export const HEADLIGHT_COLORS: PaintColor[] = [
 ];
 
 const DEFAULT_PAINT: Record<CarId, [string, PaintFinish]> = {
-  civra: ['#f2f4f5', 'gloss'], camaru: ['#c4101c', 'gloss'], rz7: ['#ffc400', 'gloss'], mustero: ['#1248c4', 'metallic'],
-  lanza: ['#b9c0c7', 'metallic'], charrok: ['#0b0c10', 'gloss'], suprex: ['#ff6a13', 'metallic'], skyra: ['#1248c4', 'metallic'],
-  hellion: ['#5b21b6', 'metallic'], aventis: ['#c4101c', 'pearl'],
+  hibana: ['#f2f4f5', 'gloss'], stormjaw: ['#c4101c', 'gloss'], kagero: ['#ffc400', 'gloss'], duskrider: ['#1248c4', 'metallic'],
+  yamori: ['#b9c0c7', 'metallic'], gravelhorn: ['#0b0c10', 'gloss'], akatombo: ['#ff6a13', 'metallic'], kumotori: ['#1248c4', 'metallic'],
+  vexhammer: ['#5b21b6', 'metallic'], amagumo: ['#c4101c', 'pearl'],
 };
 
 export function defaultVisual(carId: CarId): CarVisual {
-  const [color, finish] = DEFAULT_PAINT[carId] ?? DEFAULT_PAINT.civra;
+  const [color, finish] = DEFAULT_PAINT[carId] ?? DEFAULT_PAINT.hibana;
   return {
     carId,
     paint: { color, finish, secondary: '#0b0c10' },

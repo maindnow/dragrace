@@ -18,11 +18,11 @@ const parts = { bumperF: 0, bumperR: 0, skirt: 0, hood: 0, spoiler: 0, wide: 0 }
 for (const p of g('parts', '').split(',')) { const [a, b] = p.split(':'); if (a in parts) parts[a as keyof typeof parts] = +b; }
 const hex = (s: string) => (s.startsWith('#') ? s : '#' + s);
 export const me: CarVisual = {
-  carId: g('car', 'aventis') as CarId, paint: { color: hex(g('paint', 'b3121d')), finish: g('finish', 'metallic') as CarVisual['paint']['finish'], secondary: hex(g('paint2', '0b0b0d')) },
+  carId: g('car', 'amagumo') as CarId, paint: { color: hex(g('paint', 'b3121d')), finish: g('finish', 'metallic') as CarVisual['paint']['finish'], secondary: hex(g('paint2', '0b0b0d')) },
   vinyl: { id: g('vinyl', 'none') as CarVisual['vinyl']['id'], color: hex(g('vc1', 'f2f2f2')), color2: hex(g('vc2', '19c8ff')) }, rim: { id: n('rim', 2), color: hex(g('rimcolor', 'b9bdc4')), size: n('rimsize', 1) }, parts,
   neon: q.has('neon') ? (g('neon', '') ? hex(g('neon', '')) : null) : null, tint: n('tint', 0.45), rideHeight: n('ride', 0.5), camber: n('camber', 0.2), caliper: hex(g('caliper', 'e02020')), headlight: hex(g('head', 'e8f1ff')), plate: g('plate', 'ZH 402'),
 };
-const rid = g('rival', 'aventis'), rival: CarVisual | null = rid === 'none' ? null : { ...me, carId: rid as CarId, paint: { color: hex(g('rpaint', '1c5bd8')), finish: 'pearl', secondary: '#0b0b0d' }, vinyl: { id: 'none', color: '#fff', color2: '#fff' }, neon: hex(g('rneon', '8a3bff')), plate: 'BE 1291' };
+const rid = g('rival', 'amagumo'), rival: CarVisual | null = rid === 'none' ? null : { ...me, carId: rid as CarId, paint: { color: hex(g('rpaint', '1c5bd8')), finish: 'pearl', secondary: '#0b0b0d' }, vinyl: { id: 'none', color: '#fff', color2: '#fff' }, neon: hex(g('rneon', '8a3bff')), plate: 'BE 1291' };
 const scene = g('scene', 'garage'), view = new View(document.getElementById('c') as HTMLCanvasElement), T = n('t', 2), gap = n('gap', 3), out = document.getElementById('s')!;
 view.assets.fallbackCar = q.get('fallback');
 

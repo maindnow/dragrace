@@ -1,4 +1,4 @@
-"""suprex – round 90s Japanese grand tourer with a long bonnet"""
+"""akatombo – round 90s Japanese grand tourer with a long bonnet"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.std import *
@@ -68,8 +68,8 @@ class H1(Shape):
         return Shape.extra_top(s, x, y, z) + .038 * k * (1 - step(x, .22, .35))
 
 
-class Suprex(Std):
-    id = "suprex"; wb = 2.55; R = .325; Ra = .354; track = (0.739, 0.766); wide = (0.028, 0.042); tyre = .255; xin = .48
+class Akatombo(Std):
+    id = "akatombo"; wb = 2.55; R = .325; Ra = .354; track = (0.739, 0.766); wide = (0.028, 0.042); tyre = .255; xin = .48
     body = Shape(); seat_z = .20; dash = (-.36, .838); rear_seat = .95; floor = .18
     HL = Outline([(.395, .545, .04), (.60, .518, .05), (1.0, .545, .05), (1.0, .690, .04), (.60, .672, .05), (.420, .630, .035)])
     LO = [Outline([(-.6, .225, .04), (.430, .225, .06), (.470, .330, .07), (.400, .420, .06), (-.6, .425, .04)]),
@@ -154,4 +154,4 @@ class Suprex(Std):
 
 
 if __name__ == "__main__":
-    main(Suprex)
+    main(Akatombo)

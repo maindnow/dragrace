@@ -1,4 +1,4 @@
-"""charrok – 1970 full-size fastback muscle car: full-width grille with hidden lamps, coke-bottle hips, buttress pillars"""
+"""gravelhorn – 1970 full-size fastback muscle car: full-width grille with hidden lamps, coke-bottle hips, buttress pillars"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.build import *
@@ -79,8 +79,8 @@ class CowlHood(Shape):
         return Shape.extra_top(s, x, y, z) + .070 * k * (1 - step(x, .30, .40))
 
 
-class Charrok(Builder):
-    id = "charrok"; wb = WB; R = .345; Ra = .388; track = (0.800, 0.800); wide = (0.034, 0.045); tyre = .255; xin = .50
+class Gravelhorn(Builder):
+    id = "gravelhorn"; wb = WB; R = .345; Ra = .388; track = (0.800, 0.800); wide = (0.034, 0.045); tyre = .255; xin = .50
     body = Shape(); seat_z = .20; dash = (-.36, .885); rear_seat = 1.02; floor = .20
     bbox = ((-.03, .08, -2.75), (1.15, 1.5, 3.0))
     GR = Outline([(-.95, .405, .03), (.868, .405, .05), (.880, .735, .05), (-.95, .735, .03)])
@@ -210,4 +210,4 @@ class Charrok(Builder):
 
 
 if __name__ == "__main__":
-    main(Charrok)
+    main(Gravelhorn)

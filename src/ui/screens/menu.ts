@@ -9,7 +9,7 @@ const logo = (cls: string) => h('div', { class: `logo num ${cls}` }, 'NEON ', h(
 
 export const title: ScreenFactory = ctx => {
   const p = ctx.profile();
-  ctx.view(p.cars.length ? ctx.car().visual : defaultVisual('suprex'), 'title');
+  ctx.view(p.cars.length ? ctx.car().visual : defaultVisual('akatombo'), 'title');
   const go = () => {
     ctx.host.unlockAudio();
     ctx.show(ctx.profile().cars.length ? 'home' : 'starter');

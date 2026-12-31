@@ -1,4 +1,4 @@
-"""civra – 90s Japanese three-door hatchback"""
+"""hibana – 90s Japanese three-door hatchback"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.std import *
@@ -68,8 +68,8 @@ class H1(Shape):
         return Shape.extra_top(s, x, y, z) + .034 * k * (1 - step(x, .20, .32))
 
 
-class Civra(Std):
-    id = "civra"; wb = 2.62; R = .305; Ra = .340; track = (0.723, 0.720); wide = (0.025, 0.031); tyre = .215; xin = .47
+class Hibana(Std):
+    id = "hibana"; wb = 2.62; R = .305; Ra = .340; track = (0.723, 0.720); wide = (0.025, 0.031); tyre = .215; xin = .47
     body = Shape(); seat_z = .10; dash = (-.50, .865); rear_seat = .88; floor = .19
     HL = Outline([(.410, .580, .03), (.60, .562, .03), (1.0, .575, .03), (1.0, .690, .03), (.62, .682, .03), (.425, .655, .025)])
     GR = Outline([(-.5, .590, .012), (.375, .590, .015), (.385, .648, .015), (-.5, .655, .012)])
@@ -160,4 +160,4 @@ class Civra(Std):
 
 
 if __name__ == "__main__":
-    main(Civra)
+    main(Hibana)

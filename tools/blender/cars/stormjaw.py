@@ -1,4 +1,4 @@
-"""camaru – 1969 pony-car coupe: long bonnet, short deck, recessed grille with hidden lamps, hockey-stick crease"""
+"""stormjaw – 1969 pony-car coupe: long bonnet, short deck, recessed grille with hidden lamps, hockey-stick crease"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.std import *
@@ -68,8 +68,8 @@ class Cowl(Shape):
         return Shape.extra_top(s, x, y, z) + .078 * k * (1 - step(x, .30, .40))
 
 
-class Camaru(Std):
-    id = "camaru"; wb = 2.744; R = .335; Ra = .375; track = (0.775, 0.775); wide = (0.039, 0.045); tyre = .250; xin = .50; trim = "Chrome"
+class Stormjaw(Std):
+    id = "stormjaw"; wb = 2.744; R = .335; Ra = .375; track = (0.775, 0.775); wide = (0.039, 0.045); tyre = .250; xin = .50; trim = "Chrome"
     body = Shape(); seat_z = .16; dash = (-.33, .878); rear_seat = .92
     GR = Outline([(-.95, .500, .02), (.770, .515, .03), (.795, .695, .035), (-.95, .705, .02)])
     AIR = [Outline([(-.7, .235, .015), (.50, .235, .02), (.47, .315, .02), (-.7, .315, .015)]), Outline([(-.7, .215, .015), (.56, .215, .03), (.52, .345, .03), (-.7, .345, .015)]),
@@ -166,4 +166,4 @@ class Camaru(Std):
 
 
 if __name__ == "__main__":
-    main(Camaru)
+    main(Stormjaw)

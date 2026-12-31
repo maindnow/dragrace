@@ -2,7 +2,7 @@
 
 Rennspiel für Android: 402 Meter Beschleunigung, nachts, in Zürich, Basel, Bern, Genf und Lausanne. Du startest, schaltest im richtigen Moment und kaufst mit dem Preisgeld bessere Teile und Autos.
 
-[![App herunterladen, Version 1.1.1, 64 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.1.1.apk)
+[![App herunterladen, Version 1.2.0, 64 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.2.0.apk)
 
 ![Zwei Autos an der Startlinie in Genf, dahinter beleuchtete Berge](docs/img/start.jpg)
 
@@ -36,18 +36,18 @@ Die Fahrschule im Spiel zeigt dir das in einer Minute.
 
 | Asiatische Tuningszene | Muscle Cars |
 |---|---|
-| Honzu Civra RS | Chevra Camaru SS |
-| Mazuro RZ-V | Fordan Mustero GT |
-| Mitsura Lanza E9 | Dargo Charrok 440 |
-| Toyama Suprex | Dargo Hellion SRX |
-| Nizumi Skyra GT-X | |
-| Honzu Aventis NS-R | |
+| Kitsuro Hibana | Ironvale Stormjaw |
+| Shirokaze Kagero | Ironvale Duskrider |
+| Tenrai Yamori | Dunmarrow Gravelhorn |
+| Kitsuro Akatombo | Dunmarrow Vexhammer |
+| Tenrai Kumotori | |
+| Shirokaze Amagumo | |
 
 - **Tuning:** Leistungsteile und Feinabstimmung
 - **Styling:** Lack, Folien, Felgen, Anbauteile, Neonlicht und Kennzeichen
 - **Sprachen:** Deutsch und Englisch
 
-![Toyama Suprex mit Breitbau und Neonlicht in der Garage](docs/img/garage.jpg)
+![Kitsuro Akatombo mit Breitbau und Neonlicht in der Garage](docs/img/garage.jpg)
 
 ## Entwickeln
 
@@ -67,4 +67,4 @@ tools/android/build.sh
 
 Dafür braucht es das Android SDK und einen eigenen Signaturschlüssel (`tools/android/keystore.sh`). Schlüssel und Passwörter gehören nicht ins Repo.
 
-Prüfsumme der App-Datei 1.1.1 (SHA-256): `ac80f83a03457b3156b2d3e672c5d1b39e7c42d3bd9caea7d460d4061a91c150`
+Prüfsumme der App-Datei 1.2.0 (SHA-256): `a19f8200b1ad91c99d7ebb6577ea55417bf0d54cad7663c598cb478cea6d0e4c`

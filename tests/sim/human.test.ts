@@ -15,22 +15,22 @@ describe('a human can play it', () => {
   });
 
   it('the finale can be won with either scene, but not every time', () => {
-    for (const car of ['aventis', 'hellion'] as const) {
+    for (const car of ['amagumo', 'vexhammer'] as const) {
       const average = winRate(careerSetup('d5r5'), maxed(car), AVERAGE, 200);
       expect(average, car).toBeGreaterThanOrEqual(0.35);
       expect(average, car).toBeLessThanOrEqual(0.6);
       expect(winRate(careerSetup('d5r5'), maxed(car), BEGINNER, 200), car).toBeGreaterThanOrEqual(0.2);
     }
-    expect(winRate(careerSetup('d5r5'), maxed('skyra'), AVERAGE, 200)).toBeGreaterThanOrEqual(0.3);
+    expect(winRate(careerSetup('d5r5'), maxed('kumotori'), AVERAGE, 200)).toBeGreaterThanOrEqual(0.3);
   }, 60000);
 
   it('the other hard races are no wall for a maxed car', () => {
     for (const race of CAREER.slice(19, 24))
-      for (const car of ['aventis', 'hellion', 'skyra'] as const)
+      for (const car of ['amagumo', 'vexhammer', 'kumotori'] as const)
         expect(winRate(careerSetup(race.id), maxed(car), BEGINNER), `${race.id} ${car}`).toBeGreaterThanOrEqual(0.5);
   }, 60000);
   it('the assist costs a little against a perfect right foot but rescues a flat-out one', () => {
-    for (const id of ['camaru', 'suprex', 'hellion'] as const) {
+    for (const id of ['stormjaw', 'akatombo', 'vexhammer'] as const) {
       for (const wet of [false, true]) {
         const setup = { ...careerSetup('d1r1'), wet }, p = garage(makeOwnedCar(id));
         const helped = drive(setup, p, AVERAGE, 5), alone = drive(setup, p, AVERAGE, 5, { assist: false });
@@ -93,7 +93,7 @@ describe('shifting is the core skill', () => {
 
 describe('quick race', () => {
   it('offers three different cars, slowest first', () => {
-    const garages = [garage(makeOwnedCar('civra')), garage(makeOwnedCar('camaru')), maxed('aventis')];
+    const garages = [garage(makeOwnedCar('hibana')), garage(makeOwnedCar('stormjaw')), maxed('amagumo')];
     for (const p of garages)
       for (let seed = 1; seed <= 25; seed++) {
         const [easy, medium, hard] = quickRaces(p, seed);
@@ -106,7 +106,7 @@ describe('quick race', () => {
 
 describe('exploits', () => {
   it('an easy win cannot be bet up to the pay of a hard one', () => {
-    const p = { ...buyCar(newProfile(), 'civra').profile, cash: 1e6 };
+    const p = { ...buyCar(newProfile(), 'hibana').profile, cash: 1e6 };
     const [easy, medium, hard] = quickRaces(p, 3).map(o => o.setup.purse + Math.max(...o.bets));
     expect(easy).toBeLessThan(medium);
     expect(medium).toBeLessThan(hard);
@@ -132,7 +132,7 @@ describe('exploits', () => {
   });
 
   it('a pink slip never takes the last car and never counts twice', () => {
-    const one = { ...garage(makeOwnedCar('civra')), cash: 5 }, two = { ...one, cars: [makeOwnedCar('civra'), makeOwnedCar('camaru')] };
+    const one = { ...garage(makeOwnedCar('hibana')), cash: 5 }, two = { ...one, cars: [makeOwnedCar('hibana'), makeOwnedCar('stormjaw')] };
     const setup = careerSetup('d1r5', { pinkSlip: true }), lost = { ...drive(setup, two, BEGINNER, 1), win: false, carWon: null };
     expect(applyResult(one, setup, lost).cars).toHaveLength(1);
     expect(applyResult(two, setup, lost).cars).toHaveLength(1);
@@ -141,7 +141,7 @@ describe('exploits', () => {
   });
 
   it('turning the clock back does not reopen a won daily race', () => {
-    const p = buyCar(newProfile(), 'civra').profile, setup = dailyRace(p, '2026-12-31').setup;
+    const p = buyCar(newProfile(), 'hibana').profile, setup = dailyRace(p, '2026-12-31').setup;
     const won = applyResult(p, setup, { ...drive(setup, p, AVERAGE, 1), win: true });
     expect(dailyRace(won, '2026-12-31').done).toBe(true);
     expect(dailyRace(won, '2026-12-30').done).toBe(true);

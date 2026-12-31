@@ -66,10 +66,16 @@ const sameTune = (a: FineTune, b: FineTune): boolean =>
   (['finalDrive', 'tirePressure', 'nitroShot', 'boost'] as const).every(k => Math.abs(a[k] - b[k]) < 1e-6) &&
   a.gears.length === b.gears.length && a.gears.every((g, i) => Math.abs(g - b.gears[i]) < 1e-6);
 
+/** car ids used up to version 1.1.1, so that older saves keep their cars */
+const OLD_IDS: Record<string, CarId> = {
+  civra: 'hibana', camaru: 'stormjaw', rz7: 'kagero', mustero: 'duskrider', lanza: 'yamori',
+  charrok: 'gravelhorn', suprex: 'akatombo', skyra: 'kumotori', hellion: 'vexhammer', aventis: 'amagumo',
+};
+
 function cleanCar(raw: unknown): OwnedCar | null {
   const c = obj(raw);
-  if (!CAR_IDS.includes(c.carId as CarId)) return null;
-  const id = c.carId as CarId;
+  const id = (typeof c.carId === 'string' && Object.hasOwn(OLD_IDS, c.carId) ? OLD_IDS[c.carId] : c.carId) as CarId;
+  if (!CAR_IDS.includes(id)) return null;
   const tune = clampTune(obj(c.tune) as Partial<FineTune>, id);
   // saves from before the flag: only a tune that is neither the default nor the automatic one is the player's own
   const manual = typeof c.tuneManual === 'boolean' ? c.tuneManual

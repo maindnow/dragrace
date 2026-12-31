@@ -1,4 +1,4 @@
-"""mustero – modern American pony-car fastback: long bonnet, trapezoid grille, hook-shaped light graphics"""
+"""duskrider – modern American pony-car fastback: long bonnet, trapezoid grille, hook-shaped light graphics"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.std import *
@@ -65,8 +65,8 @@ class Cowl(Shape):
         return Shape.extra_top(s, x, y, z) + .070 * k * (1 - step(x, .30, .40))
 
 
-class Mustero(Std):
-    id = "mustero"; wb = 2.72; R = .345; Ra = .378; track = (0.791, 0.800); wide = (0.010, 0.045); tyre = .265; xin = .50
+class Duskrider(Std):
+    id = "duskrider"; wb = 2.72; R = .345; Ra = .378; track = (0.791, 0.800); wide = (0.010, 0.045); tyre = .265; xin = .50
     body = Shape(); seat_z = .14; dash = (-.38, .935); rear_seat = .98; floor = .20
     HL = Outline([(.545, .672, .015), (.70, .668, .02), (1.1, .690, .02), (1.1, .775, .02), (.70, .762, .02), (.560, .738, .015)])
     GR = Outline([(-.7, .462, .02), (.445, .462, .035), (.520, .575, .03), (.500, .712, .03), (-.7, .718, .02)])
@@ -160,4 +160,4 @@ class Mustero(Std):
 
 
 if __name__ == "__main__":
-    main(Mustero)
+    main(Duskrider)

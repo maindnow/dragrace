@@ -1,4 +1,4 @@
-"""rz7 – low, curvy 90s Japanese rotary coupe"""
+"""kagero – low, curvy 90s Japanese rotary coupe"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.std import *
@@ -74,8 +74,8 @@ class H1(Shape):
         return Shape.extra_top(s, x, y, z) + .036 * k * (1 - step(x, .20, .33))
 
 
-class Rz7(Std):
-    id = "rz7"; wb = 2.425; R = .315; Ra = .343; track = (0.706, 0.734); wide = (0.029, 0.043); tyre = .245; xin = .47
+class Kagero(Std):
+    id = "kagero"; wb = 2.425; R = .315; Ra = .343; track = (0.706, 0.734); wide = (0.029, 0.043); tyre = .245; xin = .47
     body = Shape(); seat_z = .16; dash = (-.42, .770); rear_seat = None; floor = .17
     lining_z = (-1.0, 1.55)
     HL = Outline([(.400, .560, .03), (.52, .546, .03), (.725, .548, .035), (.745, .600, .03), (.60, .622, .03), (.420, .598, .03)])
@@ -161,4 +161,4 @@ class Rz7(Std):
 
 
 if __name__ == "__main__":
-    main(Rz7)
+    main(Kagero)

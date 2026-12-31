@@ -1,4 +1,4 @@
-"""lanza – early-2000s Japanese all-wheel-drive rally sedan: box flares, vented bonnet, big rear wing"""
+"""yamori – early-2000s Japanese all-wheel-drive rally sedan: box flares, vented bonnet, big rear wing"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.std import *
@@ -67,8 +67,8 @@ class H1(Shape):
         return Shape.extra_top(s, x, y, z) + .036 * k * (1 - step(x, .20, .30))
 
 
-class Lanza(Std):
-    id = "lanza"; wb = 2.625; R = .325; Ra = .358; track = (0.748, 0.743); wide = (0.022, 0.027); tyre = .245; xin = .48
+class Yamori(Std):
+    id = "yamori"; wb = 2.625; R = .325; Ra = .358; track = (0.748, 0.743); wide = (0.022, 0.027); tyre = .245; xin = .48
     body = Shape(); seat_z = -.06; dash = (-.56, .945); rear_seat = .76; floor = .21
     HL = Outline([(.375, .655, .02), (.50, .628, .02), (1.0, .650, .02), (1.0, .790, .02), (.72, .765, .02), (.400, .722, .02)])
     GR = Outline([(-.5, .625, .012), (.290, .640, .012), (.325, .722, .012), (-.5, .722, .012)])
@@ -160,4 +160,4 @@ class Lanza(Std):
 
 
 if __name__ == "__main__":
-    main(Lanza)
+    main(Yamori)

@@ -1,4 +1,4 @@
-"""aventis – Japanese mid-engine supercar: cab-forward, black canopy, side intakes, one thin tail light line"""
+"""amagumo – Japanese mid-engine supercar: cab-forward, black canopy, side intakes, one thin tail light line"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.std import *
@@ -66,8 +66,8 @@ class R1(Shape):
         return .050 * (1 - step(y, .26, .44))
 
 
-class Aventis(Std):
-    id = "aventis"; wb = 2.64; R = .335; Ra = .366; track = (0.747, 0.825); wide = (0.022, 0.038); tyre = .265; xin = .52
+class Amagumo(Std):
+    id = "amagumo"; wb = 2.64; R = .335; Ra = .366; track = (0.747, 0.825); wide = (0.022, 0.038); tyre = .265; xin = .52
     body = Shape(); seat_z = -.18; dash = (-.68, .775); rear_seat = None; floor = .145
     lining_z = (-1.25, .75)
     HL = Outline([(.455, .515, .012), (.62, .530, .015), (.800, .585, .012), (.835, .640, .014), (.74, .628, .02), (.60, .592, .02), (.47, .548, .012)])
@@ -171,4 +171,4 @@ class Aventis(Std):
 
 
 if __name__ == "__main__":
-    main(Aventis)
+    main(Amagumo)

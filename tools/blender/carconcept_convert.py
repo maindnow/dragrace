@@ -1,5 +1,5 @@
-"""UNUSED ALTERNATIVE – first aventis version, kept for reference (writes only $NEON_SCRATCH/raw/aventis_concept.glb).
-The shipped aventis is cars/aventis.py. Adapted from the Khronos "Car Concept" (CC-BY 4.0, logos removed)."""
+"""UNUSED ALTERNATIVE – first amagumo version, kept for reference (writes only $NEON_SCRATCH/raw/amagumo_concept.glb).
+The shipped amagumo is cars/amagumo.py. Adapted from the Khronos "Car Concept" (CC-BY 4.0, logos removed)."""
 import os, sys
 import numpy as np
 from neon import glb, finish
@@ -90,9 +90,9 @@ if len(sys.argv) > 1 and sys.argv[1] == "raw":
     for w, p in W.items():
         q = conv(Mesh(p[None], np.zeros((0, 3), int))).v[0]
         A.empty(f"wheel_{w}", [np.sign(q[0]) * (1.0 - 0.135 + 0.01), RA, q[2]], {"radius": RA, "width": 0.265})
-    A.write(finish.SCRATCH + "/raw/aventis_base.glb")
+    A.write(finish.SCRATCH + "/raw/amagumo_base.glb")
 
-# ── NSX flavour and tuning parts ─────────────────────────────────────────────
+# ── Mid-engine look and tuning parts ─────────────────────────────────────────
 one = lambda n, *mats: [A.nodes[n][k][0] for k in mats if k in A.nodes[n] and A.nodes[n][k]]
 S = Surf(one("body", "Paint", "PaintSecondary", "Glass", "Gloss") + one("part_bumperF_0", "PaintSecondary") + one("part_bumperR_0", "PaintSecondary") + one("part_hood_0", "PaintSecondary"))
 P = lambda node, d, mirror=False: [A.add(node, k, both(m) if mirror else m) for k, m in d.items()]
@@ -188,5 +188,5 @@ for s, n in ((-1, "L"), (1, "R")):
 A.empty("driver_head", (0, 0.95, -0.35))
 
 if __name__ == "__main__":
-    A.write(finish.SCRATCH + "/raw/aventis_concept.glb")
+    A.write(finish.SCRATCH + "/raw/amagumo_concept.glb")
     print({n: A.tris(n) for n in A.nodes})

@@ -11,14 +11,14 @@ const stockEt = (id: CarId) => carPerf({ carId: id, upgrades: noUpgrades(), tune
 const fullEt = (id: CarId) => carPerf({ carId: id, upgrades: fullUpgrades(), tune: autoTune({ carId: id, upgrades: fullUpgrades() }) }).et;
 
 describe('performance targets (ideal driver)', () => {
-  it.each([['civra', 15.0, 15.8], ['camaru', 14.8, 15.6], ['hellion', 10.6, 11.2], ['aventis', 10.2, 10.8]] as const)(
+  it.each([['hibana', 15.0, 15.8], ['stormjaw', 14.8, 15.6], ['vexhammer', 10.6, 11.2], ['amagumo', 10.2, 10.8]] as const)(
     'stock %s runs %f to %f s', (id, lo, hi) => {
       expect(stockEt(id)).toBeGreaterThanOrEqual(lo);
       expect(stockEt(id)).toBeLessThanOrEqual(hi);
     });
 
   it('fully upgraded top cars run 7.7 to 8.6 s', () => {
-    for (const id of ['skyra', 'hellion', 'aventis'] as const) {
+    for (const id of ['kumotori', 'vexhammer', 'amagumo'] as const) {
       expect(fullEt(id), id).toBeGreaterThanOrEqual(7.7);
       expect(fullEt(id), id).toBeLessThanOrEqual(8.6);
     }
@@ -147,7 +147,7 @@ describe('economy', () => {
   }, 180000);
 
   it('the three quick races get harder and pay more', () => {
-    const p = buyCar(newProfile(), 'civra').profile;
+    const p = buyCar(newProfile(), 'hibana').profile;
     for (let seed = 1; seed <= 8; seed++) {
       const [easy, medium, hard] = quickRaces(p, seed);
       expect(easy.rivalEt).toBeGreaterThan(hard.rivalEt - 0.2);
@@ -155,6 +155,6 @@ describe('economy', () => {
       expect(medium.setup.purse).toBeLessThan(hard.setup.purse);
       expect(easy.bets.every(b => b <= p.cash)).toBe(true);
     }
-    expect(makeOwnedCar('civra').upgrades.engine).toBe(0);
+    expect(makeOwnedCar('hibana').upgrades.engine).toBe(0);
   });
 });

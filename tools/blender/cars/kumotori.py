@@ -1,4 +1,4 @@
-"""skyra – boxy late-90s Japanese coupe with four leaning soft-square light loops"""
+"""kumotori – boxy late-90s Japanese coupe with four leaning soft-square light loops"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.build import *
@@ -69,8 +69,8 @@ class RearShow(Shape):
         return Shape.extra_side(s, x, y, z) + .022 * (1 - step(y, .25, .5)) * step(z, 1.78, 1.98)
 
 
-class Skyra(Builder):
-    id = "skyra"; wb = 2.665; R = .335; Ra = .372; track = (0.762, 0.762); wide = (0.034, 0.044); tyre = .245
+class Kumotori(Builder):
+    id = "kumotori"; wb = 2.665; R = .335; Ra = .372; track = (0.762, 0.762); wide = (0.034, 0.044); tyre = .245
     body = Shape(); seat_z = .16; dash = (-.42, .905); rear_seat = .92
     HL = Outline([(.440, .700, .02), (1.0, .740, .02), (1.0, .600, .02), (.485, .600, .03)])
     TL = [(.655, .800, .088), (.435, .800, .078)]
@@ -250,4 +250,4 @@ class Vent(Shape):
 HOODS = {1: Cowl, 2: Vent}
 
 if __name__ == "__main__":
-    main(Skyra)
+    main(Kumotori)

@@ -19,7 +19,7 @@ await shot('01-title');
 await page.evaluate(async cars => {
   const g = window.neon402; g.profile = { ...g.profile, cash: 5e6, level: 30, respectXp: 9e6, tutorialDone: true };
   const h = g.ui.host; for (const c of cars) h.buyCar(c); h.selectCar(0); g.ui.show('home');
-}, ['skyra', 'aventis', 'civra']);
+}, ['kumotori', 'amagumo', 'hibana']);
 await page.waitForTimeout(6000); await shot('02-home');
 for (const track of ['zurich', 'basel', 'bern', 'geneva', 'lausanne']) {
   await page.evaluate(track => {

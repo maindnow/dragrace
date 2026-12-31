@@ -16,11 +16,11 @@ let bad = 0;
 for (const track of cities) {
   const r = await page.evaluate(async track => {
     const g = window.neon402, wait = f => new Promise(done => { const i = setInterval(() => { if (f()) { clearInterval(i); done(); } }, 50); });
-    const visual = { carId: 'skyra', paint: { color: '#0B4FD6', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' }, rim: { id: 1, color: '#C9CDD2', size: 1 }, parts: { bumperF: 1, bumperR: 1, skirt: 1, hood: 1, spoiler: 2, wide: 1 }, neon: '#4FB3FF', tint: 0.5, rideHeight: 0.5, camber: 0.2, caliper: '#FFB02E', headlight: '#EAF4FF', plate: 'ZH 402402' };
+    const visual = { carId: 'kumotori', paint: { color: '#0B4FD6', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' }, rim: { id: 1, color: '#C9CDD2', size: 1 }, parts: { bumperF: 1, bumperR: 1, skirt: 1, hood: 1, spoiler: 2, wide: 1 }, neon: '#4FB3FF', tint: 0.5, rideHeight: 0.5, camber: 0.2, caliper: '#FFB02E', headlight: '#EAF4FF', plate: 'ZH 402402' };
     const car = id => ({ carId: id, visual: { ...visual, carId: id }, upgrades: { ...window.upgrades }, tune: window.tune, bestEt: null, paid: 0 });
-    if (!window.upgrades) { const own = g.profile.cars[0] ?? (g.profile = { ...g.profile, cash: 90000, tutorialDone: true }, g.ui.host.buyCar('civra'), g.profile.cars[0]); window.upgrades = { ...own.upgrades, nitro: 2, turbo: 1 }; window.tune = own.tune; }
-    g.profile = { ...g.profile, cars: [car('skyra')], active: 0 }; g.autopilot = 0.95; g.hidden = false;
-    g.ui.host.startRace({ mode: 'quick', track, wet: true, purse: 0, bet: 0, pinkSlip: false, rival: { id: 'x', name: 'Test', crew: '', boss: false, car: car('hellion'), skill: 0.8, taunt: { de: '', en: '' }, defeat: { de: '', en: '' }, color: '#fff' } });
+    if (!window.upgrades) { const own = g.profile.cars[0] ?? (g.profile = { ...g.profile, cash: 90000, tutorialDone: true }, g.ui.host.buyCar('hibana'), g.profile.cars[0]); window.upgrades = { ...own.upgrades, nitro: 2, turbo: 1 }; window.tune = own.tune; }
+    g.profile = { ...g.profile, cars: [car('kumotori')], active: 0 }; g.autopilot = 0.95; g.hidden = false;
+    g.ui.host.startRace({ mode: 'quick', track, wet: true, purse: 0, bet: 0, pinkSlip: false, rival: { id: 'x', name: 'Test', crew: '', boss: false, car: car('vexhammer'), skill: 0.8, taunt: { de: '', en: '' }, defeat: { de: '', en: '' }, color: '#fff' } });
     await wait(() => g.sim && !g.loadingRace && g.ui.current === 'race'); g.hidden = true;
     const names = () => g.view.renderer.info.programs.map(p => p.cacheKey), before = new Set(names()), late = new Set();
     let calls = 0, tris = 0, n = 0, drawn = 0; const step = g.view.frame;

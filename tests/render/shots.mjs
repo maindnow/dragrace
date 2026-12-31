@@ -25,8 +25,8 @@ const standard = {
 };
 /** feature → scene in which it matters; each one is rendered twice */
 const pairs = {
-  noise: 'scene=race&t=-1&wet=1&cam=side&car=charrok&paint=c98a1b&finish=metallic', normal: 'scene=race&track=bern&t=-1&cam=low&wet=1', rough: 'scene=race&t=1.8&cam=low&wet=1', ao: 'scene=race&t=-1&wet=0&cam=side&neon=&rneon=000000', hdri: 'scene=race&t=1.2&wet=0',
-  shadow: 'scene=race&track=bern&t=3.4&wet=0&car=skyra&paint=c8ccd2&neon=&rneon=000000', reflection: 'scene=race&t=1.8&cam=low&wet=1', sss: 'scene=race&t=1.0&wet=0', particles: 'scene=race&track=bern&t=0.45&wet=0', volumetric: 'scene=race&track=basel&t=1.6&wet=1', motionblur: 'scene=race&t=6.4&wet=1', grade: 'scene=race&t=1.8&wet=1',
+  noise: 'scene=race&t=-1&wet=1&cam=side&car=gravelhorn&paint=c98a1b&finish=metallic', normal: 'scene=race&track=bern&t=-1&cam=low&wet=1', rough: 'scene=race&t=1.8&cam=low&wet=1', ao: 'scene=race&t=-1&wet=0&cam=side&neon=&rneon=000000', hdri: 'scene=race&t=1.2&wet=0',
+  shadow: 'scene=race&track=bern&t=3.4&wet=0&car=kumotori&paint=c8ccd2&neon=&rneon=000000', reflection: 'scene=race&t=1.8&cam=low&wet=1', sss: 'scene=race&t=1.0&wet=0', particles: 'scene=race&track=bern&t=0.45&wet=0', volumetric: 'scene=race&track=basel&t=1.6&wet=1', motionblur: 'scene=race&t=6.4&wet=1', grade: 'scene=race&t=1.8&wet=1',
 };
 const jobs = [];
 if (set === 'standard' || set === 'all') for (const [n, q] of Object.entries(standard)) jobs.push([n, q]);

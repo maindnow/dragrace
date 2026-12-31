@@ -12,7 +12,7 @@ await p.goto(process.argv[2] ?? 'http://127.0.0.1:4173/');
 await p.waitForFunction(() => window.neon402?.ui?.current === 'title' && !window.neon402.ui.loader, null, { polling: 200 });
 await p.evaluate(() => { const g = window.neon402; g.profile = { ...g.profile, tutorialDone: true, cash: 9e6, level: 40, respectXp: 9e6 }; g.ui.host.updateSettings({ quality: 'low' }); g.hidden = true; });
 let bad = 0;
-for (const id of 'aventis camaru charrok civra hellion lanza mustero rz7 skyra suprex'.split(' ')) for (const wide of [0, 1]) {
+for (const id of 'amagumo stormjaw gravelhorn hibana vexhammer yamori duskrider kagero kumotori akatombo'.split(' ')) for (const wide of [0, 1]) {
   const r = await p.evaluate(async ([id, wide]) => {
     const g = window.neon402, v = structuredClone(g.profile.cars[0]?.visual ?? (g.ui.host.buyCar(id), g.profile.cars[0].visual));
     v.carId = id; v.camber = 0; v.rideHeight = 0; v.parts = { bumperF: 0, bumperR: 0, skirt: 0, hood: 0, spoiler: 0, wide };
