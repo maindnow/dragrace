@@ -7,7 +7,7 @@ The five music tracks in `public/assets/audio/music` are generated with **ACE-St
 | Code | https://github.com/ace-step/ACE-Step-1.5, commit `2e59c9d`, MIT |
 | Weights | https://huggingface.co/ACE-Step/Ace-Step1.5 (now `ACE-Music/Ace-Step1.5`), MIT |
 | Models used | `acestep-v15-turbo` (DiT), `vae`, `Qwen3-Embedding-0.6B`; no planner LM |
-| Settings | 8 steps, shift 3.0, ODE, lyrics `[Instrumental]`, 104 s per take, CPU (DiT bfloat16, VAE float32) |
+| Settings | 8 steps, shift 3.0, ODE, DCW correction off, lyrics `[Instrumental]`, 104 s per take, CPU (DiT bfloat16, VAE float32) |
 
 ## Prompts and seeds
 
@@ -24,7 +24,7 @@ export ACESTEP_HOME=/some/dir/outside/the/repo
 git clone https://github.com/ace-step/ACE-Step-1.5 $ACESTEP_HOME/code     # then: git checkout 2e59c9d
 python3.12 -m venv $ACESTEP_HOME/venv && . $ACESTEP_HOME/venv/bin/activate
 pip install torch==2.10.0 torchaudio==2.10.0 "transformers>=4.51,<4.58" "diffusers>=0.37" accelerate einops \
-    loguru numpy scipy soundfile safetensors vector-quantize-pytorch pytorch-wavelets==1.3.0 PyWavelets
+    loguru numpy scipy soundfile safetensors vector-quantize-pytorch
 # weights: acestep-v15-turbo/, vae/, Qwen3-Embedding-0.6B/ and config.json from the model page -> $ACESTEP_HOME/ckpt
 python gen.py jobs.json $ACESTEP_HOME/raw
 python post.py build $ACESTEP_HOME/raw        # add take ids to overrule the automatic choice

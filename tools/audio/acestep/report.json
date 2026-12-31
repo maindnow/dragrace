@@ -1,0 +1,67 @@
+{
+ "menu": {
+  "take": "menu_2402",
+  "start_s": 16.828,
+  "bars": 32,
+  "bpm": 100.0,
+  "length_s": 76.8,
+  "similarity": 0.982,
+  "correlation": 0.99,
+  "lufs": -14.2,
+  "true_peak": -1.6,
+  "seam": 0.41,
+  "bytes": 1259130
+ },
+ "garage": {
+  "take": "garage_2402",
+  "start_s": 7.205,
+  "bars": 32,
+  "bpm": 87.0,
+  "length_s": 88.276,
+  "similarity": 0.978,
+  "correlation": 0.92,
+  "lufs": -14.2,
+  "true_peak": -1.9,
+  "seam": 0.01,
+  "bytes": 1445023
+ },
+ "race_dnb": {
+  "take": "race_dnb_1402",
+  "start_s": 12.579,
+  "bars": 56,
+  "bpm": 171.0,
+  "length_s": 78.6,
+  "similarity": 0.465,
+  "correlation": 0.1,
+  "lufs": -14.0,
+  "true_peak": -1.5,
+  "seam": 0.63,
+  "bytes": 1288139
+ },
+ "race_phonk": {
+  "take": "race_phonk_2402",
+  "start_s": 14.881,
+  "bars": 46,
+  "bpm": 145.0,
+  "length_s": 76.138,
+  "similarity": 0.835,
+  "correlation": 0.5,
+  "lufs": -14.1,
+  "true_peak": -1.6,
+  "seam": 0.11,
+  "bytes": 1248673
+ },
+ "race_industrial": {
+  "take": "race_industrial_402",
+  "start_s": 15.268,
+  "bars": 44,
+  "bpm": 132.0,
+  "length_s": 80.001,
+  "similarity": 0.393,
+  "correlation": 0.54,
+  "lufs": -14.0,
+  "true_peak": -1.7,
+  "seam": 0.26,
+  "bytes": 1311151
+ }
+}

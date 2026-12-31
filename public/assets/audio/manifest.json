@@ -11,24 +11,24 @@
    {
     "file": "music/garage_lofi.ogg",
     "loopStart": 0.5,
-    "loopEnd": 76.289479
+    "loopEnd": 88.775688
    }
   ],
   "race": [
    {
     "file": "music/race_dnb.ogg",
     "loopStart": 0.5,
-    "loopEnd": 77.741375
+    "loopEnd": 79.1
    },
    {
     "file": "music/race_industrial.ogg",
     "loopStart": 0.5,
-    "loopEnd": 77.021729
+    "loopEnd": 80.500833
    },
    {
     "file": "music/race_phonk.ogg",
     "loopStart": 0.5,
-    "loopEnd": 74.346146
+    "loopEnd": 76.637938
    }
   ]
  },

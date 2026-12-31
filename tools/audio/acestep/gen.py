@@ -72,7 +72,7 @@ def main():
         t = time.time()
         res = h.generate_music(captions=j['prompt'], lyrics='[Instrumental]', bpm=j['bpm'], time_signature='4',
                                vocal_language='unknown', inference_steps=j.get('steps', 8), shift=3.0,
-                               audio_duration=j['seconds'], batch_size=1, use_random_seed=False, seed=j['seed'])
+                               audio_duration=j['seconds'], batch_size=1, use_random_seed=False, seed=j['seed'], dcw_enabled=False)
         if not res.get('success'):
             print('FAIL', j['id'], res.get('error'), flush=True)
             continue

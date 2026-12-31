@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Render all SFX and music into public/assets/audio and write manifest.json.
+"""Render the SFX into public/assets/audio and write manifest.json.
 
-usage: python3 tools/audio/build.py [sfx|music] [name ...]      (needs numpy, scipy, ffmpeg)
+usage: python3 tools/audio/build.py [sfx|music] [name ...]      (needs numpy, scipy, ffmpeg; default: sfx)
+`music` renders the old numpy tracks and OVERWRITES the shipped ACE-Step tracks (see acestep/README.md).
 Deterministic: every item has its own random seed. Entries of kinds that are not rebuilt are kept.
 """
 import json
@@ -27,14 +28,14 @@ def seed(name):
 
 def main():
     args = sys.argv[1:]
-    what = args[0] if args else 'all'
+    what = args[0] if args else 'sfx'
     only = set(args[1:])
     path = OUT / 'manifest.json'
     manifest = json.loads(path.read_text()) if path.exists() else {}
     manifest.setdefault('music', {})
     manifest.setdefault('sfx', {})
 
-    if what in ('all', 'sfx'):
+    if what == 'sfx':
         for name, (_, variants, _, _) in sfx.SFX.items():
             files = []
             for v in range(variants):
@@ -47,7 +48,7 @@ def main():
             manifest['sfx'][name] = files
             print('sfx', name, sum((OUT / f).stat().st_size for f in files), 'B')
 
-    if what in ('all', 'music'):
+    if what == 'music':
         for name, (kind, build) in music.TRACKS.items():
             f = f'music/{name}.ogg'
             if only and name not in only:

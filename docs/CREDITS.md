@@ -126,3 +126,6 @@ SOFTWARE.
 
 ## Autos
 Karosserien, Tauschteile und Felgen sind eigene Modelle (Blender-Skripte in `tools/blender`). Sitz und Lenkrad stammen aus «Car Concept» (Khronos, CC BY 4.0, siehe oben), angepasst und reduziert.
+
+## Musik
+Fünf Instrumentalstücke (Menü, Garage, 3 × Rennen), für NEON 402 erzeugt mit [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) (Modell `acestep-v15-turbo`, Code und Gewichte unter MIT-Lizenz, © ACE-Step); Schnitt und Mastering in `tools/audio/acestep`.

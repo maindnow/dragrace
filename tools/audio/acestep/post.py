@@ -217,6 +217,15 @@ def ebur128(path):
     return (float(re.search(r'I:\s+(-?[\d.]+) LUFS', tail)[1]), float(re.search(r'Peak:\s+(-?[\d.]+) dBFS', tail)[1]))
 
 
+def encode(x, path):
+    """like dsp.encode, but constrained VBR: plain VBR lands near 160 kbps on this material"""
+    wav = path.with_suffix('.tmp.wav')
+    wavfile.write(wav, SR, x.astype(np.float32))
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(wav), '-c:a', 'libopus', '-b:a', f'{KBPS}k',
+                    '-vbr', 'constrained', '-map_metadata', '-1', '-fflags', '+bitexact', str(path)], check=True)
+    wav.unlink()
+
+
 def master(loop, path):
     """circular processing, so the loop stays seamless; returns (loudness, true peak) of the decoded loop"""
     pre, post, pad = dsp.n_of(2.0), dsp.n_of(0.5), dsp.n_of(PAD)
@@ -226,7 +235,7 @@ def master(loop, path):
     gain, ceiling = 1.0, -2.0
     for _ in range(6):
         y = dsp.limit(m * gain, ceiling, 0.003)[pre:pre + len(loop)]
-        dsp.encode(np.concatenate([y[-pad:], y, y[:pad]]), path, KBPS)
+        encode(np.concatenate([y[-pad:], y, y[:pad]]), path)
         z = dsp.decode(path)[pad:pad + len(loop)]
         with_wav = path.with_suffix('.check.wav')
         wavfile.write(with_wav, SR, z.astype(np.float32))
