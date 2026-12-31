@@ -54,6 +54,7 @@ class Builder:
     seat_z = 0.18; dash = (-0.42, 0.92); rear_seat = 0.95; limit = 88000; floor = 0.20
     h = 0.012; bbox = ((-0.03, 0.08, -2.7), (1.1, 1.5, 2.7))
     wells = True
+    plate_f = None  # height of the front number plate on the stock bumper
 
     def __init__(s, fast=False):
         s.zf, s.zr = -s.wb / 2, s.wb / 2
@@ -62,7 +63,7 @@ class Builder:
         if fast:
             s.h = 0.02
         s.reg = {
-            "paint": R_("Paint"), "neg": R_("Paint", drop=True), "floor": R_("Underbody"),
+            "paint": R_("Paint"), "neg": R_("Paint", drop=True), "floor": R_("Underbody"), "sill": R_("Trim"),
             "arch": R_("Paint", drop=True, lip=lambda v, n: np.stack([-0.032 * (v[:, 1] > s.body.rocker(v[:, 2]) + 0.004), 0 * v[:, 0], 0 * v[:, 0]], 1)),
             "gap": R_("Underbody", 0.012, wall="Underbody"), "glass": R_("Glass", 0.004, wall="Trim"), "frit": R_("GlassDark", 0.004, wall="Trim"),
             "seal": R_("Trim", -0.001, wall="Trim"), "pillar": R_("Gloss", 0.002, wall="Trim"), "void": R_("Paint", drop=True),
@@ -75,8 +76,27 @@ class Builder:
     def base_cuts(s, sh):
         b = s.body
         sh.cut(lambda p: p[:, 1] - b.rocker(p[:, 2]) - 0.014, "floor", ["paint"])
+        if b.sill:
+            sh.cut(lambda p: p[:, 1] - b.rocker(p[:, 2]) - b.sill_h(p[:, 2]), "sill", ["paint"])
+        # edge loops on the creases, so that they stay crisp in the mesh
+        if b.crease[1]:
+            for o in (-.006, 0, .006):
+                sh.line(lambda p: p[:, 1] - b.waist(p[:, 2]) - b.crease[0] - o, ("paint",))
+        if b.bonnet[2]:
+            z0, zw = float(b.ends()[0]), b.ws[0]
+            for o in (-.006, 0, .006):
+                sh.line(lambda p: np.where(p[:, 2] < zw, p[:, 0] - (b.bonnet[0] + (b.bonnet[1] - b.bonnet[0]) * np.clip((p[:, 2] - z0) / (zw - z0), 0, 1)) - o, 1.0) + 10 * (p[:, 1] < .5), ("paint",))
+        if b.shelf[2]:
+            for q, front in ((b.shelf[0], True), (b.shelf[1], False)):
+                for o in (-.006, 0, .006):
+                    sh.line(lambda p: np.where((p[:, 2] < 0) == front, p[:, 1] - q - o, 1.0), ("paint",))
+        if b.ledge:
+            for o in (-.014, -.0075, -.001):
+                sh.line(lambda p: np.where(p[:, 2] > 0, p[:, 1] - b.ledge[0] - o, 1.0), ("paint",))
+        for zc, yc, R, *_ in b.flares:
+            sh.line(lambda p: np.hypot(p[:, 2] - zc, p[:, 1] - yc) - R - .015, ("paint",))
         for zc in (s.zf, s.zr):
-            sh.cut(s.arch(zc), "arch", ["paint", "floor"])
+            sh.cut(s.arch(zc), "arch", ["paint", "floor", "sill"])
 
     def glazing(s, sh, g, frit=0.03, name="glass", seal=0.011):
         if seal:
@@ -88,6 +108,8 @@ class Builder:
             sh.cut(off(g, frit), name, ["frit"])
 
     def recess(s, sh, g, name, mat, depth, wall="Trim", only=("paint",), node=None, dir=None, where=None, **kw):
+        if "paint" in only:
+            only = (*only, "sill")
         sh.cut(g, name, list(only), where)
         s.reg[name] = R_(mat, depth, dir, wall, node, **kw)
 
@@ -115,6 +137,8 @@ class Builder:
 
     def panel(s, sh, g, pre, node, mat="Paint", w=.0045, floor=False, depth=.012, where=None):
         """separate panel with its own shut line: labels <pre>gap, <pre>paint, <pre>floor"""
+        if pre == "bR_":
+            s.reflectors(sh, node)
         sh.gap(g, w, name=pre + "gap", where=where)
         sh.cut(g, pre + "paint", ["paint"], where=where)
         s.reg[pre + "gap"] = R_("Underbody", depth, wall="Underbody", node=node)
@@ -122,9 +146,28 @@ class Builder:
         if floor:
             sh.cut(lambda p: smax(g(p), p[:, 1] - s.body.rocker(p[:, 2]) - .014, .001), pre + "floor", ["floor"])
             s.reg[pre + "floor"] = R_("Underbody", node=node)
+            sh.cut(g, pre + "sill", ["sill"], where=where)
+            s.reg[pre + "sill"] = R_("Trim", node=node)
+
+    refl = (.54, .68); ex = None; ex_both = True
+
+    def reflectors(s, sh, node):
+        if s.refl:
+            b = s.body
+            y = float(b.rocker(b.tail(.5))) + b.valance[1] + .030
+            a, c = s.refl
+            s.recess(sh, s.fr(Outline([(a, y - .011), (c, y - .011), (c, y + .011), (a, y + .011)], .008), b.tail(.5) - .4, False), "bR_refl", "TailGlass", -.003, "Trim", node=node, dir=None)
+
+    def slots(s, z):
+        """cut-outs of the rear valance round the exhaust tips s.ex = (x, y, r)"""
+        x, y, r = s.ex
+        w = r + .020
+        o = Outline([(x - w, .05), (x + w, .05), (x + w, y + w), (x - w, y + w)], r * .75)
+        return lambda p: smax(o(np.abs(p[:, 0]) if s.ex_both else p[:, 0], p[:, 1]), z - p[:, 2], .001)
 
     def door(s, sh, za, zb, dlo, zb_win, ybot=.225, frame=.030, r=.03, name="gap"):
         b = s.body
+        ybot = max(ybot, float(b.rocker(0.0)) + b.sill + .010)
         low = lambda p: smax(smax(za(p[:, 1]) - p[:, 2], p[:, 2] - zb(p[:, 1]), r), smax(ybot - p[:, 1], p[:, 1] - b.belt(p[:, 2]) - .02, .002), r)
         g = low if dlo is None else (lambda p: smin(low(p), smax(off(dlo, -frame)(p), p[:, 2] - zb_win(p[:, 1]), .01), .004))
         sh.gap(g, .0045, where=lambda q: q[:, 0] > .4, name=name)
@@ -168,6 +211,12 @@ class Builder:
         s.k.add("body", mat, simplify(m.normals(), error=.002))
         s.k.add("body", rim, wall(sh.v, sh.v + d, boundary_edges(sh.t[q])))
 
+    def lay_front_plate(s):
+        if s.plate_f:
+            z = min(s.front_z(x, s.plate_f + q) for x in (0, .16) for q in (-.035, .035)) - .004
+            for k, m in plate((0, 0, 0), 0, .34, .075).items():
+                s.k.add("part_bumperF_0", k, m.transform(np.diag([-1.0, 1.0, -1.0]), (0, s.plate_f, z)), sym=False)
+
     # ── main ──
     def panels(s, sh, var):
         raise NotImplementedError
@@ -208,6 +257,7 @@ class Builder:
         s.lamps()
         s.cabin()
         s.extras()
+        s.lay_front_plate()
         for w, sx, z in (("FL", -1, s.zf), ("FR", 1, s.zf), ("RL", -1, s.zr), ("RR", 1, s.zr)):
             s.k.full.empty(f"wheel_{w}", (sx * s.track[z > 0], s.R, z), {"radius": s.R, "width": s.tyre})
         s.k.full.empty("driver_head", (-0.36, b.roof(s.seat_z) - 0.20, s.seat_z + 0.22))

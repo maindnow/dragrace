@@ -7,6 +7,7 @@ ZF, ZR = -1.2125, 1.2125
 
 
 class Shape(Body):
+    ledge = (0.612, .022); shelf = (.455, 0.425, .006); bonnet = (.28, .40, .003); valance = (.05, .19)
     plan = C([(-2.16, .710), (-1.8, .800), (-1.45, .858), (-1.15, .868), (-.5, .826), (.1, .824), (.7, .855), (1.2, .880), (1.6, .852), (2.12, .690)], .15)
     waist = C([(-2.1, .54), (-1.2, .60), (0, .60), (1.3, .68), (2.1, .72)], .18)
     sect = C([(-.48, -.085), (-.36, -.050), (-.22, -.018), (-.08, -.002), (0, 0), (.08, -.006), (.16, -.025), (.24, -.060), (.34, -.12)], .04)
@@ -36,12 +37,12 @@ class Shape(Body):
 
     def extra_side(s, x, y, z):  # scooped door with a soft crease into the rear wing
         k = step(z, -.85, -.3) * (1 - step(z, .55, 1.0))
-        return -.020 * k * bump(y, .42 + .05 * z, .11)
+        return -.005 * k * bump(y, .42 + .05 * z, .17)
 
     def cabin(s, p):  # double-bubble roof
         d = Body.cabin(s, p)
         x, z = np.abs(p[:, 0]), p[:, 2]
-        return d + .016 * bump(x, 0, .13) * step(p[:, 1], 1.02, 1.12) * step(z, -.35, -.1) * (1 - step(z, .7, 1.2))
+        return d + .006 * bump(x, 0, .13) * step(p[:, 1], 1.02, 1.12) * step(z, -.35, -.1) * (1 - step(z, .7, 1.2))
 
     def cowl(s, x):
         return .790 - .03 * x * x
@@ -75,7 +76,7 @@ class H1(Shape):
 
 
 class Kagero(Std):
-    id = "kagero"; wb = 2.425; R = .315; Ra = .343; track = (0.706, 0.734); wide = (0.029, 0.043); tyre = .245; xin = .47
+    id = "kagero"; ex = (0.4, 0.25, 0.05); plate_f = 0.462; wb = 2.425; R = .315; Ra = .343; track = (.718, .734); wide = (.029, .043); tyre = .245; xin = .47
     body = Shape(); seat_z = .16; dash = (-.42, .770); rear_seat = None; floor = .17
     lining_z = (-1.0, 1.55)
     HL = Outline([(.400, .560, .03), (.52, .546, .03), (.725, .548, .035), (.745, .600, .03), (.60, .622, .03), (.420, .598, .03)])
@@ -127,16 +128,16 @@ class Kagero(Std):
             sh.gap(s.sd(Outline([(1.29, .735, .04), (1.41, .735, .04), (1.41, .835, .04), (1.29, .835, .04)]), .4), .003)
 
     def lamps(s):
-        s.bucket("lens", .070)
-        s.round_lamp("body", .470, .576, .024, .054, "halo", (.05, .1, -1), glass=False)
-        s.round_lamp("body", .560, .578, .028, .056, "halo", (.1, .1, -1), glass=False)
+        s.bucket("lens", .070, rim="Gloss")
+        s.round_lamp("body", .470, .576, .022, .050, "projector", (.05, .1, -1), glass=False)
+        s.round_lamp("body", .560, .578, .024, .052, "projector", (.1, .1, -1), glass=False)
         s.round_lamp("body", .655, .578, .024, .056, "signal", (.2, 0, -1))
         for i in range(4):  # light slashes under one full-width line
             x = .338 + i * .075
             s.bar("body", "SignalEmit" if i == 0 else "TailEmit", [(x + .002, .663), (x + .020, .699)], .034, .014, False, n=4)
         s.bar("body", "TailEmit", [(0, .7315), (.592, .7275)], .011, .010, False, n=15)
         s.round_lamp("part_bumperF_0", .525, .306, .034, .030, "bowl")
-        s.lights((.56, .58), (.49, .696), .508, (.40, .205), (.045, .058), (.16, .18), both_ex=False)
+        s.lights((.56, .58), (.49, .696), .508, (.40, .205), (.045, .058), (.16, .18), both_ex=True)
         s.k.full.empty("exhaust_L", (.34, .205, s.ze + .03))
 
     def extras(s):

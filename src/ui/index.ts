@@ -157,6 +157,16 @@ export class UI {
     this.hudView?.event(e);
   }
 
+  /** fades the race picture to black; restage() brings it back */
+  blackout(seconds: number): void { this.hudView?.blackout(seconds); }
+
+  /** the race starts again from the line after a false start */
+  restage(): void {
+    this.ctx.mem.rival = { reaction: null, sixty: null, eighth: null, trap: null };
+    this.input.restage();
+    this.hudView?.restage();
+  }
+
   /** the host must have applied the result to the profile before calling this */
   result(res: RaceResult, setup: RaceSetup): void {
     const mem = this.ctx.mem;
@@ -216,7 +226,7 @@ export class UI {
     this.overlay.replaceChildren(h('div', { class: 'veil' }, h('div', { class: 'dialog pausebox' },
       h('h2', { class: 'title' }, t('pause.title')), h('div', { class: 'ticks' }),
       h('button', { class: 'btn primary lg', onclick: () => this.resume() }, icon('play', 20), t('pause.resume')),
-      stakes ? h('p', { class: 'small red' }, t('pause.stakes')) : h('button', { class: 'btn', onclick: () => { const s = mem.setup; if (!s) return; this.closePause(); this.host.leaveRace(); this.startRace(s); } }, icon('retry', 20), t('pause.restart')),
+      stakes ? h('p', { class: 'small red' }, t('pause.stakes')) : this.host.raceDecided?.() ? null : h('button', { class: 'btn', onclick: () => { const s = mem.setup; if (!s) return; this.closePause(); this.host.leaveRace(); this.startRace(s); } }, icon('retry', 20), t('pause.restart')),
       h('button', { class: 'btn cambtn', onclick: () => { this.host.updateSettings({ raceCam: this.host.getProfile().settings.raceCam === 'low' ? 'chase' : 'low' }); cam.textContent = camLabel(); } }, icon('camera', 20), cam),
       h('button', { class: 'btn danger', onclick: () => {
         this.closePause();

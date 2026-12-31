@@ -14,4 +14,4 @@ export function race(setup: RaceSetup, profile: Profile, skill: number, seed = 1
 
 export const input = (p: Partial<DriverInput> = {}): DriverInput => ({ throttle: 0, shiftUp: false, shiftDown: false, nitro: false, launch: false, ...p });
 
-export const CARS: CarId[] = ['hibana', 'stormjaw', 'kagero', 'duskrider', 'yamori', 'gravelhorn', 'akatombo', 'kumotori', 'vexhammer', 'amagumo'];
+export const CARS: CarId[] = ['hibana', 'stormjaw', 'kagero', 'duskrider', 'yamori', 'gravelhorn', 'akatombo', 'kumotori', 'vexhammer', 'amagumo', 'tsumuji', 'oboro', 'coldharrow', 'slagrunner'];

@@ -138,6 +138,22 @@ q = {"RimDark": [spoke(5, R, [0.17, 0.15, 0.125, 0.115, 0.13, 0.16, 0.20], [0.15
      "Rim": [ring([(0.625, 0.255), (0.622, 0.320), (0.628, 0.330), (0.708, 0.330), (0.716, 0.322), (0.716, 0.28)], 56)],
      "Chrome": [ring([(0.0125, 0.325), (0.0125, 0.343), (0.008, 0.349), (0, 0.349)], 6, 25).transform(t=pol(0.668, 2 * pi * k / 24, 0.0)) for k in range(24)]}
 put(7, barrel(0.18, lipw=0.02), q, hub(0.165, 0.17, 5, cap="Chrome", face="RimDark"))
+# ── stock wheels, one family per kind of car (not for sale, see STOCK_RIM in src/render/car.ts) ──
+# 8 – seven flat spokes, small tuner cars
+put(8, barrel(0.22), {"Rim": [spoke(7, R, [0.13, 0.10, 0.084, 0.080, 0.092, 0.118, 0.165], lerp(0.170, 0.240, .8), 0.07, conc=0.006, edge=0.012)]}, hub(0.182, 0.155, 5))
+# 9 – eighties star: eight short spokes in a stepped bright dish
+Rs = np.array([0.12, 0.20, 0.30, 0.40, 0.48, 0.545])
+put(9, barrel(0.13, lipw=0.08), {"Rim": [spoke(8, Rs, [0.075, 0.072, 0.078, 0.092, 0.118, 0.160], [0.150, 0.155, 0.158, 0.156, 0.150, 0.142], 0.06, edge=0.014, conc=0.004), ring([(0.530, 0.09), (0.532, 0.140), (0.540, 0.146), (0.612, 0.140), (0.622, 0.12)], 56)]}, hub(0.160, 0.16, 5, capr=0.07))
+# 10 – steel wheel with five windows, bright trim ring and cap
+Rl = np.array([0.12, 0.20, 0.30, 0.42, 0.50, 0.57, 0.63])
+put(10, barrel(0.15, lipmat="Chrome", lipw=0.05), {"Rim": [spoke(5, Rl, [0.16, 0.24, 0.335, 0.40, 0.45, 0.56, 0.74], [0.165, 0.185, 0.200, 0.196, 0.178, 0.160, 0.150], 0.05, edge=0.02, conc=-0.01, back=0.9)]}, hub(0.180, 0.17, 5, cap="Chrome", face="Rim", capr=0.10, dome=0.03, nutr=0.128))
+# 11 – modern split spokes, dark sides with a bright face
+for s, w0 in ((-1, 0), (1, 0)):
+    put(11, {"RimDark": [spoke(5, R, [0.075, 0.066, 0.058, 0.056, 0.060, 0.074, 0.10], lerp(0.160, 0.236, .7), 0.085, twist=s * np.array([0.10, 0.10, 0.125, 0.165, 0.20, 0.225, 0.24]), edge=0.010)],
+             "Rim": [spoke(5, R[1:], [0.040, 0.034, 0.032, 0.035, 0.044, 0.06], lerp(0.160, 0.236, .7)[1:] + 0.006, 0.012, twist=s * np.array([0.10, 0.125, 0.165, 0.20, 0.225, 0.24]), edge=0.005)]})
+put(11, barrel(0.23, lipmat="RimDark"), hub(0.178, 0.15, 5, face="RimDark"))
+# 12 – wide concave five spoke, modern muscle
+put(12, barrel(0.22), {"Rim": [spoke(5, R, [0.17, 0.165, 0.160, 0.165, 0.185, 0.225, 0.29], lerp(0.120, 0.245, 1.3), 0.09, conc=0.022, edge=0.014)]}, hub(0.140, 0.16, 5, face="RimDark"))
 
 # ── tyre ─────────────────────────────────────────────────────────────────────
 half = []

@@ -6,9 +6,11 @@ import { CarSim, STEP } from './dynamics';
 import { Driver } from './ai';
 import { applyUpgrades, carPerf } from './tuning';
 import { canPinkSlip, levelForXp } from './profile';
+import { stillOpen } from './league';
 import { clamp, makeRng } from './rng';
 
-export interface RaceOptions { seed: number; assist: boolean; autoStage: boolean }
+/** `restart`: tyre temperature after a false start; the cars go straight back to the line */
+export interface RaceOptions { seed: number; assist: boolean; autoStage: boolean; restart?: number }
 
 const BURNOUT_LIMIT = 6, STAGE_TIMEOUT = 8, AUTO_LAUNCH = 6, RUN_LIMIT = 45, COAST = 3, SIXTY_FT = 18.288;
 
@@ -48,7 +50,7 @@ export class RaceSim {
     this.seed = Number.isFinite(opts.seed) ? opts.seed >>> 0 : 1;
     this.preDelay = 0.4 + makeRng(this.seed)() * 1.2;
     const make = (c: OwnedCar, assist: boolean): Lane => {
-      const car = new CarSim(applyUpgrades(CAR_SPECS[c.carId], c.upgrades, c.tune), setup.wet, assist);
+      const car = new CarSim(applyUpgrades(CAR_SPECS[c.carId], c.upgrades, c.tune, c.works), setup.wet, assist);
       return { car, prev: { x: 0, v: 0, rpm: car.rpm }, reaction: null, elapsed: 0, sixty: 0, eighth: 0, et: 0, trap: 0,
         shifts: 0, perfect: 0, streak: 0, bestStreak: 0, pedalSeen: false };
     };
@@ -56,6 +58,12 @@ export class RaceSim {
     if (setup.rival) {
       this.lanes.push(make(setup.rival.car, false));
       this.rival = new Driver(setup.rival.skill, this.seed + 7919, true);
+    }
+    if (opts.restart !== undefined) {
+      this.lanes[0].car.tireTemp = opts.restart;
+      if (this.rival) this.lanes[1].car.tireTemp = this.rival.burnoutTarget;
+      this.events = [];
+      this.setPhase('stage');
     }
   }
 
@@ -264,7 +272,8 @@ export class RaceSim {
 
     const own = profile.cars[profile.active] ?? this.player;
     const replay = mode === 'career' && !!this.setup.stageId && profile.careerDone.includes(this.setup.stageId);
-    const purse = Math.max(0, Math.round((this.setup.purse || 0) * (replay ? 0.4 : 1)));
+    const open = stillOpen(profile, this.setup);
+    const purse = open ? Math.max(0, Math.round((this.setup.purse || 0) * (replay ? 0.4 : 1))) : 0;
     const trapKmh = me.trap * 3.6;
     const personalBest = finished && !foul && (own.bestEt === null || me.et < own.bestEt);
 
@@ -293,7 +302,7 @@ export class RaceSim {
     const consolation = !win && !foul && finished && !trial ? Math.round(purse * 0.12) : 0;
     const cash = bonuses.reduce((s, b) => s + b.cash, consolation);
     const respect = bonuses.reduce((s, b) => s + b.respect, !win && !foul && finished && !trial ? 15 : 0);
-    const pink = this.setup.pinkSlip && !!rival && !replay && canPinkSlip(profile);
+    const pink = this.setup.pinkSlip && !!rival && !replay && open && canPinkSlip(profile);
 
     return {
       win, foul, et: finished || me.car.finished ? me.et : me.elapsed, trapKmh, reaction, rivalEt, margin,

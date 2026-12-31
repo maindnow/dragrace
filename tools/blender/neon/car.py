@@ -19,6 +19,66 @@ class Body:
     r_hdr = 0.18; r_pil = 0.05; r_roof = 0.10; r_base = 0.02; r_brow = 0.10; roofcrown = 0.045
     wsconv = 0.10; blconv = 0.08; wsL = 0.75; blL = 0.6; zcut = 0.15
     cabin_on = True
+    # tension: how crisp the volumes meet (1 = the soft radii as drawn) and the features every body side carries
+    k_sh = .55; k_corner = .70; k_rock = .40; k_crown = .75; k_glass = .55; k_roof = .72; k_pil = .75
+    sill = .075; sill_out = .012          # black lower edge: height above the floor line, how far the side skirt steps out
+    valance = (.055, .115)                # the same black edge under the front and the rear bumper
+    shelf = (.50, .56, .007)              # crease across the front and the rear bumper: heights, amplitude
+    k_bow = .85
+    ledge = None                          # rear bumper: (top edge, how far it stands out); below shelf[1] it tucks in, the valance is set back
+    tuck = .20
+    lip = .0055                           # rolled fender lip
+    crease = (.0, .0050, .055)            # shoulder line: height above the waist, amplitude, softness
+    scoop = (.40, .004, .17)              # concave lower door: height, depth, width
+    bonnet = (.33, .50, .0045)            # two bonnet creases: x at the nose, x at the cowl, amplitude
+
+    def ends(s):
+        """z of the bodywork ends, for fading the lines out"""
+        return s.nose(.5), s.tail(.6)
+
+    def sill_h(s, z):
+        if not s.sill:
+            return 0.0 * z
+        zf, zr = s.flares[0][0], s.flares[-1][0]
+        return s.valance[0] + (s.sill - s.valance[0]) * step(z, zf - .1, zf + .1) + (s.valance[1] - s.sill) * step(z, zr - .1, zr + .1)
+
+    def feature(s, y, z):
+        z0, z1 = s.ends()
+        w = 0.0
+        if s.flares:
+            (zf, _, Rf, *_), (zr, _, Rr, *_) = s.flares[0], s.flares[-1]
+            mid = step(z, zf + Rf - .10, zf + Rf + .60) * (1 - step(z, zr - Rr - .60, zr - Rr + .10))
+            yc, a, b = s.scoop
+            w = w - a * mid * bump(y, yc, b)
+            t = s.rocker(z) + s.sill_h(z)
+            mid = step(z, zf + Rf, zf + Rf + .10) * (1 - step(z, zr - Rr - .10, zr - Rr))
+            w = w + s.sill_out * mid * (1 - step(y, t - .004, t + .008))
+            for zc, yc, R, *_ in s.flares:
+                d = np.hypot(z - zc, y - yc) - R
+                w = w + s.lip * (1 - step(d, .010, .020)) * step(y, yc - R * .95, yc - R * .5)
+        if s.ledge:  # the step of the rear bumper runs round the corner to the wheel arch
+            zr, Rr = s.flares[-1][0], s.flares[-1][2]
+            w = w + .5 * s.ledge[1] * (1 - step(y, s.ledge[0] - .013, s.ledge[0] - .002)) * step(z, zr + Rr + .06, zr + Rr + .22)
+        dy, a, b = s.crease
+        if a:
+            w = w + a * ridge(y - s.waist(z) - dy, .002, b) * step(z, z0 + .22, z0 + .75) * (1 - step(z, z1 - .30, z1 - .04))
+        return w
+
+    def feature_top(s, x, z):
+        x0, x1, a = s.bonnet
+        if not a:
+            return 0.0
+        z0, zw = s.ends()[0], s.ws[0]
+        t = np.clip((z - z0) / (zw - z0), 0, 1)
+        return a * ridge(x - (x0 + (x1 - x0) * t), .002, .05) * step(z, z0 + .08, z0 + .35) * (1 - step(z, zw - .20, zw - .05))
+
+    def apron(s, y):
+        """relief of the rear bumper: ledge at the top, flat face, tucked in below the crease, valance set back"""
+        if not s.ledge:
+            return 0.0
+        yt, out = s.ledge
+        v = float(s.rocker(s.tail(.5))) + s.valance[1]
+        return out * (1 - step(y, yt - .013, yt - .002)) - s.tuck * np.clip(s.shelf[1] - y, 0, .16) - .012 * (1 - step(y, v - .004, v + .003))
 
     def extra_side(s, x, y, z):
         return 0.0
@@ -37,7 +97,7 @@ class Body:
 
     # ── surfaces ──
     def width(s, y, z):
-        w = s.plan(z) + s.sect(y - s.waist(z)) + s.extra_side(None, y, z)
+        w = s.plan(z) + s.sect(y - s.waist(z)) + s.extra_side(None, y, z) + s.feature(y, z)
         for zc, yc, R, amp, L in s.flares:
             d = np.hypot(z - zc, y - yc) - R
             w = w + amp * (1 - step(d, 0.012, L)) * step(y, yc - R * 1.1, yc)
@@ -46,15 +106,15 @@ class Body:
     def lower(s, p):
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
         fs = x - s.width(y, z)
-        ft = (y - (s.top(z) - s.crown(z) * (x / 0.8) ** 2 + s.extra_top(x, y, z))) / np.sqrt(1 + s.top.d(z) ** 2)
+        ft = (y - (s.top(z) - s.crown(z) * s.k_crown * (x / 0.8) ** 2 + s.extra_top(x, y, z) + s.feature_top(x, z))) / np.sqrt(1 + s.top.d(z) ** 2)
         k = np.sqrt(1 + s.nose.d(y) ** 2 + s.nosebow.d(x) ** 2)
-        ff = (s.nose(y) + s.nosebow(x) + s.extra_nose(x, y, z) - z) / k
+        ff = (s.nose(y) - s.shelf[2] * ridge(y - s.shelf[0], .002, .05) + s.k_bow * s.nosebow(x) + s.extra_nose(x, y, z) - z) / k
         k = np.sqrt(1 + s.tail.d(y) ** 2 + s.tailbow.d(x) ** 2)
-        fb = (z - s.tail(y) + s.tailbow(x) - s.extra_tail(x, y, z)) / k
+        fb = (z - s.tail(y) - s.shelf[2] * ridge(y - s.shelf[1], .002, .05) + s.k_bow * s.tailbow(x) - s.extra_tail(x, y, z) - s.apron(y)) / k
         fe = smax(ff, fb, 0.05)
-        d = smax(fs, fe, s.r_corner)
-        d = smax(d, ft, s.r_sh(z))
-        return smax(d, s.rocker(z) - y, s.r_rock)
+        d = smax(fs, fe, s.r_corner * s.k_corner)
+        d = smax(d, ft, s.r_sh(z) * s.k_sh)
+        return smax(d, s.rocker(z) - y, s.r_rock * s.k_rock)
 
     def cab(s, p):
         """signed distances of windscreen, roof, backlight, side glass"""
@@ -63,13 +123,13 @@ class Body:
         ca, sa = np.cos(np.radians(a)), np.sin(np.radians(a))
         zz = z - z0 - bow * x * x
         u = zz * ca + (y - y0) * sa
-        dws = (y - y0) * ca - zz * sa + s.wsconv * u * (u - s.wsL)
+        dws = (y - y0) * ca - zz * sa + s.wsconv * s.k_glass * u * (u - s.wsL)
         z1, y1, b, bow = s.bl
         cb, sb = np.cos(np.radians(b)), np.sin(np.radians(b))
         zz = z - z1 + bow * x * x
         u = -zz * cb + (y - y1) * sb
-        dbl = (y - y1) * cb + zz * sb + s.blconv * u * (u - s.blL)
-        dr = (y - s.roof(z) + s.roofcrown * (x / 0.55) ** 2) / np.sqrt(1 + s.roof.d(z) ** 2)
+        dbl = (y - y1) * cb + zz * sb + s.blconv * s.k_glass * u * (u - s.blL)
+        dr = (y - s.roof(z) + s.roofcrown * s.k_roof * (x / 0.55) ** 2) / np.sqrt(1 + s.roof.d(z) ** 2)
         h = y - s.belt(z)
         dsd = x - (s.cabw(z) + s.tumble(h))
         return dws, dr, dbl, dsd
@@ -78,7 +138,7 @@ class Body:
         dws, dr, dbl, dsd = s.cab(p)
         d = smax(dws, dr, s.r_hdr)
         d = smax(d, dbl, s.r_brow)
-        side = smax(dsd, d, s.r_pil + (s.r_roof - s.r_pil) * step(-np.maximum(dws, dbl), 0.02, 0.18))
+        side = smax(dsd, d, s.k_pil * s.r_pil + s.k_pil * (s.r_roof - s.r_pil) * step(-np.maximum(dws, dbl), 0.02, 0.18))
         side = smax(side, p[:, 2] - s.bl[0] - s.zcut, 0.03)  # never reaches the tail
         return smax(side, s.belt(p[:, 2]) - 0.25 - p[:, 1], 0.02)
 
@@ -331,14 +391,15 @@ def smooth_normals(f, n, it=40):
     return r
 
 
-def mirror_unit(c, w=0.20, h=0.125, d=0.13, body="Paint", arm_to=None, yaw=0.12):
+def mirror_unit(c, w=0.20, h=0.125, d=0.13, k=.90, body="Paint", arm_to=None, yaw=0.12):
     """door mirror (right side): superellipsoid housing, glass faces +z"""
+    w, h, d = w * k, h * k * .94, d * k
     out = {}
     nu, nv = 20, 9
     a = np.linspace(0, 2 * np.pi, nu, endpoint=False)
     rows = []
     tt = np.linspace(0, 1, nv)
-    e = 0.62
+    e = 0.50
     cx = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** e
     sy = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** e
     for t in tt:

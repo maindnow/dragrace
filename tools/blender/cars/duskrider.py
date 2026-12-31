@@ -7,6 +7,7 @@ ZF, ZR = -1.36, 1.36
 
 
 class Shape(Body):
+    ledge = (0.64, .022); shelf = (.395, 0.405, .007); valance = (.05, .20)
     plan = C([(-2.38, .830), (-2.0, .890), (-1.6, .925), (-1.36, .932), (-.6, .902), (.2, .902), (.8, .930), (1.36, .955), (1.9, .932), (2.52, .840)], .13)
     waist = C([(-2.2, .72), (-1.3, .78), (0, .80), (.9, .83), (1.6, .88), (2.4, .90)], .15)
     sect = C([(-.70, -.115), (-.52, -.060), (-.30, -.018), (-.08, 0), (.03, -.003), (.12, -.026), (.24, -.085)], .03)
@@ -35,7 +36,7 @@ class Shape(Body):
 
     def extra_side(s, x, y, z):  # rising lower door crease, hollow above it
         k = step(z, -.95, -.6) * (1 - step(z, .62, .95))
-        return -.014 * k * bump(y, .50 + .06 * z, .10) + .004 * ridge(y - s.waist(z) - .01, .006, .05)
+        return -.006 * k * bump(y, .50 + .06 * z, .16) + .004 * ridge(y - s.waist(z) - .01, .006, .05)
 
     def cowl(s, x):
         return .964 - .04 * x * x
@@ -66,7 +67,7 @@ class Cowl(Shape):
 
 
 class Duskrider(Std):
-    id = "duskrider"; wb = 2.72; R = .345; Ra = .378; track = (0.791, 0.800); wide = (0.010, 0.045); tyre = .265; xin = .50
+    id = "duskrider"; ex = (0.6, 0.275, 0.05); plate_f = 0.404; wb = 2.72; R = .345; Ra = .378; track = (0.791, 0.800); wide = (0.010, 0.045); tyre = .265; xin = .50
     body = Shape(); seat_z = .14; dash = (-.38, .935); rear_seat = .98; floor = .20
     HL = Outline([(.545, .672, .015), (.70, .668, .02), (1.1, .690, .02), (1.1, .775, .02), (.70, .762, .02), (.560, .738, .015)])
     GR = Outline([(-.7, .462, .02), (.445, .462, .035), (.520, .575, .03), (.500, .712, .03), (-.7, .718, .02)])
@@ -120,9 +121,9 @@ class Duskrider(Std):
 
     def lamps(s):
         k = s.k
-        s.bucket("lens", .075)
-        s.round_lamp("body", .655, .712, .034, .048, "projector", (.12, 0, -1), glass=False)
-        s.round_lamp("body", .745, .720, .034, .052, "projector", (.2, 0, -1), glass=False)
+        s.bucket("lens", .075, rim="Gloss")
+        s.round_lamp("body", .655, .714, .027, .044, "projector", (.12, 0, -1), glass=False)
+        s.round_lamp("body", .745, .722, .027, .048, "projector", (.2, 0, -1), glass=False)
         s.bar("body", "HeadlightEmit", [(.572, .684), (.700, .681), (.800, .690)], .009, .026, n=8)  # light brow under the lamps
         for n in range(3):
             s.round_lamp(f"part_bumperF_{n}", .728, .492, .038, .030, "bowl", (.15, 0, -1))

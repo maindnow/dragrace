@@ -8,6 +8,7 @@ squ = lambda x, y, r: Outline([(x - r * 1.02, y - r * .84), (x + r * .90, y - r 
 
 
 class Shape(Body):
+    ledge = (.608, .022); shelf = (.500, .415, .007); valance = (.05, .20)
     plan = C([(-2.25, .800), (-1.95, .850), (-1.33, .880), (-0.6, .866), (0.3, .866), (0.9, .876), (1.33, .888), (1.9, .872), (2.36, .825)], .12)
     waist = C([(-2.2, .72), (-1.3, .78), (0, .82), (1.4, .86), (2.3, .87)], .15)
     sect = C([(-.72, -.080), (-.52, -.030), (-.28, -.008), (-.05, 0), (.04, -.004), (.14, -.035), (.30, -.12)], .03)
@@ -70,9 +71,9 @@ class RearShow(Shape):
 
 
 class Kumotori(Builder):
-    id = "kumotori"; wb = 2.665; R = .335; Ra = .372; track = (0.762, 0.762); wide = (0.034, 0.044); tyre = .245
+    id = "kumotori"; ex = (.565, .280, .052); ex_both = False; plate_f = 0.508; wb = 2.665; R = .335; Ra = .372; track = (0.762, 0.762); wide = (0.034, 0.044); tyre = .245
     body = Shape(); seat_z = .16; dash = (-.42, .905); rear_seat = .92
-    HL = Outline([(.440, .700, .02), (1.0, .740, .02), (1.0, .600, .02), (.485, .600, .03)])
+    HL = Outline([(.445, .696, .012), (1.0, .734, .02), (1.0, .650, .02), (.480, .622, .015)])
     TL = [(.655, .800, .088), (.435, .800, .078)]
 
     def panels(s, sh, var):
@@ -113,6 +114,8 @@ class Kumotori(Builder):
             reg["bF_paint"] = R_("Paint", node=f"part_bumperF_{nf}")
             sh.cut(lambda p: smax(g_bf(p), Y(p) - b.rocker(Z(p)) - .014, .001), "bF_floor", ["floor"])
             reg["bF_floor"] = R_("Underbody", node=f"part_bumperF_{nf}")
+            sh.cut(g_bf, "bF_sill", ["sill"])
+            reg["bF_sill"] = R_("Trim", node=f"part_bumperF_{nf}")
         # bonnet
         g_hood = lambda p: smax(smax(X(p) - (.640 + .055 * step(Z(p), -2.0, -.8)), Z(p) + .845 - .16 * X(p) ** 2, .03), smax(-(Z(p) + 2.115 - .9 * b.nosebow(X(p))), .60 - Y(p), .002), .03)
         if stock or nh:
@@ -130,14 +133,18 @@ class Kumotori(Builder):
                 s.recess(sh, lambda p, x=x, y=y, r=r: smax(squ(x, y, r)(X(p), Y(p)), 1.9 - Z(p), .001), f"tl_{i}", "TailGlass", .006, "Trim", dir=(0, 0, -1))
         if rear:
             pr = Outline([(-.4, .425), (.275, .425), (.275, .558), (-.4, .558)], .02)
-            s.recess(sh, lambda p: smax(pr(X(p), Y(p)), 1.9 - Z(p), .001), "bR_plate", "Trim" if nr else "Paint", .018, "Paint", node=f"part_bumperR_{nr}", dir=(0, 0, -1))
+            s.recess(sh, lambda p: smax(pr(X(p), Y(p)), 1.9 - Z(p), .001), "bR_plate", "Trim", .030, "Paint", node=f"part_bumperR_{nr}", dir=(0, 0, -1))
             dif = [Outline([(-.6, .10), (.46, .10), (.42, .265), (-.6, .265)], .02), Outline([(-.6, .08), (.66, .08), (.58, .33), (-.6, .33)], .03)][nr]
-            s.recess(sh, lambda p: smax(dif(X(p), Y(p)), 1.9 - Z(p), .001), "bR_dif", "Underbody" if not nr else "Carbon", .07, "Trim", ("paint", "floor"), node=f"part_bumperR_{nr}", dir=(0, 0, -1))
+            slot = s.slots(1.9) if not nr else (lambda p: smax(Outline([(-.12, .05), (.095, .05), (.095, .345), (-.12, .345)], .05)(X(p), Y(p)), 1.9 - Z(p), .001))
+            s.reflectors(sh, f"part_bumperR_{nr}")
+            s.recess(sh, lambda p: smin(smax(dif(X(p), Y(p)), 1.9 - Z(p), .001), slot(p), .001), "bR_dif", "Underbody" if not nr else "Carbon", .075, "Trim", ("paint", "floor"), node=f"part_bumperR_{nr}", dir=(0, 0, -1))
             sh.gap(g_br, .0045, name="bR_gap"); sh.cut(g_br, "bR_paint", ["paint"])
             reg["bR_gap"] = R_("Underbody", .010, wall="Underbody", node=f"part_bumperR_{nr}")
             reg["bR_paint"] = R_("Paint", node=f"part_bumperR_{nr}")
             sh.cut(lambda p: smax(g_br(p), Y(p) - b.rocker(Z(p)) - .014, .001), "bR_floor", ["floor"])
             reg["bR_floor"] = R_("Underbody", node=f"part_bumperR_{nr}")
+            sh.cut(g_br, "bR_sill", ["sill"])
+            reg["bR_sill"] = R_("Trim", node=f"part_bumperR_{nr}")
         if stock:
             g_tr = lambda p: smin(smax(smax(X(p) - .665, 1.655 - .10 * X(p) ** 2 - Z(p), .03), .925 - Y(p), .01), smax(smax(X(p) - .325, .655 - Y(p), .02), 1.8 - Z(p), .001), .01)
             sh.gap(g_tr, .0045)
@@ -164,9 +171,9 @@ class Kumotori(Builder):
         k.add("body", "Gloss", simplify(m.normals(), error=.002))
         from neon.mesh import boundary_edges
         e = boundary_edges(s.sh.t[lens])
-        k.add("body", "Chrome", wall(s.sh.v, s.sh.v + [0, 0, .09], e))
+        k.add("body", "Gloss", wall(s.sh.v, s.sh.v + [0, 0, .09], e))
         axis = (.10, 0, -1)
-        for x, y, r, kind in ((.575, .648, .038, "p"), (.705, .655, .046, "b"), (.793, .662, .022, "s")):
+        for x, y, r, kind in ((.555, .660, .027, "p"), (.665, .670, .027, "p")):
             z = float(S.end([x], [y])[0])
             c = np.array([x, y, z + .045 + (.035 if x > .75 else 0)])
             if kind == "p":
@@ -196,12 +203,12 @@ class Kumotori(Builder):
         k.add("body", "Paint", handle(S, .392, .757, .165))
         zp = float(S.end([0.], [.49], front=False)[0])
         for n in range(2):
-            k.put(f"part_bumperR_{n}", plate((0, .4915, zp - .012), 0), sym=False)
-        k.full.empty("plate_R", (0, .4915, zp - .004))
+            k.put(f"part_bumperR_{n}", plate((0, .4915, zp - .022), 0), sym=False)
+        k.full.empty("plate_R", (0, .4915, zp - .014))
         ze = float(S.end([.52], [.30], front=False)[0])
-        k.put("part_bumperR_0", exhaust((.565, .245, ze + .015), .052, .16), sym=False)
-        k.add("body", "Trim", box((.565, .245, ze - .22), (.20, .13, .30), .04), sym=False)
-        k.full.empty("exhaust_R", (.565, .245, ze + .03)); k.full.empty("exhaust_L", (.50, .245, ze + .03))
+        k.put("part_bumperR_0", exhaust((.565, .280, ze + .012), .052, .16), sym=False)
+        k.add("body", "Trim", box((.565, .275, ze - .24), (.20, .13, .30), .04), sym=False)
+        k.full.empty("exhaust_R", (.565, .280, ze + .03)); k.full.empty("exhaust_L", (.50, .280, ze + .03))
         k.add("part_bumperR_0", "Trim", fins(S, (-.33, -.11, .11, .33), .15, .27, ze - .10, ze - .015), sym=False)
         # ── swap parts ──
         lo, hi = (-.03, .06, -2.55), (1.1, .80, -1.2)
@@ -220,7 +227,7 @@ class Kumotori(Builder):
         s.variant("bumperR", 1, B, "bR_", (-.03, .06, 1.2), (1.1, .85, 2.6))
         S3 = s.raw_surf(B)
         k.add("part_bumperR_1", "Carbon", fins(S3, (-.48, -.32, -.16, .16, .32, .48), .10, .33, ze - .16, ze + .045), sym=False)
-        k.put("part_bumperR_1", exhaust((.0, .235, ze + .05), .062, .16), sym=False)
+        k.put("part_bumperR_1", exhaust((.0, .265, ze + .05), .062, .16), sym=False)
         for n in (1, 2):
             s.variant("hood", n, HOODS[n](), "h_", (-.03, .55, -2.4), (.8, 1.05, -.6))
         SK = s.surf

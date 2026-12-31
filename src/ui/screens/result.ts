@@ -1,6 +1,6 @@
 /** time slip, bonuses counted up, and the pink slip when a car was won */
 import type { RaceResult, RaceSetup } from '../../core/types';
-import { CAR_SPECS, formatChf } from '../../sim';
+import { CAR_SPECS, careerRaces, formatChf } from '../../sim';
 import { h, setText } from '../dom';
 import { icon } from '../icons';
 import { t, tr, type Key } from '../i18n';
@@ -57,14 +57,22 @@ export const result: ScreenFactory = ctx => {
   timers.push(window.setTimeout(count, delay));
 
   const margin = r.margin !== null && !r.foul ? t(r.margin >= 0 ? 'res.margin' : 'res.behind', { s: Math.abs(r.margin).toFixed(3) }) : '';
-  const cont = () => { ctx.host.leaveRace(); ctx.show(ctx.mem.returnTo); };
+  const p = ctx.profile();
+  // the race that just ended may have brought a new challenger, or the next season
+  const fresh = setup.mode === 'timetrial' ? undefined : p.challenges.find(c => c.id === `c${p.stats.races}`);
+  const newSeason = setup.mode === 'career' && r.win && p.season.n > 1 && !careerRaces(p).some(x => p.careerDone.includes(x.id));
+  const cont = () => {
+    if (r.win) ctx.mem.stage = ctx.mem.district = undefined;
+    ctx.host.leaveRace();
+    ctx.show(ctx.mem.returnTo);
+  };
   const retry = () => { ctx.host.leaveRace(); ctx.startRace(setup); };
   const share = () => {
     const spec = car ? CAR_SPECS[car.carId] : null;
     ctx.host.share(t('res.shareText', { et: r.et.toFixed(3), city: t(`city.${setup.track}` as Key), car: spec ? `${spec.brand} ${spec.model}` : '' }));
   };
   // a lost pink slip or a finished daily race cannot simply be repeated
-  const canRetry = !(setup.pinkSlip) && !(setup.mode === 'daily' && r.win) && !!car && setup.bet <= ctx.profile().cash;
+  const canRetry = !(setup.pinkSlip) && !(setup.mode === 'challenge' && r.win) && !newSeason && !(setup.mode === 'daily' && r.win) && !!car && setup.bet <= ctx.profile().cash;
 
   const el = screen(`result ${good ? 'won' : 'lost'}`,
     h('div', { class: 'shade' }),
@@ -72,7 +80,9 @@ export const result: ScreenFactory = ctx => {
       h('h1', { class: 'num' }, t(head)),
       h('div', { class: 'sub' }, margin ? h('span', null, margin) : null,
         r.personalBest ? h('span', { class: 'tag amber' }, t('res.pb')) : null,
-        r.levelUp ? h('span', { class: 'tag blue' }, t('res.levelUp')) : null)),
+        r.levelUp ? h('span', { class: 'tag blue' }, t('res.levelUp')) : null,
+        newSeason ? h('span', { class: 'tag amber' }, t('res.season', { n: p.season.n })) : null,
+        fresh ? h('span', { class: 'tag blue' }, t('res.dare', { city: t(`city.${fresh.track}` as Key) })) : null)),
     wallet(ctx),
     h('aside', { class: 'panel-left' }, h('div', { class: 'scroll', 'data-scroll': 'res' }, slip(ctx, r, setup))),
     h('section', { class: 'earn' },
@@ -99,5 +109,5 @@ export const result: ScreenFactory = ctx => {
     el.append(veil);
     ctx.host.sfx('crowd');
   }
-  return { el, destroy: () => { timers.forEach(clearTimeout); cancelAnimationFrame(raf); } };
+  return { el, back: () => { cont(); return true; }, destroy: () => { timers.forEach(clearTimeout); cancelAnimationFrame(raf); } };
 };

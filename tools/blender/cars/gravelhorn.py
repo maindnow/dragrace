@@ -8,6 +8,7 @@ WB = 2.97
 
 
 class Shape(Body):
+    shelf = (.5, .5, 0); crease = (.0, .003, .05); bonnet = (.36, .50, .004); valance = (.05, .08)
     plan = C([(-2.50, .900), (-2.1, .945), (-1.48, .965), (-.7, .938), (.15, .928), (.8, .950), (1.48, .978), (2.1, .955), (2.74, .885)], .16)
     waist = K(.60)
     sect = C([(-.50, -.110), (-.36, -.050), (-.2, -.012), (0, 0), (.12, -.008), (.22, -.028), (.32, -.060), (.45, -.12)], .04)
@@ -80,7 +81,7 @@ class CowlHood(Shape):
 
 
 class Gravelhorn(Builder):
-    id = "gravelhorn"; wb = WB; R = .345; Ra = .388; track = (0.800, 0.800); wide = (0.034, 0.045); tyre = .255; xin = .50
+    id = "gravelhorn"; ex = (.46, .245, .050); wb = WB; R = .345; Ra = .388; track = (.820, .830); wide = (.014, .045); tyre = .255; xin = .50
     body = Shape(); seat_z = .20; dash = (-.36, .885); rear_seat = 1.02; floor = .20
     bbox = ((-.03, .08, -2.75), (1.15, 1.5, 3.0))
     GR = Outline([(-.95, .405, .03), (.868, .405, .05), (.880, .735, .05), (-.95, .735, .03)])
@@ -134,6 +135,7 @@ class Gravelhorn(Builder):
                 s.recess(sh, chrome, "bR_bar", "Chrome", -.022, "Chrome", node=nR)
             pn = Outline([(-.4, .285, .015), (.275, .285, .015), (.275, .415, .015), (-.4, .415, .015)])
             s.recess(sh, s.fr(pn, 2.3, False), "bR_plate", "Trim", .015, "Paint", node=nR, dir=(0, 0, -1))
+            s.recess(sh, s.slots(2.3), "bR_t", "Underbody", .08, "Trim", ("paint", "floor"), node=nR, dir=(0, 0, -1))
             s.panel(sh, lambda p: smax(Y(p) - .590, 1.60 - Z(p), .002), "bR_", nR, floor=True)
         if stock:
             for i, o in enumerate(s.TB):
@@ -156,10 +158,10 @@ class Gravelhorn(Builder):
             nd = f"part_bumperF_{nf}"
             for x, y in s.LAMPS:
                 z = s.front_z(x, y) + .055
-                k.add(nd, "Chrome", bowl((x, y, z), .078, .045))
-                k.add(nd, "Chrome", lamp_ring((x, y, z), .077, .088, (0, 0, -1), 28, .010, .003))
-                k.add(nd, "HeadlightEmit", dome((x, y, z + .030), .030, .024, rings=3, rim=.01))
-                k.add(nd, "HeadlightGlass", dome((x, y, z - .004), .078, .014))
+                k.add(nd, "Chrome", bowl((x, y, z), .062, .040))
+                k.add(nd, "Chrome", lamp_ring((x, y, z), .061, .072, (0, 0, -1), 28, .010, .003))
+                k.add(nd, "HeadlightEmit", dome((x, y, z + .030), .024, .020, rings=3, rim=.01))
+                k.add(nd, "HeadlightGlass", dome((x, y, z - .004), .062, .010))
         for o, (y0, y1) in zip(s.TB, ((.742, .782), (.660, .700))):
             for x0 in np.arange(5) * .136 + .115:  # five light blocks per row
                 xs = np.linspace(x0, x0 + .118, 4)
@@ -167,7 +169,7 @@ class Gravelhorn(Builder):
                 m = grid(np.stack([np.stack([xs, np.full(4, q), z - e], 1) for q, e in ((y0 + .006, .006), ((y0 + y1) / 2, 0), (y1 - .006, .006))]))
                 k.add("body", "TailEmit", m if m.n[:, 2].sum() > 0 else m.flip())
         s.zp = s.rear_z(0, .35) - .012
-        s.empties((.62, .572), (.45, .76), (0, .350, s.zp + .008), (.46, .215, s.rear_z(.46, .26) + .03))
+        s.empties((.62, .572), (.45, .76), (0, .350, s.zp + .008), (.46, .245, s.rear_z(.46, .29) + .03))
 
     def extras(s):
         k, S, b = s.k, s.surf, s.body
@@ -185,9 +187,9 @@ class Gravelhorn(Builder):
         SP = s.raw_surf(Pan())
         for n in range(2):
             k.put(f"part_bumperR_{n}", plate((0, .350, s.zp if n == 0 else s.rear_z(0, .35, SP) - .012), 0), sym=False)
-        ze = s.rear_z(.46, .26)
+        ze = s.rear_z(.46, .29)
         for n in range(2):
-            k.put(f"part_bumperR_{n}", exhaust((.46, .215, ze + .03), .036 if n == 0 else .05, .18))
+            k.put(f"part_bumperR_{n}", exhaust((.46, .245, ze + .012 + .025 * n), .036 if n == 0 else .05, .18))
         lo, hi = (-.03, .06, -2.75), (1.15, .95, -1.35)
         for n, B in ((1, Dam()), (2, Street())):
             s.variant("bumperF", n, B, "bF_", lo, hi)

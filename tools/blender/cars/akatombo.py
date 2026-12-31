@@ -7,6 +7,7 @@ ZF, ZR = -1.275, 1.275
 
 
 class Shape(Body):
+    ledge = (0.64, .022); shelf = (.480, 0.455, .006); bonnet = (.30, .44, .003); valance = (.05, .20)
     plan = C([(-2.22, .745), (-1.85, .840), (-1.45, .888), (-1.2, .895), (-.5, .862), (.2, .862), (.8, .888), (1.28, .905), (1.8, .872), (2.34, .745)], .15)
     waist = C([(-2.1, .60), (-1.2, .65), (0, .67), (1.3, .74), (2.3, .78)], .18)
     sect = C([(-.55, -.090), (-.42, -.048), (-.25, -.014), (-.08, 0), (.05, -.002), (.14, -.018), (.24, -.055), (.36, -.12)], .04)
@@ -34,8 +35,8 @@ class Shape(Body):
         return f + r
 
     def extra_side(s, x, y, z):  # air outlet hollow in front of the rear wheel
-        k = step(z, .20, .62) * (1 - step(z, .80, .92))
-        return -.022 * k * bump(y, .46, .10)
+        k = step(z, -.40, .50) * (1 - step(z, .55, .98))
+        return -.006 * k * bump(y, .46, .16)
 
     def cowl(s, x):
         return .866 - .03 * x * x
@@ -69,9 +70,9 @@ class H1(Shape):
 
 
 class Akatombo(Std):
-    id = "akatombo"; wb = 2.55; R = .325; Ra = .354; track = (0.739, 0.766); wide = (0.028, 0.042); tyre = .255; xin = .48
+    id = "akatombo"; ex = (0.46, 0.265, 0.056); ex_both = False; plate_f = 0.478; wb = 2.55; R = .325; Ra = .354; track = (0.739, 0.766); wide = (0.028, 0.042); tyre = .255; xin = .48
     body = Shape(); seat_z = .20; dash = (-.36, .838); rear_seat = .95; floor = .18
-    HL = Outline([(.395, .545, .04), (.60, .518, .05), (1.0, .545, .05), (1.0, .690, .04), (.60, .672, .05), (.420, .630, .035)])
+    HL = Outline([(.405, .570, .02), (.60, .552, .03), (1.0, .600, .03), (1.0, .680, .03), (.60, .652, .04), (.425, .622, .02)])
     LO = [Outline([(-.6, .225, .04), (.430, .225, .06), (.470, .330, .07), (.400, .420, .06), (-.6, .425, .04)]),
           Outline([(-.6, .205, .04), (.440, .205, .06), (.480, .330, .07), (.400, .430, .06), (-.6, .435, .04)]),
           Outline([(-.6, .190, .04), (.480, .190, .05), (.510, .340, .07), (.420, .465, .06), (-.6, .470, .04)])]
@@ -120,12 +121,10 @@ class Akatombo(Std):
             sh.gap(s.sd(Outline([(1.42, .745, .04), (1.55, .745, .04), (1.55, .855, .04), (1.42, .855, .04)]), .4), .003)
 
     def lamps(s):
-        s.bucket("lens", .080)
-        for i in range(3):  # inner light blades
-            s.bar("body", "HeadlightEmit", [(.435 + i * .026, .570), (.462 + i * .026, .632)], .010, .040, n=4)
-        s.round_lamp("body", .600, .602, .050, .045, "projector", (.12, 0, -1), glass=False)
-        s.round_lamp("body", .715, .610, .038, .050, "projector", (.25, 0, -1), glass=False)
-        s.round_lamp("body", .790, .600, .024, .060, "signal", (.5, 0, -1))
+        s.bucket("lens", .075, rim="Gloss")
+        s.bar("body", "HeadlightEmit", [(.440, .584), (.60, .566), (.760, .592)], .007, .022, n=10)
+        s.round_lamp("body", .605, .604, .030, .042, "projector", (.12, 0, -1), glass=False)
+        s.round_lamp("body", .705, .616, .027, .046, "projector", (.25, 0, -1), glass=False)
         s.tail_loop(s.TL[0], core="SignalEmit", w=.22)
         s.tail_loop(s.TL[1], w=.22)
         s.round_lamp("part_bumperF_0", .640, .325, .036, .030, "bowl")

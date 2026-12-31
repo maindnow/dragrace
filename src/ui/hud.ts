@@ -40,6 +40,8 @@ export class Hud {
   private track = h('div', { class: 'track' });
   private gap = h('div', { class: 'gap' });
   private callout = h('div', { class: 'callout', 'aria-live': 'polite' }, h('b'), h('span'));
+  /** black cover for the cut back to the line */
+  private shade = h('i', { class: 'shade', 'aria-hidden': 'true' });
   private fps = h('div', { class: 'fps' });
   private coach: HTMLElement | null = null;
   private coachText = h('p');
@@ -88,7 +90,7 @@ export class Hud {
     this.track.append(h('div', { class: 'mk', style: 'left:0' }), ...mk(EIGHTH_MILE, '201 m'), ...mk(QUARTER_MILE, '402 m', true), this.me);
 
     const pause = h('button', { class: 'btn icon pausebtn', 'aria-label': t('hud.pause'), onclick: () => o.onPause() }, icon('pause', 22));
-    this.el = h('div', { class: 'hud' },
+    this.el = h('div', { class: 'hud' }, this.shade,
       h('div', { class: 'progress' }, this.track), this.gap, this.tree, this.callout,
       this.tach.el, h('div', { class: 'hint' }, this.hintP),
       this.pedal, this.nitroBtn, this.downBtn, this.paddle, pause, this.fps);
@@ -161,6 +163,20 @@ export class Hud {
   }
 
   destroy(): void { for (const d of this.dead) d(); this.el.remove(); }
+
+  blackout(seconds: number): void {
+    this.shade.getAnimations().forEach(a => a.cancel());
+    this.shade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: seconds * 1000, easing: 'ease-in', fill: 'forwards' });
+  }
+
+  restage(): void {
+    for (const lane of this.lamps) for (const l of lane) l.classList.remove('on');
+    for (const [k, light] of LIGHTS.entries()) if (light === 'green') for (const lane of this.lamps) lane[k].className = lane === this.lamps[1] ? 'g l1' : 'g';
+    this.greenAt = 0;
+    this.el.classList.remove('over', 'foul');
+    this.shade.getAnimations().forEach(a => a.cancel());
+    this.shade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out' });
+  }
 
   update(snap: RaceSnapshot, dt: number): void {
     if (!this.sized) this.measure();
@@ -289,7 +305,7 @@ export class Hud {
       { opacity: 1, transform: 'none', offset: 0.14 },
       { opacity: 1, transform: 'none', offset: 0.78 },
       { opacity: 0, transform: reduced ? 'none' : 'translateY(-10px)' },
-    ], { duration: 1100, easing: 'ease-out', fill: 'forwards' });
+    ], { duration: cls === 'bad' && sub ? 1700 : 1100, easing: 'ease-out', fill: 'forwards' });
   }
 
   event(e: RaceEvent): void {
@@ -314,7 +330,8 @@ export class Hud {
     if (!('lane' in e) || e.lane !== 0) return;
     if (e.t === 'launch') {
       const cls = e.grade === 'perfect' ? 'perfect' : e.grade === 'good' ? 'good' : e.grade === 'foul' ? 'bad' : 'warn';
-      this.say(t(`g.${e.grade}` as Key), e.grade === 'foul' ? '' : t('hud.react', { s: e.reaction.toFixed(3) }), cls);
+      if (e.grade === 'foul') this.el.classList.add('foul');
+      this.say(t(`g.${e.grade}` as Key), e.grade === 'foul' ? t('g.foulAgain') : t('hud.react', { s: e.reaction.toFixed(3) }), cls);
       this.greenAt ||= this.time || 0.001;
     } else if (e.t === 'shift') {
       const cls = e.grade === 'perfect' ? 'perfect' : e.grade === 'good' ? 'good' : e.grade === 'limiter' ? 'bad' : 'warn';

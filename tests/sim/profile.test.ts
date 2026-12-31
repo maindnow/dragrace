@@ -49,7 +49,7 @@ describe('shop', () => {
   it('buys, upgrades, styles and sells without ever going negative', () => {
     let p = newProfile();
     expect(p.cash).toBe(START_CASH);
-    expect(buyCar(p, 'amagumo')).toMatchObject({ ok: false, error: 'level' });
+    expect(buyCar(p, 'amagumo')).toMatchObject({ ok: false, error: 'cash' });
     p = buyCar(p, 'hibana').profile;
     expect(buyCar(p, 'hibana').error).toBe('owned');
     expect(sellCar(p, 0).error).toBe('lastCar');

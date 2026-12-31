@@ -78,7 +78,7 @@ export const home: ScreenFactory = ctx => {
     h('header', { class: 'topbar' }, logo('sm'), h('span', { class: 'grow' }), wallet(ctx),
       h('button', { class: 'btn icon', 'aria-label': t('home.settings'), onclick: () => ctx.show('settings') }, icon('gear', 24))),
     h('nav', { class: 'mainmenu' },
-      menu('map', 'home.career', () => ctx.show('career'), hasNext ? t('home.next', { city: t(`city.${next.track}` as Key) }) : t('home.allDone'), 'primary'),
+      menu('map', 'home.career', () => ctx.show('career'), [hasNext ? t('home.next', { city: t(`city.${next.track}` as Key) }) : t('home.allDone'), p.challenges.length ? t(p.challenges.length > 1 ? 'home.dares' : 'home.dare', { n: p.challenges.length }) : ''].filter(Boolean).join(' · '), 'primary'),
       menu('flag', 'home.quick', () => ctx.show('quick')),
       menu('calendar', 'home.daily', () => ctx.show('daily'), bonus ? t('home.bonusReady') : undefined, bonus ? 'hasbonus' : ''),
       menu('clock', 'home.tt', () => ctx.show('timetrial'))),

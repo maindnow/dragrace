@@ -5,7 +5,7 @@
 import { CAR_IDS, UPGRADE_IDS } from '../core/types';
 import type { CarId, CarVisual, Lang, OwnedCar, Profile, RaceSetup, Rival, TrackId, UpgradeId, Upgrades } from '../core/types';
 import { CAR_SPECS } from './cars';
-import { applyUpgrades, autoTune, carPerf, defaultTune, makeOwnedCar, noUpgrades } from './tuning';
+import { applyUpgrades, autoTune, carPerf, defaultTune, makeOwnedCar, noUpgrades, wetEt } from './tuning';
 import { defaultVisual } from './styling';
 import { dayNumber } from './profile';
 import { clamp, hashString, makeRng } from './rng';
@@ -119,17 +119,9 @@ export const CAREER: CareerRace[] = ROWS.flatMap((rows, d) => rows.map((row, i):
   };
 }));
 
-export const careerRace = (id: string): CareerRace | undefined => CAREER.find(r => r.id === id);
-/** races unlock one after the other */
-export function careerUnlocked(profile: Profile, id: string): boolean {
-  const i = CAREER.findIndex(r => r.id === id);
-  return i >= 0 && CAREER.slice(0, i).every(r => profile.careerDone.includes(r.id));
-}
-export const nextCareerRace = (profile: Profile): CareerRace | null => CAREER.find(r => !profile.careerDone.includes(r.id)) ?? null;
-
 /** pink slips are only offered against district bosses */
-export function careerSetup(id: string, opts: { pinkSlip?: boolean } = {}): RaceSetup {
-  const r = careerRace(id) ?? CAREER[0];
+export function careerSetup(id: string, opts: { pinkSlip?: boolean } = {}, races = CAREER): RaceSetup {
+  const r = races.find(x => x.id === id) ?? races[0];
   return { mode: 'career', track: r.track, wet: r.wet, rival: r.rival, purse: r.purse, bet: 0, pinkSlip: !!opts.pinkSlip && r.boss, stageId: r.id };
 }
 
@@ -161,29 +153,39 @@ function quickCar(carId: CarId, level: number, visual: Partial<CarVisual>): Owne
   return car;
 }
 
+/** strongest race build a rival may turn up with, as a power factor */
+const MAX_WORKS = 2.2;
 /** only these are fast enough to be worth a proper set-up */
 const TOP_CARS: CarId[] = ['kumotori', 'vexhammer', 'amagumo'];
 
 /**
  * a rival whose car is as close as possible to the wanted quarter-mile time.
- * `taken` cars are avoided, so that offers side by side are different cars.
+ * `wet`: that time is meant for a wet road. `builds`: slower models may come as one-off race builds,
+ * so that a fully tuned player still meets the whole field. `taken` cars are avoided, so that offers side by side are different cars.
  */
-export function generateRival(rng: () => number, targetEt: number, skill: number, playerCar: CarId, district: number, taken: CarId[] = []): Rival {
-  const et = (id: CarId, level: number) => carPerf(quickCar(id, level, {})).et;
+export function generateRival(rng: () => number, targetEt: number, skill: number, playerCar: CarId, district: number, opts: { taken?: CarId[]; wet?: boolean; builds?: boolean } = {}): Rival {
+  const { taken = [], wet = false, builds = false } = opts;
+  const time = (c: OwnedCar) => (wet ? wetEt(c) : carPerf(c).et);
+  const et = (id: CarId, level: number) => time(quickCar(id, level, {}));
+  const race = (id: CarId, works: number) => { const c = quickCar(id, 50, {}); return time(works > 1 ? { ...c, works } : c); };
   const scene = CAR_SPECS[playerCar].scene;
   const wantOther = rng() < 0.65;
   const free = CAR_IDS.filter(id => !taken.includes(id));
   // how far the wanted time lies outside the range this car can be built to
   const top = (id: CarId) => (TOP_CARS.includes(id) && targetEt < 9.5 ? 51 : 50);
-  const miss = (id: CarId) => Math.max(0, et(id, top(id)) - targetEt, targetEt - et(id, -1));
+  const miss = (id: CarId) => Math.max(0, (builds ? race(id, MAX_WORKS) : et(id, top(id))) - targetEt, targetEt - et(id, -1));
   const closest = Math.min(...free.map(miss));
   let pool = free.filter(id => miss(id) <= closest + 0.05);
   const rivals = pool.filter(id => (CAR_SPECS[id].scene !== scene) === wantOther);
   if (rivals.length) pool = rivals;
   const carId = pool[Math.floor(rng() * pool.length)];
   // higher levels are quicker: narrow the range down around the wanted time
-  let level: number;
-  if (targetEt >= et(carId, 0)) {
+  let level: number, works = 1;
+  if (builds && targetEt < et(carId, 50)) {
+    let lo = 1, hi = MAX_WORKS;
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; if (race(carId, mid) > targetEt) lo = mid; else hi = mid; }
+    level = 50; works = Math.round(hi * 100) / 100;
+  } else if (targetEt >= et(carId, 0)) {
     let lo = -1, hi = 0;
     for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; if (et(carId, mid) > targetEt) lo = mid; else hi = mid; }
     level = (lo + hi) / 2;
@@ -199,9 +201,10 @@ export function generateRival(rng: () => number, targetEt: number, skill: number
   const paints = ['#c4101c', '#1248c4', '#ffc400', '#0b0c10', '#f2f4f5', '#5b21b6', '#00a3a1', '#ff6a13'];
   const look: Look = { paint: paints[Math.floor(rng() * paints.length)], neon: rng() < 0.5 ? color : null };
   const d = DISTRICTS[district - 1];
+  const car = quickCar(carId, level, styled(carId, look, district, 1 + Math.floor(rng() * 5)));
   return {
     id: `quick-${name}`, name, crew: d.crew, boss: false, skill, color,
-    car: quickCar(carId, level, styled(carId, look, district, 1 + Math.floor(rng() * 5))),
+    car: works > 1 ? { ...car, works } : car,
     taunt: { de: 'Bereit? Die Strecke ist gesperrt, die Ampel nicht.', en: 'Ready? The road is closed, the lights are not.' },
     defeat: { de: 'Sauber gefahren. Revanche?', en: 'Clean run. Rematch?' },
   };
@@ -216,7 +219,7 @@ export function quickRaces(profile: Profile, seed: number): QuickOffer[] {
   const found = names.map((difficulty, i) => {
     const rng = makeRng((seed >>> 0) * 31 + i);
     const district = 1 + Math.floor(rng() * 5);
-    const rival = generateRival(rng, perf.et + DIFFICULTY[difficulty].offset, DIFFICULTY[difficulty].skill, car.carId, district, taken);
+    const rival = generateRival(rng, perf.et + DIFFICULTY[difficulty].offset, DIFFICULTY[difficulty].skill, car.carId, district, { taken });
     taken.push(rival.car.carId);
     return { rival, district, wet: rng() < 0.15, et: carPerf(rival.car).et };
   });

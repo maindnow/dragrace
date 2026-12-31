@@ -90,7 +90,7 @@ function wheels() {
   const path = root + 'public/assets/cars/wheels.glb', err = [];
   if (!existsSync(path)) { console.log('✗ wheels: missing'); bad++; return; }
   const { g, acc, size } = read(path), N = Object.fromEntries(g.nodes.map((n) => [n.name, n])); let t = 0;
-  for (const n of [...Array.from({ length: 8 }, (_, i) => 'rim_' + i), 'tire', 'disc', 'caliper']) {
+  for (const n of [...Array.from({ length: 13 }, (_, i) => 'rim_' + i), 'tire', 'disc', 'caliper']) {
     if (N[n]?.mesh === undefined) { err.push(n + ' missing'); continue; }
     const hi = [0, 0, 0]; const ms = new Set();
     for (const p of g.meshes[N[n].mesh].primitives) { ms.add(g.materials[p.material].name); acc(p.attributes.POSITION).forEach((x, i) => { hi[i % 3] = Math.max(hi[i % 3], Math.abs(x)); }); t += g.accessors[p.indices].count / 3; if (p.attributes._AO === undefined) err.push(n + ' no _AO'); }

@@ -18,6 +18,14 @@ export const CAR_SPECS: Record<CarId, CarSpec> = {
       curve: [[750, 261], [1800, 386], [2600, 438], [3200, 458], [4000, 438], [4800, 396], [5400, 344], [6200, 271]] },
     gears: [3.15, 2.08, 1.55, 1.24, 1.0], finalDrive: 4.55, wheelRadius: 0.34, cdA: 0.88, wheelbase: 2.74, cgHeight: 0.54, frontWeight: 0.56,
   },
+  tsumuji: {
+    id: 'tsumuji', brand: 'Shirokaze', model: 'Tsumuji', year: 1986, tier: 1, price: 12500, respect: 1, scene: 'asia',
+    tagline: { de: '980 Kilo, Heckantrieb, Kanten wie ein Aktenkoffer.', en: '980 kilos, rear drive, edges like a briefcase.' },
+    massKg: 980, drivetrain: 'RWD',
+    engine: { label: '1.6 L Turbo I4', cylinders: 4, layout: 'I', idle: 900, redline: 7400, limiter: 7700, turbo: true,
+      curve: [[900, 100], [2000, 162], [3000, 212], [3800, 226], [5000, 221], [6000, 207], [6800, 188], [7700, 155]] },
+    gears: [3.47, 2.31, 1.76, 1.42, 1.19, 1.0], finalDrive: 5.35, wheelRadius: 0.3, cdA: 0.65, wheelbase: 2.42, cgHeight: 0.48, frontWeight: 0.53,
+  },
   kagero: {
     id: 'kagero', brand: 'Shirokaze', model: 'Kagero', year: 1996, tier: 2, price: 16000, respect: 2, scene: 'asia',
     tagline: { de: 'Zwei Rotoren, zwei Lader, null Geduld.', en: 'Two rotors, two turbos, zero patience.' },
@@ -25,6 +33,14 @@ export const CAR_SPECS: Record<CarId, CarSpec> = {
     engine: { label: '1.3 L Twin-Turbo Rotary', cylinders: 2, layout: 'R', idle: 850, redline: 8000, limiter: 8500, turbo: true,
       curve: [[850, 121], [2000, 197], [3000, 258], [4000, 293], [5000, 308], [6000, 301], [6500, 293], [7500, 265], [8500, 222]] },
     gears: [3.47, 2.31, 1.76, 1.42, 1.19, 1.0], finalDrive: 5.29, wheelRadius: 0.32, cdA: 0.62, wheelbase: 2.43, cgHeight: 0.46, frontWeight: 0.5,
+  },
+  coldharrow: {
+    id: 'coldharrow', brand: 'Dunmarrow', model: 'Coldharrow', year: 1987, tier: 2, price: 21000, respect: 2, scene: 'muscle',
+    tagline: { de: 'Sechs Zylinder, ein Turbo, kein Lächeln.', en: 'Six cylinders, one turbo, no smile.' },
+    massKg: 1580, drivetrain: 'RWD',
+    engine: { label: '3.8 L Turbo V6', cylinders: 6, layout: 'V', idle: 750, redline: 5600, limiter: 5900, turbo: true,
+      curve: [[750, 240], [1800, 468], [2600, 576], [3400, 587], [4200, 548], [4800, 497], [5400, 431], [5900, 357]] },
+    gears: [3.15, 2.08, 1.55, 1.24, 1.0], finalDrive: 4.3, wheelRadius: 0.34, cdA: 0.84, wheelbase: 2.74, cgHeight: 0.53, frontWeight: 0.57,
   },
   duskrider: {
     id: 'duskrider', brand: 'Ironvale', model: 'Duskrider', year: 2020, tier: 2, price: 26000, respect: 3, scene: 'muscle',
@@ -50,6 +66,14 @@ export const CAR_SPECS: Record<CarId, CarSpec> = {
       curve: [[750, 452], [1800, 617], [2500, 689], [3200, 720], [4000, 689], [4800, 637], [5400, 576], [6200, 463]] },
     gears: [3.15, 2.08, 1.55, 1.24, 1.0], finalDrive: 4.1, wheelRadius: 0.34, cdA: 0.9, wheelbase: 2.97, cgHeight: 0.55, frontWeight: 0.55,
   },
+  oboro: {
+    id: 'oboro', brand: 'Tenrai', model: 'Oboro', year: 2018, tier: 3, price: 43000, respect: 5, scene: 'asia',
+    tagline: { de: 'Allrad, Turbo, Platz für den Wocheneinkauf.', en: 'All-wheel drive, turbo, room for the groceries.' },
+    massKg: 1520, drivetrain: 'AWD',
+    engine: { label: '2.0 L Direct-Injection Turbo I4', cylinders: 4, layout: 'I', idle: 850, redline: 7000, limiter: 7300, turbo: true,
+      curve: [[850, 162], [1800, 314], [2600, 404], [3500, 410], [4500, 407], [5500, 382], [6300, 344], [7300, 277]] },
+    gears: [3.4, 2.28, 1.74, 1.41, 1.18, 1.0], finalDrive: 4.75, wheelRadius: 0.33, cdA: 0.72, wheelbase: 2.6, cgHeight: 0.5, frontWeight: 0.59,
+  },
   akatombo: {
     id: 'akatombo', brand: 'Kitsuro', model: 'Akatombo', year: 1997, tier: 3, price: 46000, respect: 6, scene: 'asia',
     tagline: { de: 'Der Reihensechser, der alles aushält.', en: 'The straight six that takes anything.' },
@@ -57,6 +81,14 @@ export const CAR_SPECS: Record<CarId, CarSpec> = {
     engine: { label: '3.0 L Twin-Turbo I6', cylinders: 6, layout: 'I', idle: 750, redline: 6800, limiter: 7200, turbo: true,
       curve: [[750, 192], [2000, 363], [3000, 444], [3600, 479], [4500, 472], [5600, 454], [6400, 408], [7200, 343]] },
     gears: [3.47, 2.31, 1.76, 1.42, 1.19, 1.0], finalDrive: 4.42, wheelRadius: 0.33, cdA: 0.66, wheelbase: 2.55, cgHeight: 0.47, frontWeight: 0.52,
+  },
+  slagrunner: {
+    id: 'slagrunner', brand: 'Ironvale', model: 'Slagrunner', year: 1971, tier: 3, price: 54000, respect: 6, scene: 'muscle',
+    tagline: { de: 'Fünf Meter Keil, sieben Liter Hubraum.', en: 'Five metres of wedge, seven litres of engine.' },
+    massKg: 1730, drivetrain: 'RWD',
+    engine: { label: '7.0 L High-Compression V8', cylinders: 8, layout: 'V', idle: 850, redline: 6400, limiter: 6700, turbo: false,
+      curve: [[850, 452], [1800, 609], [2800, 718], [3600, 752], [4400, 739], [5200, 697], [6000, 626], [6700, 530]] },
+    gears: [3.15, 2.08, 1.55, 1.24, 1.0], finalDrive: 4.25, wheelRadius: 0.35, cdA: 0.8, wheelbase: 2.87, cgHeight: 0.51, frontWeight: 0.55,
   },
   kumotori: {
     id: 'kumotori', brand: 'Tenrai', model: 'Kumotori', year: 2002, tier: 4, price: 68000, respect: 7, scene: 'asia',

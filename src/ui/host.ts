@@ -5,7 +5,7 @@ export type Screen =
   | 'title' | 'starter' | 'home' | 'dealer' | 'upgrades' | 'finetune' | 'style'
   | 'career' | 'quick' | 'daily' | 'timetrial' | 'versus' | 'race' | 'result' | 'settings';
 
-export type ActionError = 'cash' | 'level' | 'owned' | 'max' | 'lastCar' | 'invalid';
+export type ActionError = 'cash' | 'owned' | 'max' | 'lastCar' | 'invalid';
 export interface ActionResult { ok: boolean; cost?: number; error?: ActionError }
 export type Haptic = 'light' | 'medium' | 'heavy' | 'success' | 'error';
 
@@ -18,6 +18,7 @@ export interface UiHost {
   buyUpgrade(index: number, id: UpgradeId): ActionResult;
   applyVisual(index: number, visual: CarVisual): ActionResult;
   setTune(index: number, tune: FineTune): ActionResult;
+  declineChallenge(id: string): void;
   claimDaily(date: string): { claimed: boolean; reward: number; streak: number };
   updateSettings(patch: Partial<Settings>): void;
   setTutorialDone(): void;
@@ -34,6 +35,8 @@ export interface UiHost {
   /** host builds the sim + view, calls ui.show('race') and then ui.hud()/ui.raceEvent()/ui.result() */
   startRace(setup: RaceSetup): void;
   pauseRace(paused: boolean): void;
+  /** both cars are through: the result stands, so there is nothing to restart */
+  raceDecided?(): boolean;
   /** abort or leave a race; the host drops the sim and returns to the garage view */
   leaveRace(): void;
 

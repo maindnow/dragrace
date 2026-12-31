@@ -30,7 +30,7 @@ Zielgerät: Pixel 9 Pro (Tensor G4, Mali-G715, 1280×2856, 120 Hz), Querformat, 
 - Meshopt-komprimiert (`EXT_meshopt_compression`) via `gltf-transform`.
 
 ## Vertrag: Räder – `public/assets/cars/wheels.glb`
-Knoten `rim_0`…`rim_7` (Materialien `Rim`, `RimDark`, `Chrome`), `tire`, `disc`, `caliper` (`Caliper`). Achse = X, Aussenseite = +X, Aussenradius Reifen 1.0, Breite 0.7 (Renderer skaliert). Felgenradius 0.70 des Reifens.
+Knoten `rim_0`…`rim_7` (käuflich) und `rim_8`…`rim_12` (nur Serienräder, Zuordnung `STOCK_RIM` in `src/render/car.ts`) (Materialien `Rim`, `RimDark`, `Chrome`), `tire`, `disc`, `caliper` (`Caliper`). Achse = X, Aussenseite = +X, Aussenradius Reifen 1.0, Breite 0.7 (Renderer skaliert). Felgenradius 0.70 des Reifens.
 
 ## Vertrag: Umgebung – `public/assets/env/`
 Beschrieben in `public/assets/env/manifest.json`: `hdri`, `textures`, `props` (GLB) mit Pfad, Massen, Dreieckszahl, Quelle, Lizenz.

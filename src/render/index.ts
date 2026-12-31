@@ -128,6 +128,9 @@ export class View implements ViewApi {
     const l = this.last; if (!l.g && !l.r) return; this.stale = true; if (l.r) await this.setupRace(...l.r); else if (l.g) await this.showGarage(...l.g);
   }
 
+  /** the cars jump back to the start line: no motion blur across the jump, no old smoke */
+  restage(): void { this.hasPrev = false; this.smoke.clear(); this.sparks.clear(); this.extras.reset(); this.flash = 0; }
+
   /* ───────── race input ───────── */
   setRaceCam(cam: RaceCam): void { this.rcam.set(cam); }
   raceEvent(e: RaceEvent): void {

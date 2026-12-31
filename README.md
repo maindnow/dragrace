@@ -2,7 +2,7 @@
 
 Rennspiel für Android: 402 Meter Beschleunigung, nachts, in Zürich, Basel, Bern, Genf und Lausanne. Du startest, schaltest im richtigen Moment und kaufst mit dem Preisgeld bessere Teile und Autos.
 
-[![App herunterladen, Version 1.2.0, 64 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.2.0.apk)
+[![App herunterladen, Version 1.3.0, 67 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.3.0.apk)
 
 ![Zwei Autos an der Startlinie in Genf, dahinter beleuchtete Berge](docs/img/start.jpg)
 
@@ -25,14 +25,18 @@ Neue Versionen installierst du über die alte, der Spielstand bleibt erhalten.
 3. **Schalten:** Drück links «Schalten», sobald die Nadel das Grüne erreicht.
 4. **Nitro:** Halte den Knopf gedrückt für einen kurzen, starken Schub.
 
+Bei einem Fehlstart stehst du kurz darauf wieder an der Linie.
+
 Die Fahrschule im Spiel zeigt dir das in einer Minute.
 
 ![Nitro im Regen in Zürich](docs/img/run.jpg)
 
 ## Inhalt
 
-- **25 Karriererennen** in fünf Städten, 8 davon im Regen, dazu schnelle Rennen, Tagesrennen und Zeitfahren
-- **10 Autos:**
+- **Karriere ohne Ende:** 25 Rennen pro Saison in fünf Städten. Die Gegner der nächsten Saison richten sich nach deinem schnellsten Auto.
+- **Herausforderungen:** Nach deinen Rennen melden sich Gegner auf der Karte, zum Beispiel für ein Regenrennen, eine Serie über drei Rennen oder Auto gegen Auto.
+- **Weitere Rennen:** schnelle Rennen, Tagesrennen und Zeitfahren
+- **14 Autos:**
 
 | Asiatische Tuningszene | Muscle Cars |
 |---|---|
@@ -40,8 +44,10 @@ Die Fahrschule im Spiel zeigt dir das in einer Minute.
 | Shirokaze Kagero | Ironvale Duskrider |
 | Tenrai Yamori | Dunmarrow Gravelhorn |
 | Kitsuro Akatombo | Dunmarrow Vexhammer |
-| Tenrai Kumotori | |
-| Shirokaze Amagumo | |
+| Tenrai Kumotori | Dunmarrow Coldharrow |
+| Shirokaze Amagumo | Ironvale Slagrunner |
+| Shirokaze Tsumuji | |
+| Tenrai Oboro | |
 
 - **Tuning:** Leistungsteile und Feinabstimmung
 - **Styling:** Lack, Folien, Felgen, Anbauteile, Neonlicht und Kennzeichen
@@ -71,4 +77,4 @@ tools/android/build.sh
 
 Dafür braucht es das Android SDK und einen eigenen Signaturschlüssel (`tools/android/keystore.sh`). Schlüssel und Passwörter gehören nicht ins Repo.
 
-Prüfsumme der App-Datei 1.2.0 (SHA-256): `a19f8200b1ad91c99d7ebb6577ea55417bf0d54cad7663c598cb478cea6d0e4c`
+Prüfsumme der App-Datei 1.3.0 (SHA-256): `7b1a1278e747b78aae8349e024313e3fdb6a8618d7e1734cc406f58b4eae98a1`

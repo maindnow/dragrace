@@ -5,7 +5,7 @@
 import { UI, type ActionResult, type UiHost } from '../index';
 import {
   RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, makeOwnedCar, newProfile, selectCar, sellCar, setTune,
-  careerSetup, xpForLevel,
+  careerSetup, declineChallenge, makeChallenge, xpForLevel,
 } from '../../sim';
 import type { Profile, RaceSetup } from '../../core/types';
 
@@ -17,12 +17,14 @@ function richProfile(): Profile {
   const hibana = makeOwnedCar('hibana', { engine: 2, tires: 2, nitro: 2, turbo: 1 });
   hibana.bestEt = 13.482;
   const stormjaw = makeOwnedCar('stormjaw', { engine: 1 });
-  return {
+  const rich: Profile = {
     ...p, cash: 86500, respectXp: xpForLevel(6) + 250, level: 6, cars: [hibana, stormjaw], active: 0, tutorialDone: true,
     careerDone: ['d1r1', 'd1r2', 'd1r3', 'd1r4', 'd1r5', 'd2r1', 'd2r2'],
     stats: { races: 24, wins: 17, perfectShifts: 61, bestEt: 13.482, earned: 112000 },
     daily: { lastClaim: null, streak: 0, challengeDone: null },
   };
+  for (let i = 0; i < 3; i++) rich.challenges = [...rich.challenges, makeChallenge(rich, 20 + i)];
+  return rich;
 }
 
 let profile: Profile = q.get('state') === 'fresh' ? newProfile(lang) : richProfile();
@@ -43,6 +45,7 @@ const host: UiHost = {
   buyUpgrade: (i, id) => apply(buyUpgrade(profile, i, id)),
   applyVisual: (i, v) => apply(applyVisual(profile, i, v)),
   setTune: (i, tune) => apply(setTune(profile, i, tune)),
+  declineChallenge: id => { profile = declineChallenge(profile, id); },
   claimDaily: date => { const r = claimDaily(profile, date); profile = r.profile; return r; },
   updateSettings: patch => { profile = { ...profile, settings: { ...profile.settings, ...patch } }; },
   setTutorialDone: () => { profile = { ...profile, tutorialDone: true }; },

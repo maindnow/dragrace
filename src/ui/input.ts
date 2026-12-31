@@ -43,6 +43,12 @@ export class RaceInput {
     return out;
   }
 
+  /** back on the line: a thumb that still rests on the pedal keeps its position */
+  restage(): void {
+    this.ref = 1;
+    this.isLaunched = this.up = this.down = this.go = false;
+  }
+
   reset(): void {
     this.pedal = null;
     this.ref = 1;

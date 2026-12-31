@@ -1,15 +1,13 @@
 import { CAR_IDS } from '../../core/types';
 import type { CarId, CarScene } from '../../core/types';
-import { CAR_SPECS, carPerf, defaultVisual, formatChf, levelProgress, makeOwnedCar, sellValue } from '../../sim';
+import { CAR_SPECS, carPerf, defaultVisual, formatChf, makeOwnedCar, sellValue } from '../../sim';
 import { h } from '../dom';
-import { icon } from '../icons';
 import { t, tr, type Key } from '../i18n';
 import { btn, item, screen, specStats, topbar, type ScreenFactory } from './common';
 
 export const dealer: ScreenFactory = ctx => {
   const p = ctx.profile();
   const mine = ctx.car();
-  const level = levelProgress(p).level;
   const tab: CarScene = ctx.mem.dealerTab ?? CAR_SPECS[mine.carId].scene;
   const list = CAR_IDS.filter(id => CAR_SPECS[id].scene === tab).sort((a, b) => CAR_SPECS[a].price - CAR_SPECS[b].price);
   const sel = list.find(id => id === ctx.mem.dealerCar) ?? list.find(id => !p.cars.some(c => c.carId === id)) ?? list[0];
@@ -32,11 +30,9 @@ export const dealer: ScreenFactory = ctx => {
 
   let actions: HTMLElement[];
   if (!owned) {
-    const locked = level < spec.respect;
     actions = [h('div', { class: 'num price' }, formatChf(spec.price)),
-      locked ? btn(t('c.fromLevel', { n: spec.respect }), () => {}, { cls: 'lg', icon: 'lock', disabled: true })
-        : btn(t('c.buy'), buy, { cls: 'primary lg', disabled: p.cash < spec.price }),
-      !locked && p.cash < spec.price ? h('div', { class: 'small red' }, t('err.cash')) : h('div')];
+      btn(t('c.buy'), buy, { cls: 'primary lg', disabled: p.cash < spec.price }),
+      p.cash < spec.price ? h('div', { class: 'small red' }, t('dealer.missing', { cash: formatChf(spec.price - p.cash) })) : h('div')];
   } else {
     const active = ownedIdx === p.active;
     const value = formatChf(sellValue(owned));
@@ -58,11 +54,10 @@ export const dealer: ScreenFactory = ctx => {
       h('div', { class: 'scroll', 'data-scroll': 'dealer' }, list.map((id: CarId) => {
         const s = CAR_SPECS[id];
         const has = p.cars.some(c => c.carId === id);
-        const locked = !has && level < s.respect;
         return item({
-          name: `${s.brand} ${s.model}`, selected: id === sel, locked,
-          sub: h('span', { class: 'rowx' }, h('span', { class: 'pips' }, [1, 2, 3, 4, 5].map(n => h('i', { class: n <= s.tier ? 'on' : '' }))), locked ? t('c.fromLevel', { n: s.respect }) : String(s.year)),
-          end: has ? h('span', { class: 'tag' }, t('c.owned')) : h('span', { class: 'rowx' }, locked ? icon('lock', 18) : null, h('b', { class: 'num price' }, formatChf(s.price))),
+          name: `${s.brand} ${s.model}`, selected: id === sel,
+          sub: h('span', { class: 'rowx' }, h('span', { class: 'pips' }, [1, 2, 3, 4, 5].map(n => h('i', { class: n <= s.tier ? 'on' : '' }))), String(s.year)),
+          end: has ? h('span', { class: 'tag' }, t('c.owned')) : h('b', { class: `num price${p.cash < s.price ? ' dim' : ''}` }, formatChf(s.price)),
           onClick: () => { ctx.mem.dealerCar = id; ctx.rerender(); },
         });
       }))),

@@ -7,6 +7,7 @@ ZF, ZR = -1.32, 1.32
 
 
 class Shape(Body):
+    ledge = (0.6, .022); shelf = (.455, 0.42, .006); bonnet = (.34, .42, .003)
     plan = C([(-2.34, .830), (-2.0, .905), (-1.6, .950), (-1.32, .958), (-.7, .908), (-.2, .895), (.4, .925), (1.0, .972), (1.32, .985), (1.8, .965), (2.22, .885)], .13)
     waist = C([(-2.2, .52), (-1.3, .60), (-.3, .62), (.6, .68), (1.4, .74), (2.2, .78)], .18)
     sect = C([(-.55, -.110), (-.42, -.075), (-.28, -.032), (-.12, -.004), (0, 0), (.08, -.010), (.18, -.045), (.30, -.115)], .035)
@@ -67,7 +68,7 @@ class R1(Shape):
 
 
 class Amagumo(Std):
-    id = "amagumo"; wb = 2.64; R = .335; Ra = .366; track = (0.747, 0.825); wide = (0.022, 0.038); tyre = .265; xin = .52
+    id = "amagumo"; plate_f = 0.405; wb = 2.64; R = .335; Ra = .366; track = (.767, .825); wide = (.012, .038); tyre = .265; xin = .52
     body = Shape(); seat_z = -.18; dash = (-.68, .775); rear_seat = None; floor = .145
     lining_z = (-1.25, .75)
     HL = Outline([(.455, .515, .012), (.62, .530, .015), (.800, .585, .012), (.835, .640, .014), (.74, .628, .02), (.60, .592, .02), (.47, .548, .012)])
@@ -123,7 +124,7 @@ class Amagumo(Std):
 
     def lamps(s):
         k, S = s.k, s.surf
-        s.bucket("lens", .060)
+        s.bucket("lens", .060, rim="Gloss")
         # five square light cells on a rising line and a daytime blade above them
         for i in range(5):
             t = i / 4

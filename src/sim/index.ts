@@ -4,6 +4,7 @@ export * from './tuning';
 export * from './styling';
 export * from './physics';
 export * from './career';
+export * from './league';
 export * from './profile';
 export { CarSim, STEP, SHIFT_TIMES, shiftSeconds, torqueAt } from './dynamics';
 export type { Zone } from './dynamics';

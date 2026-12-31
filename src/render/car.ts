@@ -18,6 +18,12 @@ const MATERIAL_IDS: Record<string, number> = {
   Mechanical: ID.Underbody, 'Interior 1': ID.Interior, 'Interior 2': ID.Interior, 'Interior 3 Carmine': ID.InteriorAccent, Floormat: ID.Interior, Hardware: ID.Chrome, Dashboard: ID.Interior,
   License: ID.Plate, Signallight: ID.SignalEmit, Brakelight: ID.TailEmit, Headlight: ID.HeadlightEmit, Mirror: ID.Chrome, 'Panel Sides': ID.Interior,
 };
+/** rim 0 = the wheel the car came with; 8..12 exist only as stock wheels */
+const STOCK_RIM: Partial<Record<CarVisual['carId'], number>> = {
+  hibana: 8, kagero: 8, yamori: 0, akatombo: 5, kumotori: 0, amagumo: 11, stormjaw: 10, gravelhorn: 10, duskrider: 11, vexhammer: 12,
+  tsumuji: 3, oboro: 7, coldharrow: 9, slagrunner: 10,
+};
+const rimOf = (v: CarVisual): number => (v.rim.id === 0 ? STOCK_RIM[v.carId] ?? 0 : v.rim.id);
 type Bucket = 'paint' | 'opaque' | 'glass';
 interface Piece { geo: THREE.BufferGeometry; m: THREE.Matrix4; id: number }
 
@@ -40,7 +46,7 @@ function merge(ps: Piece[]): THREE.BufferGeometry {
       am[v * 4] = p.id; am[v * 4 + 1] = A ? Math.max(0, Math.min(255, A.getX(i) * 255)) : 255;
       x0 = Math.min(x0, _v.x); x1 = Math.max(x1, _v.x); y0 = Math.min(y0, _v.y); y1 = Math.max(y1, _v.y);
     }
-    if (p.id === ID.Plate) for (let i = s; i < v; i++) { am[i * 4 + 2] = 255 * (pos[i * 3] - x0) / Math.max(x1 - x0, 1e-4); am[i * 4 + 3] = 255 * (pos[i * 3 + 1] - y0) / Math.max(y1 - y0, 1e-4); }
+    if (p.id === ID.Plate) for (let i = s; i < v; i++) { const u = (pos[i * 3] - x0) / Math.max(x1 - x0, 1e-4); am[i * 4 + 2] = 255 * (nor[i * 4 + 2] < 0 ? 1 - u : u); /* front plate reads from the front */ am[i * 4 + 3] = 255 * (pos[i * 3 + 1] - y0) / Math.max(y1 - y0, 1e-4); }
     const c = I ? I.count : P.count;
     for (let i = 0; i < c; i += 3) { const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, d = I ? I.getX(i + 2) : i + 2; idx[k++] = s + a; idx[k++] = s + (flip ? d : b); idx[k++] = s + (flip ? b : d); }
   }
@@ -207,7 +213,7 @@ export class CarRig {
   }
   private buildWheels(set: GLTF | null, v: CarVisual) {
     for (const m of [this.spinM, this.spinL, this.calM, this.blurM]) if (m) { this.group.remove(m); m.geometry.dispose(); m.dispose(); }
-    const { spin, caliper } = wheelPieces(set, v.rim.id), k = 0.70 + 0.04 * v.rim.size, r = this.wheels[2].r;
+    const { spin, caliper } = wheelPieces(set, rimOf(v)), k = 0.745 + 0.035 * v.rim.size, r = this.wheels[2].r;
     const w = this.wheels[2].w;
     // unit wheel → car size in metres (shader patterns are to scale); bigger rims eat into the tyre side wall
     const fit = (g: THREE.BufferGeometry) => {
@@ -223,7 +229,7 @@ export class CarRig {
     const mk = (geo: THREE.BufferGeometry, m: THREE.Material) => { const im = new THREE.InstancedMesh(geo, m, 4); im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(im); return im; };
     this.spinM = mk(g, this.mats.wheel);
     // light stand-in for shadow, mirror image and the far rival (15k → 1k triangles per wheel)
-    this.spinL = mk(fit(merge(fallbackWheel(v.rim.id, 40))), this.mats.wheel); this.spinL.name = 'wheel_lod'; this.spinL.instanceMatrix = this.spinM.instanceMatrix;
+    this.spinL = mk(fit(merge(fallbackWheel(rimOf(v), 40))), this.mats.wheel); this.spinL.name = 'wheel_lod'; this.spinL.instanceMatrix = this.spinM.instanceMatrix;
     const cg = merge(caliper), cp = cg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < cp.count; i++) cp.setXYZ(i, cp.getX(i) / 0.7 * w, cp.getY(i) * r, cp.getZ(i) * r);
     this.calM = mk(cg, this.mats.opaque);
     const d = new THREE.CircleGeometry(k * r * 0.955, 40); d.rotateY(Math.PI / 2); d.translate(w * 0.42, 0, 0); this.blurM = mk(d, this.blurMat); this.blurM.renderOrder = 3; this.blurM.visible = false;
@@ -298,8 +304,8 @@ export class CarRig {
   /** emissive lamps + analytic light on the surroundings. flash: 0..1 exhaust, nitro: blue flame */
   lights(brake: number, nitro: boolean, flash: number, night = 1) {
     const B = this.mats.palB, h = this.headC, on = this.headOn * night, i = this.idx;
-    B[ID.HeadlightEmit].set(h.x * 11 * on, h.y * 11 * on, h.z * 11 * on, 0.8); B[ID.HeadlightGlass].set(h.x * 0.5 * on, h.y * 0.5 * on, h.z * 0.5 * on, 0);
-    const t = 1.6 + brake * 11; B[ID.TailEmit].set(t, t * 0.018, t * 0.012, 0); B[ID.TailGlass].set(0.35 + brake * 2.4, 0.004, 0.003, 0); B[ID.SignalEmit].set(0.5, 0.16, 0.01, 0);
+    B[ID.HeadlightEmit].set(h.x * 11 * on, h.y * 11 * on, h.z * 11 * on, 0.8); B[ID.HeadlightGlass].set(h.x * 0.05 * on, h.y * 0.05 * on, h.z * 0.05 * on, 0);
+    const t = 3.4 + brake * 12; B[ID.TailEmit].set(t, t * 0.018, t * 0.012, 0); B[ID.TailGlass].set(0.05 + brake * 1.1, 0.002, 0.0015, 0); B[ID.SignalEmit].set(0.8, 0.25, 0.015, 0);
     G.uHead.value[i].set(h.x, h.y, h.z).multiplyScalar(on); G.uNeon.value[i].copy(this.neonC).multiplyScalar(2.4); G.uTail.value[i].set(0.5 + brake * 1.6, 0.008, 0.005);
     if (nitro) G.uFlash.value[i].set(0.25, 0.55, 1.6).multiplyScalar(0.7 + 0.3 * Math.sin(this.t * 90)); else G.uFlash.value[i].set(2.6, 1.1, 0.3).multiplyScalar(flash);
   }

@@ -24,7 +24,14 @@ class Std(Builder):
         s.recess(sh, s.fr(o, z), f"bF_{name}", mat, depth, wallm, only, node=s.nF, dir=(0, 0, 1), **kw)
 
     def tailhole(s, sh, o, z, depth=.05, mat="Underbody", wallm="Trim", name="t", only=("paint", "floor")):
-        s.recess(sh, s.fr(o, z, False), f"bR_{name}", mat, depth, wallm, only, node=s.nR, dir=(0, 0, -1))
+        g = None if o is None else s.fr(o, z, False)
+        if name == "plate" and depth > .015:
+            depth = .030  # plate pocket
+        if name == "t" and s.ex:
+            slot, o_ = s.slots(z), g
+            g = slot if g is None else (lambda p: smin(o_(p), slot(p), .001))
+            depth = max(depth, .075)
+        s.recess(sh, g, f"bR_{name}", mat, depth, wallm, only, node=s.nR, dir=(0, 0, -1))
 
     def glass(s, sh, ws=(.045, .035, .05), bl=(.055, .035, .05), dlo=(.055, .046, .010, .028), rear=None, frit=.028, seal=.012, pillars=(), bl_g=None):
         b = s.body
@@ -71,6 +78,9 @@ class Std(Builder):
 
     def bar(s, node, mat, pts, h, back, front=True, S=None, bulge=.004, n=9):
         """light bar through (x,y) points, height h, following the surface at depth `back`"""
+        if not front and mat in ("TailEmit", "SignalEmit") and h >= .030:  # dark housing with a slim blade of light in front of it
+            s.bar(node, "Gloss", pts, h, back + .012, front, S, -.004, n)
+            h, back = max(.014, h * .36), back - .004
         pts = np.asarray(pts, float)
         k = 1 if front else -1
         t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
@@ -95,13 +105,16 @@ class Std(Builder):
 
     # parts -----------------------------------------------------------------------
     def lights(s, hl, tl, plate_y, ex, exr=(.045, .055), exl=(.16, .16), tilt_=0.0, both_ex=True, plate_in=.012, plate_nodes=("part_bumperR_0", "part_bumperR_1")):
+        if s.ex:
+            ex, exr, both_ex = s.ex[:2], (min(exr[0], s.ex[2]), s.ex[2]), s.ex_both
+        plate_in += .010 * (plate_in > .01)
         zp = s.rear_z(0, plate_y) - plate_in
         ze = s.rear_z(ex[0], ex[1] + .05)
         s.empties(hl, tl, (0, plate_y, zp + .008), (ex[0], ex[1], ze + .03))
         for nd in plate_nodes:
             s.k.put(nd, plate((0, plate_y, zp), tilt_), sym=False)
         for n in range(2):
-            s.k.put(f"part_bumperR_{n}", exhaust((ex[0], ex[1], ze + .015), exr[n], exl[n]), sym=both_ex)
+            s.k.put(f"part_bumperR_{n}", exhaust((ex[0], ex[1], ze + .012 + .028 * n), exr[n], exl[n]), sym=both_ex)
         s.ze = ze
 
     def front(s, n, B, lat=(), split=None, canards=(), rods=None, z1=-1.25, y1=.86):

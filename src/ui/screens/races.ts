@@ -1,7 +1,7 @@
 /** quick race, daily race, time trial and the versus screen before the start */
 import { TRACK_IDS } from '../../core/types';
 import type { RaceSetup, TrackId } from '../../core/types';
-import { CAR_SPECS, DAILY_REWARDS, carPerf, claimDaily, dailyRace, formatChf, quickRaces, timeTrialSetup, withBet } from '../../sim';
+import { CAR_SPECS, DAILY_REWARDS, carPerf, claimDaily, dailyRace, formatChf, quickRaces, timeTrialSetup, wetEt, withBet } from '../../sim';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { t, tr, type Key } from '../i18n';
@@ -27,11 +27,11 @@ export const quick: ScreenFactory = ctx => {
     h('aside', { class: 'panel-left' },
       offers.map((o, k) => item({
         name: o.setup.rival!.name, selected: k === i,
-        sub: `${carName(o.setup)} · ${o.rivalEt.toFixed(2)} s`,
+        sub: `${carName(o.setup)} · ${(o.setup.wet ? wetEt(o.setup.rival!.car) : o.rivalEt).toFixed(2)} s`,
         end: h('span', { class: 'col end' }, h('span', { class: `tag ${k === 2 ? 'red' : k === 1 ? 'amber' : 'blue'}` }, t(`diff.${o.difficulty}` as Key)), h('b', { class: 'num price' }, formatChf(o.setup.purse))),
         onClick: () => { ctx.mem.quick = k; ctx.rerender(); },
       })),
-      h('div', { class: 'small dim' }, `${t('st.et')}: ${carPerf(ctx.car()).et.toFixed(2)} s (${t('c.you')})`)),
+      h('div', { class: 'small dim' }, `${t('st.et')}: ${(s.wet ? wetEt(ctx.car()) : carPerf(ctx.car()).et).toFixed(2)} s (${t('c.you')})`)),
     h('footer', { class: 'strip' },
       h('div', { class: 'col grow' },
         h('p', { class: 'tagline' }, t('c.quote', { s: tr(s.rival!.taunt) })),
@@ -70,7 +70,7 @@ export const daily: ScreenFactory = ctx => {
     h('footer', { class: 'strip' },
       h('div', { class: 'col grow' },
         h('div', { class: 'cap' }, `${t('daily.race')} · ${city(s.track)} · ${s.wet ? t('c.wet') : t('c.dry')}`),
-        h('p', { class: 'tagline' }, `${s.rival!.name} · ${carName(s)} · ${carPerf(s.rival!.car).et.toFixed(2)} s`),
+        h('p', { class: 'tagline' }, `${s.rival!.name} · ${carName(s)} · ${(s.wet ? wetEt(s.rival!.car) : carPerf(s.rival!.car).et).toFixed(2)} s`),
         h('div', { class: 'small dim' }, race.done ? t('daily.done') : `${t('career.purse')} ${formatChf(s.purse)}`)),
       btn(t('c.race'), () => ctx.toVersus(s, 'daily'), { cls: 'primary lg', icon: 'flag' })));
   return { el, orbit: true };
@@ -123,8 +123,8 @@ export const versus: ScreenFactory = (ctx: Ctx) => {
       h('div', { class: 'num vs-city' }, city(setup.track)),
       h('div', { class: 'cap' }, [t('vs.distance'), setup.wet ? t('c.wet') : t('c.dry')].join(' · ')),
       h('div', { class: `tag ${setup.pinkSlip ? 'red' : 'amber'}` }, stake + (setup.bet ? ` · ${t('quick.bet')} ${formatChf(setup.bet)}` : ''))),
-    side('me', t('c.you'), `${spec.brand}`, spec.model, perf.et, perf.hp),
-    rival && rp ? side('them', rival.name, rival.crew, `${CAR_SPECS[rival.car.carId].brand} ${CAR_SPECS[rival.car.carId].model}`, rp.et, rp.hp,
+    side('me', t('c.you'), `${spec.brand}`, spec.model, setup.wet ? wetEt(car) : perf.et, perf.hp),
+    rival && rp ? side('them', rival.name, rival.crew, `${CAR_SPECS[rival.car.carId].brand} ${CAR_SPECS[rival.car.carId].model}`, setup.wet ? wetEt(rival.car) : rp.et, rp.hp,
       h('p', { class: 'taunt' }, t('c.quote', { s: tr(rival.taunt) }))) : null,
     rival ? h('div', { class: 'num vsmark' }, 'VS') : null,
     btn(t('vs.go'), () => ctx.startRace(setup), { cls: 'primary lg go', icon: 'flag' }));

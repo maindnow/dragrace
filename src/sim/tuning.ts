@@ -78,13 +78,15 @@ const TIRE_MU = [1.0, 1.09, 1.19, 1.3, 1.43, 1.57];
 const CAR_GRIP: Record<CarId, [number, number]> = {
   hibana: [1.03, 1.03], stormjaw: [0.95, 1], kagero: [1, 1], duskrider: [1.03, 1.04], yamori: [1, 1],
   gravelhorn: [0.96, 1.02], akatombo: [1.04, 1.04], kumotori: [1.06, 1.056], vexhammer: [1.74, 1.335], amagumo: [1.62, 1.0],
+  tsumuji: [1.06, 1.0], coldharrow: [1.05, 1.01], oboro: [1.02, 1.02], slagrunner: [1.14, 1.05],
 };
 const NITRO_TORQUE = [0, 0.1, 0.15, 0.2, 0.26, 0.32];
 const NITRO_SECONDS = [0, 2.5, 3, 3.5, 4, 4.5];
 
 const peakPower = (curve: [number, number][]) => curve.reduce((m, [rpm, nm]) => Math.max(m, rpm * nm), 0);
 
-export function applyUpgrades(spec: CarSpec, upgrades: Upgrades, tune: FineTune): EffectiveSpec {
+/** `works`: power factor of a rival's race build (see OwnedCar.works) */
+export function applyUpgrades(spec: CarSpec, upgrades: Upgrades, tune: FineTune, works = 1): EffectiveSpec {
   const u = cleanUpgrades(upgrades);
   const t = clampTune(tune, spec.id);
   const turbo = spec.engine.turbo || u.turbo > 0;
@@ -96,7 +98,7 @@ export function applyUpgrades(spec: CarSpec, upgrades: Upgrades, tune: FineTune)
   const curve = spec.engine.curve.map(([rpm, nm]): [number, number] => {
     const rel = clamp((rpm - spec.engine.idle) / (spec.engine.limiter - spec.engine.idle), 0, 1);
     const factor = (1 + 0.045 * u.engine) * (1 + chargeGain) * (1 + u.intake * (0.006 + 0.012 * rel)) *
-      (1 + 0.012 * u.exhaust) * (1 + 0.012 * u.ecu) * (1 + boostGain);
+      (1 + 0.012 * u.exhaust) * (1 + 0.012 * u.ecu) * (1 + boostGain) * works;
     return [rpm > spec.engine.idle ? rpm * stretch : rpm, nm * factor];
   });
   const massKg = spec.massKg * (1 - 0.03 * u.weight);
@@ -113,7 +115,7 @@ export function applyUpgrades(spec: CarSpec, upgrades: Upgrades, tune: FineTune)
     gears: spec.gears.map((g, i) => g * t.gears[i]),
     finalDrive: spec.finalDrive * gearing * t.finalDrive,
     stages: u,
-    gripMu: TIRE_MU[u.tires] * (CAR_GRIP[spec.id][0] + ((CAR_GRIP[spec.id][1] - CAR_GRIP[spec.id][0]) * u.tires) / 5),
+    gripMu: (1 + 0.5 * (works - 1)) * TIRE_MU[u.tires] * (CAR_GRIP[spec.id][0] + ((CAR_GRIP[spec.id][1] - CAR_GRIP[spec.id][0]) * u.tires) / 5),
     efficiency: (spec.drivetrain === 'FWD' ? 0.89 : spec.drivetrain === 'RWD' ? 0.87 : 0.84) + 0.007 * u.gearbox,
     inertia: (0.08 + spec.engine.cylinders * 0.007) * (1 - 0.04 * u.weight), // kg m² flywheel
     turboLag: spec.engine.turbo ? 0.28 + 0.06 * u.turbo + 0.22 * t.boost : 0.2 + 0.07 * u.turbo + 0.2 * t.boost,
@@ -130,8 +132,8 @@ export function applyUpgrades(spec: CarSpec, upgrades: Upgrades, tune: FineTune)
 export interface IdealRun { et: number; trapKmh: number; zeroTo100: number; sixtyFt: number }
 
 /** flawless driver: warm tyres, perfect launch, perfect shifts, no reaction time */
-export function idealRun(eff: EffectiveSpec): IdealRun {
-  const car = new CarSim(eff, false);
+export function idealRun(eff: EffectiveSpec, wet = false): IdealRun {
+  const car = new CarSim(eff, wet);
   const driver = new Driver(1);
   car.tireTemp = 0.75;
   const throttle = driver.stageThrottle(car);
@@ -157,17 +159,17 @@ export function idealRun(eff: EffectiveSpec): IdealRun {
 }
 
 const perfCache = new Map<string, CarPerf>();
-const perfKey = (c: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune'>) =>
-  `${c.carId}|${UPGRADE_IDS.map(i => c.upgrades[i]).join('')}|${JSON.stringify(c.tune)}`;
+const perfKey = (c: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune' | 'works'>) =>
+  `${c.carId}|${UPGRADE_IDS.map(i => c.upgrades[i]).join('')}|${JSON.stringify(c.tune)}|${c.works ?? 1}`;
 
 /** performance index 100..999 from the ideal quarter mile */
 export const ratingFromEt = (et: number): number => Math.round(clamp((18 - et) * 100, 100, 999));
 
-export function carPerf(car: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune'>): CarPerf {
+export function carPerf(car: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune' | 'works'>): CarPerf {
   const key = perfKey(car);
   const hit = perfCache.get(key);
   if (hit) return hit;
-  const eff = applyUpgrades(CAR_SPECS[car.carId], car.upgrades, car.tune);
+  const eff = applyUpgrades(CAR_SPECS[car.carId], car.upgrades, car.tune, car.works);
   const curve: CarPerf['curve'] = [];
   let hp = 0, nm = 0;
   const { idle, limiter } = eff.engine;
@@ -186,6 +188,19 @@ export function carPerf(car: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune'>): Car
   if (perfCache.size > 4000) perfCache.clear();
   perfCache.set(key, perf);
   return perf;
+}
+
+const wetCache = new Map<string, number>();
+/** the quarter-mile time on a wet road; strong rear-wheel drive loses far more than all-wheel drive */
+export function wetEt(car: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune' | 'works'>): number {
+  const key = perfKey(car);
+  let et = wetCache.get(key);
+  if (et === undefined) {
+    et = idealRun(applyUpgrades(CAR_SPECS[car.carId], car.upgrades, car.tune, car.works), true).et;
+    if (wetCache.size > 2000) wetCache.clear();
+    wetCache.set(key, et);
+  }
+  return et;
 }
 
 const tuneCache = new Map<string, FineTune>();

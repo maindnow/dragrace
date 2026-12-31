@@ -7,6 +7,7 @@ ZF, ZR = -1.372, 1.372
 
 
 class Shape(Body):
+    shelf = (.5, .5, 0); crease = (.0, .003, .05); bonnet = (.36, .46, .004)
     plan = C([(-2.36, .850), (-2.0, .905), (-1.37, .930), (-.6, .905), (.1, .893), (.7, .912), (1.37, .938), (1.9, .915), (2.42, .845)], .15)
     waist = K(.655)
     sect = C([(-.50, -.115), (-.38, -.060), (-.22, -.016), (-.05, 0), (.03, 0), (.10, -.010), (.20, -.034), (.30, -.075), (.42, -.14)], .03)
@@ -69,7 +70,7 @@ class Cowl(Shape):
 
 
 class Stormjaw(Std):
-    id = "stormjaw"; wb = 2.744; R = .335; Ra = .375; track = (0.775, 0.775); wide = (0.039, 0.045); tyre = .250; xin = .50; trim = "Chrome"
+    id = "stormjaw"; ex = (.52, .235, .046); plate_f = 0.35; wb = 2.744; R = .335; Ra = .375; track = (.795, .803); wide = (.019, .045); tyre = .250; xin = .50; trim = "Chrome"
     body = Shape(); seat_z = .16; dash = (-.33, .878); rear_seat = .92
     GR = Outline([(-.95, .500, .02), (.770, .515, .03), (.795, .695, .035), (-.95, .705, .02)])
     AIR = [Outline([(-.7, .235, .015), (.50, .235, .02), (.47, .315, .02), (-.7, .315, .015)]), Outline([(-.7, .215, .015), (.56, .215, .03), (.52, .345, .03), (-.7, .345, .015)]),
@@ -110,6 +111,7 @@ class Stormjaw(Std):
                 s.recess(sh, lambda p: smax(np.abs(Y(p) - .505) - .038, 1.98 - Z(p), .02), "bR_bar", "Chrome", -.026, "Chrome", node=s.nR)
             pn = Outline([(-.4, .310, .015), (.275, .310, .015), (.275, .435, .015), (-.4, .435, .015)])
             s.tailhole(sh, pn, 2.0, .014, "Trim", "Paint", "plate", ("paint",))
+            s.tailhole(sh, None, 2.0)
             s.panel(sh, lambda p: smax(Y(p) - .570, 1.62 - Z(p), .002), "bR_", s.nR, floor=True)
         if s.stock:
             tp = Outline([(-.95, .612, .02), (.785, .612, .025), (.795, .755, .025), (-.95, .755, .02)])
@@ -127,7 +129,7 @@ class Stormjaw(Std):
         k = s.k
         for n in range(3):
             nd = f"part_bumperF_{n}"
-            s.round_lamp(nd, .625, .607, .076, .040)
+            s.round_lamp(nd, .625, .607, .062, .044)
             # slatted lamp doors frame the lamps: hidden-lamp look
             for y in (.535, .679):
                 s.bar(nd, "Gloss", [(.520, y), (.735, y)], .018, .016, n=5)

@@ -1,9 +1,10 @@
 /** Player profile: persistence, economy reducers, level curve. All reducers are pure. */
-import { CAR_IDS, UPGRADE_IDS } from '../core/types';
-import type { CarId, CarVisual, FineTune, OwnedCar, Profile, RaceResult, RaceSetup, Settings, Lang, UpgradeId } from '../core/types';
+import { CAR_IDS, TRACK_IDS, UPGRADE_IDS } from '../core/types';
+import type { CarId, CarVisual, Challenge, ChallengeKind, FineTune, OwnedCar, Profile, RaceResult, RaceSetup, Settings, Lang, TrackId, UpgradeId } from '../core/types';
 import { CAR_SPECS } from './cars';
 import { autoTune, cleanUpgrades, clampTune, defaultTune, knownAutoTune, makeOwnedCar, upgradePrice } from './tuning';
 import { defaultVisual, visualCost } from './styling';
+import { CHALLENGE_KINDS, MAX_CHALLENGES, SERIES, advanceSeason, stillOpen, updateChallenges } from './league';
 import { clamp } from './rng';
 
 export const START_CASH = 15000;
@@ -32,7 +33,7 @@ export const defaultSettings = (lang: Lang = 'de'): Settings => ({
 /** new players own no car yet; the start cash buys one of STARTER_CARS */
 export function newProfile(lang: Lang = 'de'): Profile {
   return {
-    version: 1, cash: START_CASH, respectXp: 0, level: 1, cars: [], active: 0, careerDone: [],
+    version: 1, cash: START_CASH, respectXp: 0, level: 1, cars: [], active: 0, careerDone: [], season: { n: 1, et: 0, wet: 0, purse: 0 }, challenges: [],
     stats: { races: 0, wins: 0, perfectShifts: 0, bestEt: null, earned: 0 },
     daily: { lastClaim: null, streak: 0, challengeDone: null }, tutorialDone: false, settings: defaultSettings(lang),
   };
@@ -87,6 +88,16 @@ function cleanCar(raw: unknown): OwnedCar | null {
   };
 }
 
+function cleanChallenges(raw: unknown): Challenge[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map(obj).filter(c => typeof c.id === 'string' && CHALLENGE_KINDS.includes(c.kind as ChallengeKind) && TRACK_IDS.includes(c.track as TrackId)).slice(0, MAX_CHALLENGES).map(c => ({
+    id: c.id as string, kind: c.kind as ChallengeKind, track: c.track as TrackId, seed: int(c.seed, 1, 0, 2 ** 31), round: int(c.round, 1, 1, SERIES),
+    et: num(c.et, 12, 6, 25), purse: int(c.purse, 500, 0, 1e6),
+    ...(c.scene === 'asia' || c.scene === 'muscle' ? { scene: c.scene } : {}), ...(typeof c.from === 'string' ? { from: c.from } : {}),
+    ...(c.kind === 'pink' ? { limit: int(c.limit, 15000, 9000, 1e6) } : {}),
+  }));
+}
+
 /** upgrades any stored shape to the current version and repairs broken fields; null if it is not a profile */
 export function migrateProfile(raw: unknown): Profile | null {
   const r = obj(raw);
@@ -98,11 +109,13 @@ export function migrateProfile(raw: unknown): Profile | null {
     const car = cleanCar(c);
     if (car && !cars.some(o => o.carId === car.carId)) cars.push(car);
   }
-  const respectXp = int(r.respectXp, 0);
-  return {
+  const respectXp = int(r.respectXp, 0), season = obj(r.season), n = int(season.n, 1, 1, 999);
+  const p: Profile = {
     version: 1, cash: int(r.cash, d.cash), respectXp, level: levelForXp(respectXp), cars,
     active: int(r.active, 0, 0, Math.max(0, cars.length - 1)),
     careerDone: Array.isArray(r.careerDone) ? [...new Set(r.careerDone.filter((x): x is string => typeof x === 'string'))] : [],
+    season: n > 1 ? { n, et: num(season.et, 9, 6, 20), wet: num(season.wet, 10, 6, 25), purse: int(season.purse, 5000, 0, 1e6) } : d.season,
+    challenges: cleanChallenges(r.challenges),
     stats: { races: int(stats.races, 0), wins: int(stats.wins, 0), perfectShifts: int(stats.perfectShifts, 0), bestEt: etOrNull(stats.bestEt), earned: int(stats.earned, 0) },
     daily: { lastClaim: str(daily.lastClaim, null), streak: int(daily.streak, 0, 0, 7), challengeDone: str(daily.challengeDone, null) },
     tutorialDone: bool(r.tutorialDone, false),
@@ -114,6 +127,7 @@ export function migrateProfile(raw: unknown): Profile | null {
       motionBlur: bool(s.motionBlur, true), assist: bool(s.assist, true), raceCam: s.raceCam === 'low' ? 'low' : 'chase',
     },
   };
+  return cars.length ? advanceSeason(p) : p; // saves from before the seasons may have every race won
 }
 
 export interface StorageAdapter { getItem(key: string): string | null; setItem(key: string, value: string): void }
@@ -140,9 +154,9 @@ export function loadProfile(storage: StorageAdapter | null = defaultStorage()): 
   return read(storage, SAVE_KEY + '.bak') ?? newProfile();
 }
 
-/** what is written to disk: `rev` counts saves, `stake` is the bet of a race that is running right now */
-export interface SaveGame { profile: Profile; rev: number; stake: number }
-export const packSave = (s: SaveGame): Profile => ({ ...s.profile, rev: s.rev, stake: s.stake } as Profile);
+/** what is written to disk: `rev` counts saves, `stake` is the bet of a race that is running right now, `slip` the race a car is staked in */
+export interface SaveGame { profile: Profile; rev: number; stake: number; slip?: string }
+export const packSave = (s: SaveGame): Profile => ({ ...s.profile, rev: s.rev, stake: s.stake, slip: s.slip || undefined } as Profile);
 
 /** the newer valid copy wins: WebView storage can lag behind the native file when the app is killed */
 export function newestSave(...copies: (string | null)[]): SaveGame | null {
@@ -153,14 +167,18 @@ export function newestSave(...copies: (string | null)[]): SaveGame | null {
       const raw: unknown = JSON.parse(text), profile = migrateProfile(raw);
       if (!profile) continue;
       const rev = int(obj(raw).rev, 0, 0, Number.MAX_SAFE_INTEGER);
-      if (!best || rev > best.rev) best = { profile, rev, stake: int(obj(raw).stake, 0) };
+      if (!best || rev > best.rev) best = { profile, rev, stake: int(obj(raw).stake, 0), slip: str(obj(raw).slip, '') };
     } catch { /* damaged copy */ }
   }
   return best;
 }
 
-/** the app was closed in the middle of a race with a bet: the bet is lost */
-export const settleStake = (p: Profile, stake: number): Profile => ({ ...p, cash: Math.max(0, p.cash - stake) });
+/** the app was closed in the middle of a race with a bet or a car at stake: it is lost, like leaving through the menu */
+export function settleStake(p: Profile, stake: number, slip = ''): Profile {
+  const next = { ...p, cash: Math.max(0, p.cash - stake) };
+  if (!slip || !canPinkSlip(p)) return next;
+  return { ...next, cars: p.cars.filter((_, i) => i !== p.active), active: 0, challenges: p.challenges.filter(c => !slip.startsWith(`${c.id}:`)) };
+}
 
 export function saveProfile(profile: Profile, storage: StorageAdapter | null = defaultStorage()): boolean {
   if (!storage) return false;
@@ -173,7 +191,7 @@ export function saveProfile(profile: Profile, storage: StorageAdapter | null = d
 }
 
 /* ── reducers ── */
-export type ShopError = 'cash' | 'level' | 'owned' | 'max' | 'lastCar' | 'invalid';
+export type ShopError = 'cash' | 'owned' | 'max' | 'lastCar' | 'invalid';
 export interface Outcome { ok: boolean; profile: Profile; cost: number; error?: ShopError }
 const fail = (profile: Profile, error: ShopError, cost = 0): Outcome => ({ ok: false, profile, cost, error });
 const done = (profile: Profile, cost: number): Outcome => ({ ok: true, profile, cost });
@@ -184,7 +202,6 @@ export function buyCar(p: Profile, carId: CarId): Outcome {
   const spec = CAR_SPECS[carId];
   if (!spec) return fail(p, 'invalid');
   if (p.cars.some(c => c.carId === carId)) return fail(p, 'owned', spec.price);
-  if (p.level < spec.respect) return fail(p, 'level', spec.price);
   if (p.cash < spec.price) return fail(p, 'cash', spec.price);
   return done({ ...p, cash: p.cash - spec.price, cars: [...p.cars, makeOwnedCar(carId)], active: p.cars.length }, spec.price);
 }
@@ -259,7 +276,7 @@ export function applyResult(p: Profile, setup: RaceSetup, result: RaceResult): P
   let active = p.active;
 
   // a boss already beaten gives no second car, so he must not take one either
-  const replay = !!setup.stageId && p.careerDone.includes(setup.stageId);
+  const replay = (!!setup.stageId && p.careerDone.includes(setup.stageId)) || !stillOpen(p, setup);
   if (setup.pinkSlip && setup.rival && !replay && canPinkSlip(p)) {
     if (result.win && result.carWon) {
       if (cars.some(c => c.carId === result.carWon)) cash = Math.min(MAX_CASH, cash + Math.round(CAR_SPECS[result.carWon].price * 0.5));
@@ -275,7 +292,7 @@ export function applyResult(p: Profile, setup: RaceSetup, result: RaceResult): P
   }
 
   const stage = setup.stageId;
-  return {
+  const next: Profile = {
     ...p, cash, respectXp, level: levelForXp(respectXp), cars, active,
     careerDone: setup.mode === 'career' && result.win && stage && !p.careerDone.includes(stage) ? [...p.careerDone, stage] : p.careerDone,
     stats: {
@@ -285,6 +302,7 @@ export function applyResult(p: Profile, setup: RaceSetup, result: RaceResult): P
     },
     daily: setup.mode === 'daily' && result.win && stage ? { ...p.daily, challengeDone: stage.replace('daily:', '') } : p.daily,
   };
+  return updateChallenges(advanceSeason(next), setup, result.win);
 }
 
 export const DAILY_REWARDS = [500, 750, 1000, 1500, 2000, 3000, 5000];

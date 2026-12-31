@@ -34,11 +34,16 @@ void main(){
 
 const PAINT_FS = /* glsl */`
 // show cars are photographed with extra fill: the lacquer mirrors the street a little brighter than it is
-#define CARENV (uBoxMin.w>.5?1.15:1.7)
+#define CARENV (uBoxMin.w>.5?2.0:2.1)
 ${FS}
 varying vec3 vO, vON; varying float vAO; flat varying int vId;
 uniform vec3 uPaint, uPaint2, uV1, uV2; uniform vec4 uPA, uPB, uBox2; uniform float uVinFlip;
 uniform sampler2D uFlake, uNoise, uVinyl;
+/** what a photographer puts round a car: dark floor, bright band above the horizon, darker ceiling. The edge follows the roughness. */
+float studio(float y,float r){ float w=.05+r*.8; return mix(.07,1.,smoothstep(-w*.8,w*1.5,y))*mix(1.,.42,smoothstep(.25,.95,y)); }
+/** two long light tubes above the car, parallax correct: they draw the crisp lines along shoulders and roof */
+float tubes(vec3 P,vec3 R,float r){ if(R.y<.02) return 0.; float t=(3.3-P.y)/R.y; vec2 U=P.xz+R.xz*t; float w=.05+r*t*.9;
+  float d=abs(abs(U.x)-1.9)-.09; return (1.-smoothstep(-w,w,d))*(1.-smoothstep(3.6,4.6,abs(U.y)))*.18/(.18+w); }
 vec3 hue(vec3 c,float a){ const vec3 k=vec3(.57735); float s=sin(a),q=cos(a); return c*q+cross(k,c)*s+k*dot(k,c)*(1.-q); }
 void main(){
   vec3 N=normalize(vN), V=viewDir(vP), oN=normalize(vON), aN=abs(oN);
@@ -73,6 +78,7 @@ void main(){
   float nv=SAT(dot(N,V))+1e-3, nvc=SAT(dot(Nc,V))+1e-3;
   float nvr=sqrt(1.-(1.-nv*nv)*.44);                       // view angle inside the coat
   float metal=uPA.x, rough=aaR(N,uPA.y), crough=aaR(N,uPA.w);
+  if(uPB.z<.5) col*=mix(.72,1.05,pow(nv,.8));
   if(uPB.x>0.){ col=pow(max(col,vec3(.002)),vec3(1.+uPB.x*(1.6/nvr-1.25))); }        // candy: absorption over silver
   if(uPB.y>0.){ float e=pow(1.-nv,1.6); col=mix(col,hue(col,1.15)*1.25+vec3(.02,.03,.06),e*uPB.y); }   // pearl shift
   float sh=shadowAt(vP+N*.02,1.);
@@ -83,12 +89,12 @@ void main(){
   // base layer: aluminium flakes in colour
   // soft fill from the camera side, tinted by the lamps the car passes → the shape stays readable at night
   vec3 fillC=(uBoxMin.w>.5?vec3(.15):vec3(.055,.068,.095)+lampE((vP+V*2.5).xz)*.050)*uFill;
-  E+=fillC*(.35+.65*SAT(dot(N,normalize(V+vec3(0.,.55,0.)))))*1.6; dif=col*(1.-metal)*E;
+  E+=fillC*(.25+.75*SAT(dot(N,normalize(V+vec3(0.,.9,0.)))))*mix(.25,.7,SAT(N.y*.6+.5)); dif=col*(1.-metal)*E*(uBoxMin.w>.5?.85:.9);
   vec3 R=reflect(-V,Nf);
   float so=SAT(pow(nv+ao,exp2(-8.*rough-1.))-1.+ao);
   vec3 F0=col*metal+.02*(1.-metal);
   vec2 ab=envBRDF(rough,nv);
-  vec3 rad=radianceAt(vP,R,rough)*(uBoxMin.w>.5?.38:1.7)+fillC*(.55+1.6*pow(SAT(dot(R,normalize(V+vec3(0.,.8,0.)))),3.));
+  vec3 rad=radianceAt(vP,R,rough)*(uBoxMin.w>.5?.85:1.9)+fillC*(.55+1.9*pow(SAT(dot(R,normalize(V+vec3(0.,.8,0.)))),3.))*studio(R.y,rough)*.85;
   vec3 spec=(F0*ab.x+ab.y*(1.-uPA.z))*rad*so + F0*(uKeyCol*sh)*(uBoxMin.w>.5?.4*ggx(Nf,V,uKeyDir,rough):min(ggx(Nf,V,uKeyDir,rough),1.6)*mix(.3,1.,smoothstep(-.15,.5,N.y))) + F0*metal*lamp*.22*ao;
   // discrete sparkles
   float sp=step(.80,fl.b)*pow(SAT(dot(R,normalize(uKeyDir+V*.15))),14.)*9.;
@@ -98,7 +104,7 @@ void main(){
   if(uPA.z>0.){
     vec3 Rc=reflect(-V,Nc);
     float F=(.045+.955*pw5(1.-nvc))*uPA.z;
-    vec3 cr=radianceAt(vP,Rc,crough)*CARENV;
+    vec3 cr=radianceAt(vP,Rc,crough)*CARENV+(uBoxMin.w>.5?vec3(9.,9.4,10.)*tubes(vP,Rc,crough)*step(.5,1.-uOrtho.w):vec3(0.))+fillC*.25*studio(Rc.y,crough);
     float so2=SAT(pow(nv+ao,.35)-1.+ao);
     c=c*(1.-F)+cr*F*so2+uKeyCol*sh*ggx(Nc,V,uKeyDir,max(crough,.09))*F*.8;
   }
@@ -108,7 +114,7 @@ void main(){
     float up=smoothstep(-.15,.5,N.y); g2*=.55*mix(.12,1.,up)/(1.+lum(g2)*1.6); g1*=mix(.45,1.,up)/(1.+lum(g1)*.10);   // the broad lamp highlight in the metallic base saturates early, else bumpers seem to glow by themselves
     c+=(g1*(.05+.95*pw5(1.-nvc))*uPA.z*.55+g2*F0*.55)*(.3+.7*ao); }
   // cool rim from the sky
-  c+=pow(1.-nv,3.5)*SAT(N.y*.6+.5)*textureLod(uEnv,vec3(0.,1.,0.),uEnvP.x-1.).rgb*uEnvP.y*(uBoxMin.w>.5?.10:1.1)*ao;
+  c+=pow(1.-nv,3.5)*SAT(N.y*.6+.5)*textureLod(uEnv,vec3(0.,1.,0.),uEnvP.x-1.).rgb*uEnvP.y*(uBoxMin.w>.5?.05:.8)*ao;
   gl_FragColor=vec4(applyFog(c,vP),1.);
 }`;
 
@@ -189,12 +195,12 @@ function setA(v: THREE.Vector4, hex: string | number, rough: number) { col.set(h
 export function createCarMaterials(t: CarTextures): CarMaterials {
   const palA = Array.from({ length: N_PAL }, () => new THREE.Vector4(0.02, 0.02, 0.02, 0.6)), palB = Array.from({ length: N_PAL }, () => new THREE.Vector4(0, 0, 0, 0));
   const P = (id: number, hex: string, rough: number, metal: number) => { setA(palA[id], hex, rough); palB[id].w = metal; };
-  P(ID.Trim, '#17181a', 0.62, 0); P(ID.Gloss, '#050506', 0.1, 0); P(ID.Chrome, '#e6e8ea', 0.07, 1); P(ID.Carbon, '#202022', 0.3, 0);
+  P(ID.Trim, '#26282c', 0.52, 0); P(ID.Gloss, '#050506', 0.1, 0); P(ID.Chrome, '#e6e8ea', 0.07, 1); P(ID.Carbon, '#202022', 0.3, 0);
   P(ID.Interior, '#1b1c1f', 0.75, 0); P(ID.InteriorAccent, '#7a1218', 0.6, 0); P(ID.Underbody, '#0b0b0c', 0.85, 0); P(ID.Grille, '#121315', 0.45, 0.3);
   P(ID.HeadlightEmit, '#d8dde2', 0.12, 0.8); P(ID.TailEmit, '#5a0a0a', 0.3, 0); P(ID.SignalEmit, '#6b3208', 0.3, 0);
   P(ID.RimDark, '#101113', 0.38, 0.7); P(ID.Tire, '#141415', 0.82, 0); P(ID.Disc, '#8d8f92', 0.32, 0.95); P(ID.GlassDark, '#030304', 0.05, 0);
   P(ID.Plate, '#ffffff', 0.45, 0); P(ID.Helmet, '#c9ccd2', 0.15, 0); P(ID.NeonTube, '#ffffff', 0.4, 0); P(ID.RimChrome, '#e0e3e6', 0.08, 1);
-  P(ID.Glass, '#05070a', 0.4, 0); P(ID.HeadlightGlass, '#dfe6ee', 0.06, 0); P(ID.TailGlass, '#8a0606', 0.62, 0);
+  P(ID.Glass, '#05070a', 0.4, 0); P(ID.HeadlightGlass, '#0b0d11', 0.30, 0); P(ID.TailGlass, '#3c0304', 0.50, 0);
   const pal = { uPalA: { value: palA }, uPalB: { value: palB }, uPlate: { value: WHITE as THREE.Texture }, uRimFade: { value: 0 } };
   const wheelU = { uRimR: { value: 0.24 }, uTireR: { value: 0.33 }, uTireW: { value: 0.23 } };
   const paint = mat({

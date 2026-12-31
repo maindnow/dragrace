@@ -117,6 +117,8 @@
 .nui .city.lausanne .cname { left: 100%; top: 50%; transform: translate(2px, -50%); }
 .nui .city.basel .cname { left: 0; top: 50%; transform: translate(calc(-100% - 2px), -50%); }
 .nui .city.sel .cname { color: var(--amber); }
+.nui .city .dare { position: absolute; right: -4px; top: -4px; width: 20px; height: 20px; border-radius: 50%; background: var(--nitro); color: #07090C; font: italic 800 16px/20px var(--num); text-align: center; animation: n-dare .5s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes n-dare { from { transform: scale(0) } }
 .nui .crew { margin-top: -4px; }
 .nui .chip.pink { flex: none; }
 

@@ -2,7 +2,7 @@
 import type { CarVisual, GarageFocus, Lang, Profile, Quality, RaceEvent, RaceResult, RaceSetup, RaceSnapshot, Sfx } from './core/types';
 import { native } from './core/native';
 import {
-  CAR_SPECS, RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, loadProfile, newProfile,
+  CAR_SPECS, RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, declineChallenge, loadProfile, newProfile,
   hashString, newestSave, packSave, saveProfile, selectCar, sellCar, setTune, settleStake, type Outcome, SAVE_KEY,
 } from './sim';
 import { View } from './render';
@@ -11,6 +11,8 @@ import { UI, type ActionResult, type Screen, type UiHost } from './ui';
 
 const MAX_DT = 0.05;
 const SLOWMO = 0.35;
+/** false start: seconds until the picture is dark and the cars stand on the line again */
+const FOUL_CUT = 1.7, FOUL_FADE = 0.3, FOUL_GAS = 0.75, FOUL_SLOWMO = 0.7;
 const EVENT_SFX: Partial<Record<string, Sfx>> = { amber1: 'treeAmber', amber2: 'treeAmber', amber3: 'treeAmber', green: 'treeGreen', red: 'treeRed' };
 
 type ViewWithInsets = View & { setInsets?(left: number, bottom: number): void };
@@ -29,6 +31,9 @@ export class Game {
   private loadingRace = 0;
   private last = 0;
   private finishAt = -1;
+  /** seconds since the player's false start, -1 = none; `fouls` counts them within one race */
+  private foulFor = -1;
+  private fouls = 0;
   /** longest gap between two frames of this race in ms, for the optional frame rate display */
   private slowest = 0;
   private rumbleIn = 0;
@@ -38,6 +43,7 @@ export class Game {
   /** save counter and the bet that is lost if the app is closed right now */
   private rev = 0;
   private stake = 0;
+  private slip = '';
   private stakeLost = false;
   errors: string[] = [];
 
@@ -66,7 +72,7 @@ export class Game {
     this.ui.show('title');
     // the Android shell allows sound without a tap, so the title screen has music
     if (native.isApp) void this.audio.unlock();
-    if (this.stakeLost) this.ui.toast(this.profile.settings.lang === 'de' ? 'Rennen abgebrochen: Der Wetteinsatz ist verloren.' : 'Race aborted: your bet is lost.', true);
+    if (this.stakeLost) this.ui.toast(this.profile.settings.lang === 'de' ? 'Rennen abgebrochen: Dein Einsatz ist verloren.' : 'Race aborted: your stake is lost.', true);
     this.last = performance.now();
     requestAnimationFrame(this.loop);
   }
@@ -90,15 +96,21 @@ export class Game {
 
     const before = sim.snapshot();
     const slow = this.finishAt >= 0 && before.time - this.finishAt < 0.6;
-    const dt = slow ? real * SLOWMO : real;
-    const input = this.autopilot === null ? this.ui.readInput() : sim.aiInput(this.autopilot);
+    const foul = this.foulFor >= 0;
+    const dt = slow ? real * SLOWMO : foul ? real * FOUL_SLOWMO : real;
+    // the car shoots over the line, then the driver sees the red light and lifts
+    const input = foul ? { throttle: this.foulFor < FOUL_GAS ? 1 : 0, shiftUp: false, shiftDown: false, nitro: false, launch: false } : this.autopilot === null ? this.ui.readInput() : sim.aiInput(this.autopilot);
     const events = sim.step(dt, input);
     const snap = sim.snapshot();
     for (const e of events) this.onRaceEvent(e, snap);
     this.driveAudio(snap, real);
     this.ui.hud(snap, dt);
     this.view.frame(dt, snap);
-    if (sim.done) this.finishRace(sim, setup);
+    if (foul) {
+      if (this.foulFor < FOUL_CUT - FOUL_FADE && this.foulFor + real >= FOUL_CUT - FOUL_FADE) this.ui.blackout(FOUL_FADE);
+      this.foulFor += real;
+      if (this.foulFor >= FOUL_CUT) this.restartRace(snap.cars[0].tireTemp);
+    } else if (sim.done) this.finishRace(sim, setup);
   }
 
   private onRaceEvent(e: RaceEvent, snap: RaceSnapshot): void {
@@ -109,9 +121,20 @@ export class Game {
     const gain = mine ? 1 : 0.35;
     const buzz = (k: 'light' | 'medium' | 'heavy') => { if (mine && this.profile.settings.haptics) native.vibrate(k); };
     switch (e.t) {
-      case 'phase': if (e.phase === 'countdown' && this.setup?.bet) { this.stake = this.setup.bet; this.save(); } break;
+      case 'phase':
+        if (e.phase === 'countdown' && this.setup && (this.setup.bet || this.setup.pinkSlip)) {
+          this.stake = this.setup.bet;
+          this.slip = this.setup.pinkSlip ? this.setup.stageId ?? '' : '';
+          this.save();
+        }
+        // won: nothing is at stake any more, even if the app is closed before the result shows
+        if (e.phase === 'finish' && (this.stake || this.slip) && this.sim?.result(this.profile).win) { this.stake = 0; this.slip = ''; this.save(); }
+        break;
       case 'tree': { const s = mine && EVENT_SFX[e.light]; if (s) a.sfx(s); break; }
-      case 'launch': buzz(e.grade === 'perfect' ? 'heavy' : 'medium'); break;
+      case 'launch':
+        buzz(e.grade === 'perfect' || e.grade === 'foul' ? 'heavy' : 'medium');
+        if (mine && e.grade === 'foul') { this.foulFor = 0; a.sfx('uiDeny'); }
+        break;
       case 'shift':
         a.sfx(e.grade === 'perfect' ? 'shiftPerfect' : e.grade === 'good' ? 'shift' : 'shiftBad', gain);
         buzz(e.grade === 'perfect' ? 'medium' : 'light');
@@ -175,9 +198,10 @@ export class Game {
     if (token !== this.raceToken) return;
     this.garageKey = '';
     this.setup = setup;
-    this.sim = new RaceSim(setup, car, { seed: setup.mode === 'daily' && setup.stageId ? hashString(setup.stageId) : (Math.random() * 2 ** 32) >>> 0, assist: this.profile.settings.assist, autoStage: this.profile.settings.autoStage });
+    this.fouls = 0;
+    this.sim = this.newSim(setup);
     this.paused = false;
-    this.finishAt = -1;
+    this.finishAt = this.foulFor = -1;
     this.view.setRaceCam(this.profile.settings.raceCam);
     const voice = (id: typeof car.carId, exhaust: number, turboStage: number) => {
       const e = CAR_SPECS[id].engine;
@@ -195,6 +219,22 @@ export class Game {
   }
   private raceToken = 0;
 
+  private newSim(setup: RaceSetup, restart?: number): RaceSim {
+    const { assist, autoStage } = this.profile.settings;
+    const seed = setup.mode === 'daily' && setup.stageId ? hashString(setup.stageId) + this.fouls : (Math.random() * 2 ** 32) >>> 0;
+    return new RaceSim(setup, this.profile.cars[this.profile.active], { seed, assist, autoStage, restart });
+  }
+
+  /** after a false start both cars roll back to the line; bet and prize money stay as they were */
+  private restartRace(tireTemp: number): void {
+    if (!this.setup) return;
+    this.fouls++;
+    this.foulFor = -1;
+    this.sim = this.newSim(this.setup, tireTemp);
+    this.view.restage();
+    this.ui.restage();
+  }
+
   private finishRace(sim: RaceSim, setup: RaceSetup): void {
     const res = sim.result(this.profile);
     this.shot = this.view.snapshot();
@@ -211,6 +251,7 @@ export class Game {
     this.sim = null;
     this.setup = null;
     this.stake = 0;
+    this.slip = '';
     this.paused = false;
     this.audio.stopEngines();
     native.stopVibration();
@@ -221,7 +262,7 @@ export class Game {
   private forfeit(sim: RaceSim, setup: RaceSetup): void {
     // both cars are through: leaving during the coast-down keeps the real result
     if (sim.decided) { this.commit(applyResult(this.profile, setup, sim.result(this.profile))); return; }
-    const phase = sim.phase, started = phase === 'countdown' || phase === 'race';
+    const phase = sim.phase, started = this.fouls > 0 || phase === 'countdown' || phase === 'race';
     if (!started || (!setup.bet && !setup.pinkSlip)) return;
     const res: RaceResult = {
       win: false, foul: true, et: 0, trapKmh: 0, reaction: 0, rivalEt: null, margin: null, sixtyFt: 0, eighth: 0, perfectShifts: 0, shifts: 0,
@@ -268,13 +309,13 @@ export class Game {
     const best = newestSave(raw, native.loadBackup());
     if (!best) return raw ? loadProfile() : newProfile(lang);
     this.rev = best.rev;
-    this.stakeLost = best.stake > 0;
-    return settleStake(best.profile, best.stake);
+    this.stakeLost = best.stake > 0 || !!best.slip;
+    return settleStake(best.profile, best.stake, best.slip);
   }
 
   private commit(p: Profile): void { this.profile = p; this.save(); }
   private save(): void {
-    const data = packSave({ profile: this.profile, rev: ++this.rev, stake: this.stake });
+    const data = packSave({ profile: this.profile, rev: ++this.rev, stake: this.stake, slip: this.slip });
     saveProfile(data);
     native.saveBackup(JSON.stringify(data));
   }
@@ -299,6 +340,7 @@ export class Game {
       buyUpgrade: (i, id) => this.apply(buyUpgrade(this.profile, i, id)),
       applyVisual: (i, v) => this.apply(applyVisual(this.profile, i, v)),
       setTune: (i, tune) => this.apply(setTune(this.profile, i, tune)),
+      declineChallenge: id => this.commit(declineChallenge(this.profile, id)),
       claimDaily: date => { const r = claimDaily(this.profile, date); if (r.claimed) this.commit(r.profile); return r; },
       updateSettings: patch => {
         this.commit({ ...this.profile, settings: { ...this.profile.settings, ...patch } });
@@ -314,6 +356,7 @@ export class Game {
       viewInsets: (left, bottom) => (this.view as ViewWithInsets).setInsets?.(left, bottom),
       orbit: (dx, dy, zoom) => this.view.orbit(dx, dy, zoom),
       startRace: setup => { void this.startRace(setup); },
+      raceDecided: () => !!this.sim?.decided,
       pauseRace: p => {
         this.paused = p;
         if (p) { this.audio.suspend(); native.stopVibration(); } else { this.audio.resume(); this.last = performance.now(); }

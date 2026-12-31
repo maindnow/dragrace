@@ -36,6 +36,11 @@
 .nui .callout.good b { color: var(--xenon); }
 .nui .callout.warn b { color: var(--amber); }
 .nui .callout.bad b { color: var(--red); }
+.nui .hud .shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.nui .hud.foul::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 80px 12px rgba(255,59,48,.6); animation: n-foul .32s ease-out 4 alternate both; }
+.nui .hud.foul .hint { visibility: hidden; }
+.nui .hud.foul .paddle { opacity: .35; }
+@keyframes n-foul { from { opacity: .15 } }
 
 .nui .hint { position: absolute; bottom: calc(var(--padb) + 4px); left: calc(var(--padl) + var(--paddle) + 10px); right: calc(var(--padr) + var(--pedal) + var(--tachw) + 14px); display: flex; justify-content: center; }
 .nui .hint p { padding: 7px 16px; font: italic 700 20px/1.1 var(--num); text-transform: uppercase; letter-spacing: .03em; text-align: center; background: rgba(7,9,12,.86); border-bottom: 2px solid var(--amber); text-wrap: balance; }

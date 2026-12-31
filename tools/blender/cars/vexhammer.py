@@ -1,4 +1,4 @@
-"""vexhammer – wide modern retro muscle coupe: slab sides, dark grille band with halo lamps with twin light blades, segmented tail loop"""
+"""vexhammer – wide modern retro muscle coupe: slab sides, dark grille band with three stacked light blades, segmented tail loop"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from neon.std import *
@@ -7,6 +7,7 @@ ZF, ZR = -1.475, 1.475
 
 
 class Shape(Body):
+    ledge = (0.765, .022); shelf = (.60, 0.575, .006); valance = (.055, .17)
     plan = C([(-2.50, .885), (-2.1, .928), (-1.7, .945), (-1.475, .948), (-.7, .934), (.3, .936), (.9, .952), (1.475, .965), (2.0, .950), (2.60, .885)], .12)
     waist = C([(-2.2, .72), (-1.3, .74), (0, .75), (1.0, .79), (1.6, .82), (2.5, .84)], .15)
     sect = C([(-.64, -.100), (-.48, -.048), (-.28, -.012), (-.08, 0), (.04, 0), (.16, -.010), (.26, -.040), (.38, -.10)], .03)
@@ -67,7 +68,7 @@ class Cowl(Shape):
 
 
 class Vexhammer(Std):
-    id = "vexhammer"; wb = 2.95; R = .360; Ra = .395; track = (0.815, 0.815); wide = (0.011, 0.045); tyre = .285; xin = .50
+    id = "vexhammer"; ex = (0.6, 0.275, 0.054); plate_f = .545; wb = 2.95; R = .360; Ra = .395; track = (0.815, 0.815); wide = (0.011, 0.045); tyre = .285; xin = .50
     body = Shape(); seat_z = .16; dash = (-.40, .975); rear_seat = 1.00; floor = .21
     bbox = ((-.03, .08, -2.75), (1.15, 1.55, 2.85))
     GR = Outline([(-.95, .650, .03), (.835, .655, .050), (.850, .800, .055), (-.95, .805, .03)])
@@ -75,7 +76,6 @@ class Vexhammer(Std):
           Outline([(-.7, .235, .02), (.58, .235, .03), (.62, .460, .03), (-.7, .465, .02)]),
           Outline([(-.7, .205, .02), (.66, .205, .03), (.66, .500, .04), (-.7, .505, .02)])]
     TB = Outline([(.060, .815, .03), (.840, .815, .045), (.850, .935, .050), (.060, .935, .03)])
-    LAMPS = [(.735, .728, .062)]
 
     def design(s, sh):
         b, X, Y, Z = s.body, s.X, s.Y, s.Z
@@ -124,13 +124,9 @@ class Vexhammer(Std):
         k = s.k
         for n in range(3):
             nd = f"part_bumperF_{n}"
-            for x, y, r in s.LAMPS:
-                s.round_lamp(nd, x, y, r, .042, "halo", (.05, 0, -1))
-                z = s.front_z(x, y) + .044
-                k.add(nd, "Gloss", lamp_ring((x, y, z), r * 1.0, r * 1.16, (0, 0, -1), 28, .014, .003))
-            for y in (.702, .754):
-                s.bar(nd, "HeadlightEmit", [(.500, y), (.645, y)], .020, .034, n=6)
-                s.bar(nd, "Chrome", [(.492, y), (.653, y)], .036, .040, n=6)
+            for y, x in ((.690, .610), (.728, .560), (.766, .510)):  # three stacked blades, longer towards the top
+                s.bar(nd, "HeadlightEmit", [(x, y), (.795, y)], .013, .030, n=8)
+                s.bar(nd, "Gloss", [(x - .010, y), (.806, y)], .027, .036, n=8)
         for n in range(2):
             s.round_lamp(f"part_bumperF_{n}", .752, .387, .030, .025, "bowl")
         o = .026

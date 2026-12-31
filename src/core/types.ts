@@ -8,8 +8,8 @@ export const QUARTER_MILE = 402.336;
 export const EIGHTH_MILE = 201.168;
 
 /** Asian tuner scene (hibana, kagero, yamori, kumotori, akatombo, amagumo) and American muscle (stormjaw, duskrider, gravelhorn, vexhammer) */
-export type CarId = 'hibana' | 'kagero' | 'yamori' | 'kumotori' | 'akatombo' | 'amagumo' | 'stormjaw' | 'duskrider' | 'gravelhorn' | 'vexhammer';
-export const CAR_IDS: CarId[] = ['hibana', 'stormjaw', 'kagero', 'duskrider', 'yamori', 'gravelhorn', 'akatombo', 'kumotori', 'vexhammer', 'amagumo'];
+export type CarId = 'hibana' | 'kagero' | 'yamori' | 'kumotori' | 'akatombo' | 'amagumo' | 'stormjaw' | 'duskrider' | 'gravelhorn' | 'vexhammer' | 'tsumuji' | 'oboro' | 'coldharrow' | 'slagrunner';
+export const CAR_IDS: CarId[] = ['hibana', 'stormjaw', 'tsumuji', 'kagero', 'coldharrow', 'duskrider', 'yamori', 'gravelhorn', 'oboro', 'akatombo', 'slagrunner', 'kumotori', 'vexhammer', 'amagumo'];
 export type CarScene = 'asia' | 'muscle';
 /** closed-off streets in Swiss cities, one per career district */
 export type TrackId = 'zurich' | 'basel' | 'bern' | 'geneva' | 'lausanne';
@@ -52,7 +52,9 @@ export interface FineTune {
 }
 export interface OwnedCar { carId: CarId; visual: CarVisual; upgrades: Upgrades; tune: FineTune; bestEt: number | null; topSpeedKmh: number; races: number; wins: number;
   /** true once the player has changed the fine tune by hand; otherwise it is re-optimised after every upgrade */
-  tuneManual?: boolean }
+  tuneManual?: boolean;
+  /** rivals only: a one-off race build, 1 = none, 2 = twice the power on matching tyres. Never passed on to the player. */
+  works?: number }
 export interface CarSpec {
   id: CarId; brand: string; model: string; year: number; tagline: Record<Lang, string>;
   tier: 1 | 2 | 3 | 4 | 5; price: number; respect: number; // price in CHF, required respect level
@@ -103,16 +105,27 @@ export interface RaceResult {
   carWon: CarId | null; levelUp: boolean; personalBest: boolean;
 }
 export interface Rival { id: string; name: string; crew: string; boss: boolean; car: OwnedCar; skill: number; taunt: Record<Lang, string>; defeat: Record<Lang, string>; color: string }
-export interface RaceSetup { mode: 'career' | 'quick' | 'timetrial' | 'daily'; track: TrackId; wet: boolean; rival: Rival | null; purse: number; bet: number; pinkSlip: boolean; stageId?: string }
+export interface RaceSetup { mode: 'career' | 'quick' | 'timetrial' | 'daily' | 'challenge'; track: TrackId; wet: boolean; rival: Rival | null; purse: number; bet: number; pinkSlip: boolean; stageId?: string }
 
 /* ───────────── settings / profile ───────────── */
 export type Quality = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
 export interface Settings { lang: Lang; quality: Quality; music: number; sfx: number; haptics: boolean; showFps: boolean; autoStage: boolean; motionBlur: boolean; assist: boolean; raceCam: PlayerCam }
 /** cameras the player can choose for the run */
 export type PlayerCam = 'chase' | 'low';
+export type ChallengeKind = 'duel' | 'rain' | 'revenge' | 'series' | 'scene' | 'pink';
+/** a race someone offers the player on the map; the rival follows from these values */
+export interface Challenge {
+  id: string; kind: ChallengeKind; track: TrackId; seed: number; round: number; // round 1..3 of a series
+  et: number; purse: number;                                                    // the car it was made for (rain: its time in the wet)
+  scene?: CarScene; from?: string;                                              // allowed cars; career race the rival lost
+  limit?: number;                                                               // car against car: highest price of the rival's car
+}
 export interface Profile {
   version: 1; cash: number; respectXp: number; level: number; cars: OwnedCar[]; active: number;
-  careerDone: string[]; stats: { races: number; wins: number; perfectShifts: number; bestEt: number | null; earned: number };
+  careerDone: string[];
+  /** season 1 is the written career; later ones are measured against the best car at their start */
+  season: { n: number; et: number; wet: number; purse: number }; challenges: Challenge[];
+  stats: { races: number; wins: number; perfectShifts: number; bestEt: number | null; earned: number };
   daily: { lastClaim: string | null; streak: number; challengeDone: string | null }; tutorialDone: boolean; settings: Settings;
 }
 
