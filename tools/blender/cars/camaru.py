@@ -69,7 +69,7 @@ class Cowl(Shape):
 
 
 class Camaru(Std):
-    id = "camaru"; wb = 2.744; R = .335; Ra = .375; tw = .775; tyre = .250; xin = .50; trim = "Chrome"
+    id = "camaru"; wb = 2.744; R = .335; Ra = .375; track = (0.775, 0.775); wide = (0.039, 0.045); tyre = .250; xin = .50; trim = "Chrome"
     body = Shape(); seat_z = .16; dash = (-.33, .878); rear_seat = .92
     GR = Outline([(-.95, .500, .02), (.770, .515, .03), (.795, .695, .035), (-.95, .705, .02)])
     AIR = [Outline([(-.7, .235, .015), (.50, .235, .02), (.47, .315, .02), (-.7, .315, .015)]), Outline([(-.7, .215, .015), (.56, .215, .03), (.52, .345, .03), (-.7, .345, .015)]),
@@ -154,7 +154,7 @@ class Camaru(Std):
         k.add("part_bumperF_0", "Trim", lattice(S, s.AIR[0], (0, .67, .205, .385), .03, "mesh", .05, .003))
         s.rear(R1(), .8, 1.35)
         k.put("part_bumperR_1", wheelie_bars(s.ze - .06, s.ze + .60, .22, .085, .26), sym=False)
-        k.put("part_bumperR_1", chute(0, .50, s.rear_z(0, .50) + .05), sym=False)
+        k.put("part_bumperR_1", chute(.42, .3725, s.rear_z(.42, .3725) + .05), sym=False)
         s.hood(1, Cowl(), -.45); s.hood(2, s.body, -.45)
         k.put("part_hood_2", blower(S, -1.32), sym=False)
         k.add("part_skirt_1", "Gloss", blade(S, s.zf + s.Ra + .01, s.zr - s.Ra - .01, .145, .035, up_h=.065))

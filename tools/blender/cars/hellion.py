@@ -67,7 +67,7 @@ class Cowl(Shape):
 
 
 class Hellion(Std):
-    id = "hellion"; wb = 2.95; R = .360; Ra = .395; tw = .815; tyre = .285; xin = .50
+    id = "hellion"; wb = 2.95; R = .360; Ra = .395; track = (0.815, 0.815); wide = (0.011, 0.045); tyre = .285; xin = .50
     body = Shape(); seat_z = .16; dash = (-.40, .975); rear_seat = 1.00; floor = .21
     bbox = ((-.03, .08, -2.75), (1.15, 1.55, 2.85))
     GR = Outline([(-.95, .650, .03), (.835, .655, .050), (.850, .800, .055), (-.95, .805, .03)])

@@ -48,8 +48,9 @@ class Kit:
 
 
 class Builder:
-    """override field parameters on `body`, and the hooks panels() / lamps() / extras()"""
-    id = "car"; wb = 2.6; R = 0.33; Ra = 0.375; tw = 0.75; tyre = 0.235; xin = 0.47
+    """override field parameters on `body`, and the hooks panels() / lamps() / extras()
+    track: wheel centre from the middle (front, rear); wide: extra for the wide body. Checked by tests/render/poke.mjs"""
+    id = "car"; wb = 2.6; R = 0.33; Ra = 0.375; track = (0.75, 0.75); wide = (0.045, 0.045); tyre = 0.235; xin = 0.47
     seat_z = 0.18; dash = (-0.42, 0.92); rear_seat = 0.95; limit = 88000; floor = 0.20
     h = 0.012; bbox = ((-0.03, 0.08, -2.7), (1.1, 1.5, 2.7))
     wells = True
@@ -208,12 +209,12 @@ class Builder:
         s.cabin()
         s.extras()
         for w, sx, z in (("FL", -1, s.zf), ("FR", 1, s.zf), ("RL", -1, s.zr), ("RR", 1, s.zr)):
-            s.k.full.empty(f"wheel_{w}", (sx * s.tw, s.R, z), {"radius": s.R, "width": s.tyre})
+            s.k.full.empty(f"wheel_{w}", (sx * s.track[z > 0], s.R, z), {"radius": s.R, "width": s.tyre})
         s.k.full.empty("driver_head", (-0.36, b.roof(s.seat_z) - 0.20, s.seat_z + 0.22))
         for slot, n in finish.SLOTS.items():
             for i in range(n):
                 s.k.half.nodes.setdefault(f"part_{slot}_{i}", {})
-        s.k.full.extras["part_wide_1"] = {"trackOffset": 0.045, "tireScale": 1.2}
+        s.k.full.extras["part_wide_1"] = {"trackOffset": s.wide[0], "trackOffsetRear": s.wide[1], "tireScale": 1.2}
         return s
 
     lining_z = None

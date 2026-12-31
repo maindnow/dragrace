@@ -66,7 +66,7 @@ class Cowl(Shape):
 
 
 class Mustero(Std):
-    id = "mustero"; wb = 2.72; R = .345; Ra = .378; tw = .800; tyre = .265; xin = .50
+    id = "mustero"; wb = 2.72; R = .345; Ra = .378; track = (0.791, 0.800); wide = (0.010, 0.045); tyre = .265; xin = .50
     body = Shape(); seat_z = .14; dash = (-.38, .935); rear_seat = .98; floor = .20
     HL = Outline([(.545, .672, .015), (.70, .668, .02), (1.1, .690, .02), (1.1, .775, .02), (.70, .762, .02), (.560, .738, .015)])
     GR = Outline([(-.7, .462, .02), (.445, .462, .035), (.520, .575, .03), (.500, .712, .03), (-.7, .718, .02)])
@@ -146,9 +146,9 @@ class Mustero(Std):
         k.add("body", "Paint", handle(S, .565, .800, .155))
         s.front(1, F1(), [("Trim", s.LO[1], (0, .57, .205, .365), .03, "mesh", .05, .0028)], (.115, .045, "Gloss"), z1=-1.45)
         s.front(2, F2(), [("Trim", s.LO[2], (0, .62, .19, .40), .02, "mesh", .06, .0028)], (.105, .080, "Carbon"), [(.30, -2.06, -1.82, .055, .05)], (.40, .105, .19, -2.42), z1=-1.45)
-        s.rear(R1(), .98, 1.4)
+        S1 = s.rear(R1(), .98, 1.4)
         k.put("part_bumperR_1", wheelie_bars(s.ze - .06, s.ze + .60, .22, .085, .26), sym=False)
-        k.put("part_bumperR_1", chute(0, .500, s.rear_z(0, .50) + .05), sym=False)
+        k.put("part_bumperR_1", chute(0, .335, s.rear_z(0, .335, S1) + .05), sym=False)
         s.hood(1, Cowl(), -.5); s.hood(2, s.body, -.5)
         k.put("part_hood_2", scoop(S, -1.72, -1.02, .27, .105, taper=.8), sym=False)
         k.add("part_skirt_1", "Gloss", blade(S, s.zf + s.Ra + .01, s.zr - s.Ra - .01, .128, .050, up_h=.075, flick=.03))

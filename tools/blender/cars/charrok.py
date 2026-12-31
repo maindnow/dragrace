@@ -80,7 +80,7 @@ class CowlHood(Shape):
 
 
 class Charrok(Builder):
-    id = "charrok"; wb = WB; R = .345; Ra = .388; tw = .800; tyre = .255; xin = .50
+    id = "charrok"; wb = WB; R = .345; Ra = .388; track = (0.800, 0.800); wide = (0.034, 0.045); tyre = .255; xin = .50
     body = Shape(); seat_z = .20; dash = (-.36, .885); rear_seat = 1.02; floor = .20
     bbox = ((-.03, .08, -2.75), (1.15, 1.5, 3.0))
     GR = Outline([(-.95, .405, .03), (.868, .405, .05), (.880, .735, .05), (-.95, .735, .03)])
@@ -182,8 +182,9 @@ class Charrok(Builder):
         k.add("body", "Chrome", wiper(S, (-.02, -.74), np.radians(-85), .46), sym=False)
         k.put("body", mirror_unit((.965, .955, -.36), .145, .092, .11, body="Chrome", arm_to=(.850, .880, -.40)))
         k.add("body", "Chrome", handle(S, .55, .775, .12))
+        SP = s.raw_surf(Pan())
         for n in range(2):
-            k.put(f"part_bumperR_{n}", plate((0, .350, s.zp), 0), sym=False)
+            k.put(f"part_bumperR_{n}", plate((0, .350, s.zp if n == 0 else s.rear_z(0, .35, SP) - .012), 0), sym=False)
         ze = s.rear_z(.46, .26)
         for n in range(2):
             k.put(f"part_bumperR_{n}", exhaust((.46, .215, ze + .03), .036 if n == 0 else .05, .18))
@@ -195,7 +196,7 @@ class Charrok(Builder):
             k.add(f"part_bumperF_{n}", "Trim", lattice(S2, Outline([(-.7, .215, .02), (.58, .215, .02), (.54, .345, .03), (-.7, .345, .02)]), (0, .58, .215, .345), .02, "mesh", .045, .0028))
         s.variant("bumperR", 1, Pan(), "bR_", (-.03, .06, 1.4), (1.15, .9, 2.95))
         k.put("part_bumperR_1", wheelie_bars(ze - .05, ze + .62), sym=False)
-        k.put("part_bumperR_1", chute(.0, .52, s.rear_z(0, .52) + .05), sym=False)
+        k.put("part_bumperR_1", chute(.42, .375, s.rear_z(.42, .375, SP) + .05), sym=False)
         s.variant("hood", 1, CowlHood(), "h_", (-.03, .55, -2.6), (.95, 1.12, -.55))
         s.variant("hood", 2, b, "h_", (-.03, .55, -2.6), (.95, 1.12, -.55))
         k.put("part_hood_2", blower(S, -1.42), sym=False)

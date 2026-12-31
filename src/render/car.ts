@@ -144,7 +144,7 @@ export class CarRig {
       const P = hi ? parseCar(hi) : null;
       if (needGeo) {
         this.geoKey = gk; this.clear(this.hi); this.clear(this.lo);
-        if (P) { this.wheels = P.wheel; this.fitWide(hi!.scene, v); this.nodes = P.nodes; this.hi = this.build(P, v, false); this.makeDriver(P); if (lod) this.lo = this.build(parseCar(lod), v, true); } else this.hi = this.placeholder();
+        if (P) { /* copy: the parsed model is cached */ this.wheels = P.wheel.map((w) => ({ ...w, pos: w.pos.clone() })); this.fitWide(hi!.scene, v); this.nodes = P.nodes; this.hi = this.build(P, v, false); this.makeDriver(P); if (lod) this.lo = this.build(parseCar(lod), v, true); } else this.hi = this.placeholder();
         this.hasLod = this.lo.length > 0; this.measure(); this.setLayers();
       }
       this.wheelKey = wk; this.buildWheels(wh, v);
@@ -281,8 +281,8 @@ export class CarRig {
   /** wide body: wheels move out under the flares and get wider tyres, values come from the part's extras */
   private tireK = 1;
   private fitWide(root: THREE.Object3D, v: CarVisual) {
-    this.tireK = 1; const n = v.parts.wide ?? 0; if (!n) return; const e = root.getObjectByName('part_wide_' + n)?.userData ?? {}, off = (e.trackOffset as number) || 0; this.tireK = (e.tireScale as number) || 1;
-    for (const w of this.wheels) w.pos.x += Math.sign(w.pos.x) * off;
+    this.tireK = 1; const n = v.parts.wide ?? 0; if (!n) return; const e = root.getObjectByName('part_wide_' + n)?.userData ?? {}, off = (e.trackOffset as number) || 0, offR = (e.trackOffsetRear as number) ?? off; this.tireK = (e.tireScale as number) || 1;
+    this.wheels.forEach((w, i) => { w.pos.x += Math.sign(w.pos.x) * (i < 2 ? off : offR); });
   }
   private poseWheels(front: number, camber: number) {
     if (!this.spinM || !this.calM || !this.blurM) return;

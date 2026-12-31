@@ -70,7 +70,7 @@ class RearShow(Shape):
 
 
 class Skyra(Builder):
-    id = "skyra"; wb = 2.665; R = .335; Ra = .372; tw = .762; tyre = .245
+    id = "skyra"; wb = 2.665; R = .335; Ra = .372; track = (0.762, 0.762); wide = (0.034, 0.044); tyre = .245
     body = Shape(); seat_z = .16; dash = (-.42, .905); rear_seat = .92
     HL = Outline([(.440, .700, .02), (1.0, .740, .02), (1.0, .600, .02), (.485, .600, .03)])
     TL = [(.655, .800, .088), (.435, .800, .078)]

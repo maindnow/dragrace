@@ -23,6 +23,7 @@ Zielgerät: Pixel 9 Pro (Tensor G4, Mali-G715, 1280×2856, 120 Hz), Querformat, 
 - Meter, +Y oben, Front zeigt nach **-Z**, Ursprung am Boden in der Mitte zwischen den Achsen. Keine Skalierung auf Knoten.
 - Leere Knoten: `wheel_FL|FR|RL|RR` (Radmitte, `extras: {radius, width}`), `exhaust_L|R`, `headlight_L|R`, `taillight_L|R`, `plate_R`, `driver_head`.
 - Fester Körper unter `body`. Tauschteile: `part_<slot>_<n>` mit slot ∈ bumperF, bumperR, skirt, hood, spoiler, wide und n = 0…PART_COUNTS-1 (0 = Serie). Genau eines pro Slot ist sichtbar. Fehlt ein Serienteil (z. B. kein Spoiler), gibt es einen leeren Knoten.
+- `part_wide_1` trägt `extras: { trackOffset, trackOffsetRear, tireScale }`: So weit rücken die Räder vorne und hinten unter den Breitbau. `tests/render/poke.mjs` prüft, dass kein Reifen vorsteht.
 - Materialnamen: `Paint`, `PaintSecondary`, `Glass`, `GlassDark`, `Trim` (matt schwarz), `Gloss` (Klavierlack), `Chrome`, `Carbon`, `HeadlightGlass`, `HeadlightEmit`, `TailGlass`, `TailEmit`, `SignalEmit`, `Interior`, `InteriorAccent`, `Underbody`, `Plate`, `Grille`.
 - Wenig Texturen: Materialien setzt der Renderer per Name. Gebackene Umgebungsverdeckung liegt als Vertex-Attribut `_AO` (float, 0…1) vor.
 - ≤ 90 000 Dreiecke inkl. aller Tauschteile, Meshes je Knoten und Material zusammengefasst. LOD: `<CarId>_lod.glb` ≤ 12 000 Dreiecke.

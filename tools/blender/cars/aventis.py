@@ -67,7 +67,7 @@ class R1(Shape):
 
 
 class Aventis(Std):
-    id = "aventis"; wb = 2.64; R = .335; Ra = .366; tw = .825; tyre = .265; xin = .52
+    id = "aventis"; wb = 2.64; R = .335; Ra = .366; track = (0.747, 0.825); wide = (0.022, 0.038); tyre = .265; xin = .52
     body = Shape(); seat_z = -.18; dash = (-.68, .775); rear_seat = None; floor = .145
     lining_z = (-1.25, .75)
     HL = Outline([(.455, .515, .012), (.62, .530, .015), (.800, .585, .012), (.835, .640, .014), (.74, .628, .02), (.60, .592, .02), (.47, .548, .012)])
