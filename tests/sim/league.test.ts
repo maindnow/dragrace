@@ -1,3 +1,4 @@
+import { CAR_IDS } from '../../src/core/types';
 import { describe, expect, it } from 'vitest';
 import type { CarId, Profile, RaceResult, RaceSetup } from '../../src/core/types';
 import {
@@ -17,13 +18,16 @@ const champion = (id: CarId): Profile => ({ ...maxed(id), careerDone: CAREER.map
 
 describe('false start', () => {
   const setup = careerSetup('d1r1'), car = makeOwnedCar('hibana');
-  it('puts both cars back on the line with warm tyres, and the race can be driven normally', () => {
-    const sim = new RaceSim(setup, car, { seed: 5, assist: true, autoStage: true, restart: 0.7 });
-    const first = sim.step(1 / 60, input({}));
-    expect(first[0]).toEqual({ t: 'phase', phase: 'stage' });
-    expect(first.some(e => e.t === 'phase' && e.phase === 'burnout')).toBe(false);
+  it('every start needs warm tyres: neither an early tap nor waiting skips the warm-up', () => {
+    const sim = new RaceSim(setup, car, { seed: 5, assist: true, autoStage: true });
+    expect(sim.step(1 / 60, input({ launch: true }))[0]).toEqual({ t: 'phase', phase: 'burnout' });
+    for (let i = 0; i < 60 * 20; i++) sim.step(1 / 60, input({ launch: i % 30 === 0 }));
+    expect(sim.phase).toBe('burnout');
+    for (let i = 0; i < 60 * 4; i++) sim.step(1 / 60, input({ throttle: 1 }));
+    expect(sim.phase).toBe('burnout');
+    sim.step(1 / 60, input({ launch: true }));
+    expect(sim.phase).toBe('stage');
     expect(sim.snapshot().cars[0]).toMatchObject({ distance: 0, launched: false });
-    expect(sim.snapshot().cars[0].tireTemp).toBeGreaterThan(0.6);
     for (let i = 0; i < 60 * 60 && !sim.done; i++) sim.step(1 / 60, sim.aiInput(0.8));
     expect(sim.result({ ...newProfile(), cars: [car] }).et).toBeGreaterThan(9);
   });
@@ -146,6 +150,15 @@ describe('challenges', () => {
     expect(wins / n, `win rate, gain ${Math.round(gain / n)}`).toBeLessThan(0.85); expect(wins / n).toBeGreaterThan(0.3);
     expect(gain / n, `win rate ${wins / n}`).toBeLessThan(quickPurse(carPerf(makeOwnedCar(id, Object.fromEntries(Object.keys(fullUpgrades()).map(k => [k, 3])))).rating) * 4);
   }, 20000);
+  it('car for car: the rival stakes a model the player does not have yet, as long as there is one', () => {
+    const c = { id: 'x', kind: 'pink' as const, track: 'bern' as const, round: 1, et: 13.5, purse: 1000, limit: 29250 };
+    for (let seed = 1; seed <= 20; seed++) {
+      expect(['yamori', 'duskrider']).not.toContain(challengeSetup({ ...c, seed, owned: ['yamori', 'duskrider'] }).rival!.car.carId);
+      expect(challengeSetup({ ...c, seed, owned: [...CAR_IDS] }).rival).toBeTruthy();
+    }
+    const p = migrateProfile(JSON.parse(JSON.stringify({ ...two(), challenges: [{ ...c, seed: 3, owned: ['yamori'] }] })))!;
+    expect(p.challenges[0].owned).toEqual(['yamori']);
+  });
   it('the other scene needs a car from there', () => {
     const p = two(), c = { id: 'x', kind: 'scene' as const, track: 'bern' as const, seed: 7, round: 1, et: 14, purse: 1000, scene: 'muscle' as const };
     expect(challengeBlocked(p, c)).toBe('scene');

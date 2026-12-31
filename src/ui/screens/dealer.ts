@@ -28,11 +28,17 @@ export const dealer: ScreenFactory = ctx => {
     }
   };
 
-  let actions: HTMLElement[];
+  let actions: (HTMLElement | null)[];
   if (!owned) {
+    const old = CAR_SPECS[mine.carId], worth = sellValue(mine), extra = spec.price - worth;
+    const trade = () => ctx.dialog(name, t(extra >= 0 ? 'dealer.tradeAsk' : 'dealer.tradeGet', { old: `${old.brand} ${old.model}`, value: formatChf(worth), price: formatChf(Math.abs(extra)) }), [
+      { label: t('c.no') },
+      { label: t('c.yes'), kind: 'danger', run: () => { if (ctx.act(ctx.host.tradeCar(sel), 'uiBuy', t('dealer.bought', { car: name }))) ctx.rerender(); } },
+    ]);
     actions = [h('div', { class: 'num price' }, formatChf(spec.price)),
       btn(t('c.buy'), buy, { cls: 'primary lg', disabled: p.cash < spec.price }),
-      p.cash < spec.price ? h('div', { class: 'small red' }, t('dealer.missing', { cash: formatChf(spec.price - p.cash) })) : h('div')];
+      btn(t(extra >= 0 ? 'dealer.trade' : 'dealer.tradeBack', { price: formatChf(Math.abs(extra)) }), trade, { cls: 'sm', disabled: p.cash < extra }),
+      p.cash < Math.min(spec.price, extra) ? h('div', { class: 'small red' }, t('dealer.missing', { cash: formatChf(extra - p.cash) })) : null];
   } else {
     const active = ownedIdx === p.active;
     const value = formatChf(sellValue(owned));

@@ -95,17 +95,21 @@ export const result: ScreenFactory = ctx => {
 
   if (r.carWon && !ctx.mem.pinkSeen) {
     const spec = CAR_SPECS[r.carWon];
-    const won = ctx.profile().cars.find(c => c.carId === r.carWon);
+    const idx = ctx.profile().cars.findIndex(c => c.carId === r.carWon), won = ctx.profile().cars[idx];
+    const sold = r.bonuses.find(b => b.id === 'carSold');
+    const close = () => { ctx.mem.pinkSeen = true; veil.remove(); };
     const veil = h('div', { class: 'veil pinkveil' },
       h('article', { class: 'pinkslip' },
         h('header', null, h('span', { class: 'ch' }), h('b', null, t('pink.title')), h('span', null, 'CH')),
         h('h2', { class: 'num' }, t('pink.won')),
         h('dl', null,
           h('dt', null, t('pink.car')), h('dd', null, `${spec.brand} ${spec.model} (${spec.year})`),
-          h('dt', null, t('pink.holder')), h('dd', null, t('c.you')),
-          h('dt', null, t('pink.plate')), h('dd', null, won?.visual.plate ?? '')),
-        h('p', null, t('pink.text', { car: spec.model })),
-        h('button', { class: 'btn primary lg', onclick: () => { ctx.mem.pinkSeen = true; veil.remove(); } }, icon('check'), t('c.ok'))));
+          sold ? [h('dt', null, t('pink.price')), h('dd', null, formatChf(sold.cash))]
+            : [h('dt', null, t('pink.holder')), h('dd', null, t('c.you')), h('dt', null, t('pink.plate')), h('dd', null, won?.visual.plate ?? '')]),
+        h('p', null, t(sold ? 'pink.sold' : 'pink.text', { car: spec.model })),
+        h('div', { class: 'rowx' },
+          h('button', { class: 'btn primary lg', onclick: close }, icon('check'), t('c.ok')),
+          !sold && won ? h('button', { class: 'btn lg', onclick: () => { if (ctx.act(ctx.host.selectCar(idx), 'uiTap')) ctx.view(won.visual, 'hero'); close(); } }, icon('dealer'), t('pink.drive')) : null)));
     el.append(veil);
     ctx.host.sfx('crowd');
   }

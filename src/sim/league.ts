@@ -26,6 +26,8 @@ const TAUNTS: L[] = [
 ];
 
 let cache: { key: string; races: CareerRace[] } | null = null;
+/** seconds the rivals of one city are slower (+) or quicker (-): easy and hard nights take turns before the boss */
+const SWING = [0.05, -0.1, 0.16, -0.12, 0];
 /** the 25 races of the season the player is in; the cast returns with cars measured against the player's best one */
 export function careerRaces(p: Profile): CareerRace[] {
   const s = p.season;
@@ -36,7 +38,7 @@ export function careerRaces(p: Profile): CareerRace[] {
     const id = `s${s.n}${r.id}`, rng = makeRng(hashString(id)), f = i / (CAREER.length - 1);
     // an average player wins the first races nearly always, the final about every third time
     const skill = clamp(0.45 + 0.14 * f + Math.min(0.1, 0.015 * (s.n - 2)) + (r.boss ? 0.02 : 0), 0, 0.9);
-    const wet = !r.boss && rng() < 0.3, target = (wet ? s.wet : s.et) + 0.45 - 0.2 * f - (r.boss ? 0.03 : 0);
+    const wet = !r.boss && rng() < 0.3, target = (wet ? s.wet : s.et) + 0.45 - 0.2 * f + SWING[r.index - 1] - (r.boss ? 0.03 : 0);
     let car: OwnedCar | null = null;
     const rival: Rival = {
       ...r.rival, id: `rival-${id}`, skill, taunt: TAUNTS[Math.floor(rng() * TAUNTS.length)],
@@ -74,7 +76,7 @@ const KINDS: Record<ChallengeKind, KindRule> = {
   revenge: { offset: 0.25, skill: 0.48, pay: 2 },
   series: { offset: 0.45, skill: 0.45, pay: 0.9 },
   scene: { offset: 0.35, skill: 0.5, pay: 1.8 },
-  pink: { offset: 0.22, skill: 0.55, pay: 0.5 },
+  pink: { offset: 0.18, skill: 0.56, pay: 0.5 },
 };
 export const CHALLENGE_KINDS = Object.keys(KINDS) as ChallengeKind[];
 
@@ -105,7 +107,7 @@ export function makeChallenge(p: Profile, seed: number): Challenge {
     id: `c${seed}`, kind, track, seed: Math.floor(rng() * 2 ** 31), round: 1,
     et: Math.round(((kind === 'rain' ? wetEt(car) : ref.et) + (rng() - 0.5) * 0.16) * 100) / 100, purse: quickPurse(ref.rating),
     ...(kind === 'scene' ? { scene: other } : {}),
-    ...(kind === 'pink' ? { limit: Math.round(CAR_SPECS[car.carId].price * 1.5) } : {}),
+    ...(kind === 'pink' ? { limit: Math.round(CAR_SPECS[car.carId].price * 1.5), owned: p.cars.map(x => x.carId) } : {}),
     ...(kind === 'revenge' ? { from: beaten[Math.floor(rng() * beaten.length)] } : {}),
   };
 }
@@ -118,6 +120,17 @@ export function stillOpen(p: Profile, setup: RaceSetup): boolean {
   return setup.mode !== 'daily' || !p.daily.challengeDone || setup.stageId !== `daily:${p.daily.challengeDone}`;
 }
 
+/**
+ * nobody stakes a far more expensive car than yours, and a cheap one full of dear parts would be worth too much;
+ * models the player already has are left out as long as there is another choice
+ */
+function notAtStake(c: Challenge): CarId[] {
+  const limit = c.limit ?? 15000, floor = Math.min(limit * 0.6, 60000);
+  const fits = CAR_IDS.filter(id => CAR_SPECS[id].price <= limit && CAR_SPECS[id].price >= floor);
+  const fresh = fits.filter(id => !c.owned?.includes(id));
+  return CAR_IDS.filter(id => !(fresh.length ? fresh : fits).includes(id));
+}
+
 const setups = new Map<string, RaceSetup>();
 export function challengeSetup(c: Challenge): RaceSetup {
   const key = JSON.stringify(c), known = setups.get(key);
@@ -127,8 +140,7 @@ export function challengeSetup(c: Challenge): RaceSetup {
   const target = c.et + rule.offset - 0.1 * (c.round - 1), skill = rule.skill + 0.03 * (c.round - 1);
   const drawn = generateRival(makeRng(c.seed + c.round * 7919), target, skill, old?.car.carId ?? (c.seed % 2 ? 'hibana' : 'stormjaw'), district, {
     wet: c.kind === 'rain', builds: c.kind !== 'pink',
-    // nobody stakes a far more expensive car than yours
-    taken: c.kind === 'pink' ? CAR_IDS.filter(id => CAR_SPECS[id].price > (c.limit ?? 15000)) : [],
+    taken: c.kind === 'pink' ? notAtStake(c) : [],
   });
   const rival: Rival = { ...drawn, ...(old ? { name: old.name, crew: old.crew, color: old.color, defeat: old.defeat } : {}), id: `rival-${c.id}`, taunt: LINES[c.kind] };
   const pay = rule.pay * (c.kind === 'series' ? [1, 1.5, 3][c.round - 1] : 1);

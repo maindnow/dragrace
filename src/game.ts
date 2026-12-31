@@ -3,7 +3,7 @@ import type { CarVisual, GarageFocus, Lang, Profile, Quality, RaceEvent, RaceRes
 import { native } from './core/native';
 import {
   CAR_SPECS, RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, declineChallenge, loadProfile, newProfile,
-  hashString, newestSave, packSave, saveProfile, selectCar, sellCar, setTune, settleStake, type Outcome, SAVE_KEY,
+  hashString, newestSave, packSave, saveProfile, selectCar, sellCar, setTune, settleStake, tradeCar, type Outcome, SAVE_KEY,
 } from './sim';
 import { View } from './render';
 import { GameAudio } from './audio';
@@ -109,7 +109,7 @@ export class Game {
     if (foul) {
       if (this.foulFor < FOUL_CUT - FOUL_FADE && this.foulFor + real >= FOUL_CUT - FOUL_FADE) this.ui.blackout(FOUL_FADE);
       this.foulFor += real;
-      if (this.foulFor >= FOUL_CUT) this.restartRace(snap.cars[0].tireTemp);
+      if (this.foulFor >= FOUL_CUT) this.restartRace();
     } else if (sim.done) this.finishRace(sim, setup);
   }
 
@@ -127,8 +127,8 @@ export class Game {
           this.slip = this.setup.pinkSlip ? this.setup.stageId ?? '' : '';
           this.save();
         }
-        // won: nothing is at stake any more, even if the app is closed before the result shows
-        if (e.phase === 'finish' && (this.stake || this.slip) && this.sim?.result(this.profile).win) { this.stake = 0; this.slip = ''; this.save(); }
+        // both cars are through: write the result down at once, so closing the app now loses neither the win nor a won car
+        if (e.phase === 'finish') { this.stake = 0; this.slip = ''; this.save(); }
         break;
       case 'tree': { const s = mine && EVENT_SFX[e.light]; if (s) a.sfx(s); break; }
       case 'launch':
@@ -219,18 +219,18 @@ export class Game {
   }
   private raceToken = 0;
 
-  private newSim(setup: RaceSetup, restart?: number): RaceSim {
+  private newSim(setup: RaceSetup): RaceSim {
     const { assist, autoStage } = this.profile.settings;
     const seed = setup.mode === 'daily' && setup.stageId ? hashString(setup.stageId) + this.fouls : (Math.random() * 2 ** 32) >>> 0;
-    return new RaceSim(setup, this.profile.cars[this.profile.active], { seed, assist, autoStage, restart });
+    return new RaceSim(setup, this.profile.cars[this.profile.active], { seed, assist, autoStage });
   }
 
-  /** after a false start both cars roll back to the line; bet and prize money stay as they were */
-  private restartRace(tireTemp: number): void {
+  /** after a false start the race begins again with the same warm-up as always; bet and prize money stay as they were */
+  private restartRace(): void {
     if (!this.setup) return;
     this.fouls++;
     this.foulFor = -1;
-    this.sim = this.newSim(this.setup, tireTemp);
+    this.sim = this.newSim(this.setup);
     this.view.restage();
     this.ui.restage();
   }
@@ -314,8 +314,11 @@ export class Game {
   }
 
   private commit(p: Profile): void { this.profile = p; this.save(); }
+  /** once both cars are through, every save holds the result, also the one Android asks for when the app goes to the background */
   private save(): void {
-    const data = packSave({ profile: this.profile, rev: ++this.rev, stake: this.stake, slip: this.slip });
+    const { sim, setup } = this;
+    const profile = sim?.decided && setup ? applyResult(this.profile, setup, sim.result(this.profile)) : this.profile;
+    const data = packSave({ profile, rev: ++this.rev, stake: this.stake, slip: this.slip });
     saveProfile(data);
     native.saveBackup(JSON.stringify(data));
   }
@@ -336,6 +339,7 @@ export class Game {
       getProfile: () => this.profile,
       buyCar: id => this.apply(buyCar(this.profile, id)),
       sellCar: i => this.apply(sellCar(this.profile, i)),
+      tradeCar: id => this.apply(tradeCar(this.profile, id)),
       selectCar: i => this.apply(selectCar(this.profile, i)),
       buyUpgrade: (i, id) => this.apply(buyUpgrade(this.profile, i, id)),
       applyVisual: (i, v) => this.apply(applyVisual(this.profile, i, v)),

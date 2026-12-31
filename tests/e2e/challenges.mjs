@@ -1,4 +1,4 @@
-/** Challenges in the shipped build: no restart after the win, a staked car is lost when the app is killed. usage: node tests/e2e/challenges.mjs [baseUrl] */
+/** Challenges in the shipped build: no restart after the win, a staked car is lost when the app is killed, a won one never. usage: node tests/e2e/challenges.mjs [baseUrl] */
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -34,14 +34,43 @@ check(before.length === 2 && after.cars.length === 1 && !after.open.includes('x'
 await page.reload(); await ready();
 check((await page.evaluate(() => window.neon402.profile.cars.length)) === 1, 'but only once');
 
-// won, but the app dies before the result shows: the own car stays
-const pink = [{ id: 'x', kind: 'pink', track: 'bern', seed: 5, round: 1, et: 13.5, purse: 2000, limit: 15000 }];
+// won, but the app dies before the result shows: the win and the car are already saved
+const pink = [{ id: 'x', kind: 'pink', track: 'bern', seed: 5, round: 1, et: 13.5, purse: 2000, limit: 15000, owned: ['hibana', 'amagumo'] }];
+const state = () => page.evaluate(() => { const g = window.neon402; return { cars: g.profile.cars.map(c => c.carId), active: g.profile.active, cash: g.profile.cash, open: g.profile.challenges.map(c => c.id), errors: g.errors }; });
 await page.evaluate(() => { const g = window.neon402; g.commit({ ...g.profile, cash: 1e6 }); g.ui.host.buyCar('amagumo'); });
-const own = await page.evaluate(() => window.neon402.profile.cars.map(c => c.carId));
-await prepare(pink); await start(); check((await run('g.sim.decided')) === 'finish', 'the race for the cars is won');
+const own = await state();
+await prepare(pink); await start();
+const theirs = await page.evaluate(() => window.neon402.setup.rival.car.carId);
+check(!own.cars.includes(theirs), `the rival stakes a model the player does not have: ${theirs}`);
+check((await run('g.sim.decided')) === 'finish', 'the race for the cars is won');
+// Android asks for a save when the app goes to the background; it must hold the result too
+await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
 await page.reload(); await ready();
-const kept = await page.evaluate(() => window.neon402.profile.cars.map(c => c.carId));
-check(own.length === 2 && kept.join() === own.join(), `closing the app after a win costs nothing: ${own} → ${kept}`);
-check(!after.errors.length, 'no errors');
+const kept = await state();
+check(kept.cars.join() === [...own.cars, theirs].join() && !kept.open.includes('x'), `closing the app right after the finish keeps the won car: ${own.cars} → ${kept.cars}`);
+
+// the same model again: sold, and the screen says so
+await page.evaluate(id => window.neon402.commit({ ...window.neon402.profile, active: window.neon402.profile.cars.findIndex(c => c.carId === id) }), 'amagumo');
+await prepare([{ ...pink[0], owned: [] }]);
+const again = await state();
+await start();
+const second = await page.evaluate(() => window.neon402.setup.rival.car.carId);
+await run('!g.sim');
+await page.waitForSelector('.pinkslip', { timeout: 30000 });
+const text = await page.locator('.pinkslip').innerText(), after2 = await state();
+const dup = again.cars.includes(second);
+check(dup ? after2.cars.length === again.cars.length && /schon/.test(text) && after2.cash > again.cash + 5000 : after2.cars.includes(second), `${dup ? 'a model already owned is sold with a clear note' : 'new model in the garage'}: ${second}, ${again.cars} → ${after2.cars}, CHF +${after2.cash - again.cash}`);
+await page.screenshot({ path: process.env.SHOT ? process.env.SHOT + '-sold.png' : '/dev/null', type: 'png' }).catch(() => {});
+await page.locator('.pinkslip .primary').click();
+
+// a new model: one tap and the player sits in it
+await prepare([{ ...pink[0], owned: after2.cars }]); await start();
+const third = await page.evaluate(() => window.neon402.setup.rival.car.carId);
+await run('!g.sim'); await page.waitForSelector('.pinkslip', { timeout: 30000 });
+await page.screenshot({ path: process.env.SHOT ? process.env.SHOT + '-won.png' : '/dev/null', type: 'png' }).catch(() => {});
+await page.locator('.pinkslip .btn', { hasText: 'Einsteigen' }).click();
+const last = await state();
+check(!after2.cars.includes(third) && last.cars[last.active] === third, `a new model stands in the garage and can be driven at once: ${third}`);
+check(!after.errors.length && !last.errors.length, 'no errors');
 await browser.close();
 process.exit(failed ? 1 : 0);

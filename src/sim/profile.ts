@@ -95,6 +95,7 @@ function cleanChallenges(raw: unknown): Challenge[] {
     et: num(c.et, 12, 6, 25), purse: int(c.purse, 500, 0, 1e6),
     ...(c.scene === 'asia' || c.scene === 'muscle' ? { scene: c.scene } : {}), ...(typeof c.from === 'string' ? { from: c.from } : {}),
     ...(c.kind === 'pink' ? { limit: int(c.limit, 15000, 9000, 1e6) } : {}),
+    ...(Array.isArray(c.owned) ? { owned: CAR_IDS.filter(id => (c.owned as unknown[]).includes(id)) } : {}),
   }));
 }
 
@@ -206,11 +207,11 @@ export function buyCar(p: Profile, carId: CarId): Outcome {
   return done({ ...p, cash: p.cash - spec.price, cars: [...p.cars, makeOwnedCar(carId)], active: p.cars.length }, spec.price);
 }
 
-/** 50 % of the car price plus 40 % of the money spent on upgrades */
+/** 60 % of the car price plus 60 % of the money spent on upgrades; nobody pays more than four times a car's price for its parts */
 export function sellValue(car: OwnedCar): number {
   let spent = 0;
   for (const id of UPGRADE_IDS) for (let s = 1; s <= car.upgrades[id]; s++) spent += upgradePrice(car.carId, id, s);
-  return Math.round(CAR_SPECS[car.carId].price * 0.5 + spent * 0.4);
+  return Math.round(CAR_SPECS[car.carId].price * 0.6 + Math.min(spent * 0.6, CAR_SPECS[car.carId].price * 4));
 }
 
 export function sellCar(p: Profile, idx: number): Outcome {
@@ -221,6 +222,16 @@ export function sellCar(p: Profile, idx: number): Outcome {
   const cars = p.cars.filter((_, i) => i !== idx);
   const active = p.active > idx ? p.active - 1 : Math.min(p.active, cars.length - 1);
   return done({ ...p, cash: Math.min(MAX_CASH, p.cash + value), cars, active }, -value);
+}
+
+/** hands in the active car for another one; works with a single car too, so nobody is stuck with the first one */
+export function tradeCar(p: Profile, carId: CarId): Outcome {
+  const spec = CAR_SPECS[carId], old = p.cars[p.active];
+  if (!spec || !old) return fail(p, 'invalid');
+  if (p.cars.some(c => c.carId === carId)) return fail(p, 'owned', spec.price);
+  const cost = spec.price - sellValue(old);
+  if (p.cash < cost) return fail(p, 'cash', cost);
+  return done({ ...p, cash: Math.min(MAX_CASH, p.cash - cost), cars: p.cars.map((c, i) => (i === p.active ? makeOwnedCar(carId) : c)) }, cost);
 }
 
 export function selectCar(p: Profile, idx: number): Outcome {
@@ -269,7 +280,7 @@ export function applyResult(p: Profile, setup: RaceSetup, result: RaceResult): P
   const counts = setup.mode !== 'timetrial';
   const trap = Number.isFinite(result.trapKmh) ? result.trapKmh : 0;
 
-  let cash = clamp(p.cash + cashDelta, 0, MAX_CASH);
+  const cash = clamp(p.cash + cashDelta, 0, MAX_CASH);
   let cars = p.cars.map((c, i) => (i !== p.active ? c : {
     ...c, races: c.races + 1, wins: c.wins + (counts && result.win ? 1 : 0), bestEt: best(c.bestEt), topSpeedKmh: Math.max(c.topSpeedKmh, trap),
   }));
@@ -279,8 +290,8 @@ export function applyResult(p: Profile, setup: RaceSetup, result: RaceResult): P
   const replay = (!!setup.stageId && p.careerDone.includes(setup.stageId)) || !stillOpen(p, setup);
   if (setup.pinkSlip && setup.rival && !replay && canPinkSlip(p)) {
     if (result.win && result.carWon) {
-      if (cars.some(c => c.carId === result.carWon)) cash = Math.min(MAX_CASH, cash + Math.round(CAR_SPECS[result.carWon].price * 0.5));
-      else {
+      // a model already in the garage is paid out through the 'carSold' bonus
+      if (!cars.some(c => c.carId === result.carWon)) {
         const r = setup.rival.car;
         const won = makeOwnedCar(r.carId, r.upgrades, structuredClone(r.visual));
         cars = [...cars, { ...won, tune: autoTune(won), tuneManual: false }];

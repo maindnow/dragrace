@@ -14,6 +14,8 @@ export interface UiHost {
   getProfile(): Profile;
   buyCar(carId: CarId): ActionResult;
   sellCar(index: number): ActionResult;
+  /** hands in the active car for this one */
+  tradeCar(carId: CarId): ActionResult;
   selectCar(index: number): ActionResult;
   buyUpgrade(index: number, id: UpgradeId): ActionResult;
   applyVisual(index: number, visual: CarVisual): ActionResult;

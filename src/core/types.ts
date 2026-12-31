@@ -98,7 +98,7 @@ export type RaceEvent =
   | { t: 'streak'; count: number } | { t: 'split'; lane: 0 | 1; mark: '60ft' | '1/8' | '1/4'; time: number; speed: number }
   | { t: 'finish'; lane: 0 | 1; et: number; trap: number } | { t: 'phase'; phase: RacePhase };
 export interface RaceSnapshot { phase: RacePhase; time: number; raceTime: number; cars: [CarState, CarState | null] }
-export interface Bonus { id: 'win' | 'perfectLaunch' | 'perfectShifts' | 'streak' | 'photoFinish' | 'personalBest' | 'cleanRun' | 'underdog' | 'topSpeed' | 'bet' | 'firstWin' | 'wheelie'; label: Record<Lang, string>; cash: number; respect: number }
+export interface Bonus { id: 'win' | 'perfectLaunch' | 'perfectShifts' | 'streak' | 'photoFinish' | 'personalBest' | 'cleanRun' | 'underdog' | 'topSpeed' | 'bet' | 'firstWin' | 'wheelie' | 'carSold'; label: Record<Lang, string>; cash: number; respect: number }
 export interface RaceResult {
   win: boolean; foul: boolean; et: number; trapKmh: number; reaction: number; rivalEt: number | null; margin: number | null;
   sixtyFt: number; eighth: number; perfectShifts: number; shifts: number; bonuses: Bonus[]; cash: number; respect: number;
@@ -118,7 +118,7 @@ export interface Challenge {
   id: string; kind: ChallengeKind; track: TrackId; seed: number; round: number; // round 1..3 of a series
   et: number; purse: number;                                                    // the car it was made for (rain: its time in the wet)
   scene?: CarScene; from?: string;                                              // allowed cars; career race the rival lost
-  limit?: number;                                                               // car against car: highest price of the rival's car
+  limit?: number; /** car for car: models the player already had */ owned?: CarId[];                                                               // car against car: highest price of the rival's car
 }
 export interface Profile {
   version: 1; cash: number; respectXp: number; level: number; cars: OwnedCar[]; active: number;

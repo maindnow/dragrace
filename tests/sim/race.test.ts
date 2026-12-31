@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DriverInput, Profile, RaceEvent, RaceSetup } from '../../src/core/types';
 import {
   CarSim, Driver, RaceSim, STEP, CAR_SPECS, applyResult, applyUpgrades, buyCar, careerSetup, defaultTune, fullUpgrades,
-  makeOwnedCar, makeRng, newProfile, noUpgrades, timeTrialSetup,
+  makeOwnedCar, makeRng, newProfile, noUpgrades, timeTrialSetup, sellValue,
 } from '../../src/sim';
 import { CARS, OPTS, input, race } from './helpers';
 
@@ -65,7 +65,7 @@ describe('race flow', () => {
     expect(result.cash).toBe(0);
   });
 
-  it('the burnout heats the tyres and can be skipped', () => {
+  it('the burnout heats the tyres, then the button ends it', () => {
     const sim = new RaceSim(careerSetup('d1r1'), makeOwnedCar('hibana'), OPTS);
     until(sim, () => input({ throttle: 1 }), () => sim.snapshot().cars[0].tireTemp > 0.75);
     expect(sim.phase).toBe('burnout');
@@ -99,6 +99,19 @@ describe('race flow', () => {
     expect(applyResult(owner(), setup, lost).cars).toHaveLength(1);
     expect(race(setup, owner(), 1).result.carWon).toBeNull();
     expect(careerSetup('d1r1', { pinkSlip: true }).pinkSlip).toBe(false);
+  });
+
+  it('pink slip: a model already in the garage is sold, paid once and listed', () => {
+    let p = buyCar({ ...newProfile(), cash: 100000 }, 'stormjaw').profile;
+    p = buyCar(p, 'kumotori').profile;
+    const setup = careerSetup('d1r5', { pinkSlip: true }), won = race(setup, p, 1).result, after = applyResult(p, setup, won);
+    const sold = won.bonuses.filter(b => b.id === 'carSold');
+    expect(sold).toHaveLength(1);
+    expect(sold[0].cash).toBe(sellValue(setup.rival!.car));
+    expect(after.cars.map(c => c.carId)).toEqual(['stormjaw', 'kumotori']);
+    expect(after.cash).toBe(p.cash + won.cash);
+    // the race pays with the car only once
+    expect(race(setup, after, 1).result.bonuses.some(b => b.id === 'carSold')).toBe(false);
   });
 });
 
@@ -185,12 +198,12 @@ describe('fuzz', () => {
       const base = careerSetup(`d${1 + (seed % 5)}r${1 + (seed % 5)}`);
       const setup: RaceSetup = { ...base, wet: seed % 3 === 0, rival: seed % 4 ? base.rival : null };
       const sim = new RaceSim(setup, car, { seed, assist: seed % 2 === 0, autoStage: seed % 5 !== 0 });
-      const lazy = seed % 7 === 0; // a player who does nothing at all
+      const lazy = seed % 7 === 0; // a player who warms the tyres and then does nothing at all
       const junk = [NaN, Infinity, -1, 2];
       let steps = 0;
       while (!sim.done && steps++ < 20000) {
         const dt = rng() < 0.02 ? junk[Math.floor(rng() * 4)] : rng() * 0.05;
-        sim.step(dt, lazy ? input() : {
+        sim.step(dt, lazy ? (sim.phase === 'burnout' ? sim.aiInput(1) : input()) : {
           throttle: rng() < 0.02 ? junk[Math.floor(rng() * 4)] : rng(), shiftUp: rng() < 0.05, shiftDown: rng() < 0.02,
           nitro: rng() < 0.5, launch: rng() < 0.02,
         });

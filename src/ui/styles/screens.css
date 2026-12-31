@@ -235,3 +235,5 @@
   .nui .info { font-size: 12px; margin-bottom: 0; }
   .nui .mapwrap { bottom: calc(98px + var(--sab)); }
 }
+
+.nui .pinkslip .btn:not(.primary) { color: #f2f4f5; }

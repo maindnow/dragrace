@@ -1,7 +1,7 @@
 /** quick race, daily race, time trial and the versus screen before the start */
 import { TRACK_IDS } from '../../core/types';
 import type { RaceSetup, TrackId } from '../../core/types';
-import { CAR_SPECS, DAILY_REWARDS, carPerf, claimDaily, dailyRace, formatChf, quickRaces, timeTrialSetup, wetEt, withBet } from '../../sim';
+import { CAR_SPECS, DAILY_REWARDS, carPerf, claimDaily, dailyRace, formatChf, quickRaces, timeTrialSetup, wetEt, withBet, sellValue } from '../../sim';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { t, tr, type Key } from '../i18n';
@@ -125,7 +125,8 @@ export const versus: ScreenFactory = (ctx: Ctx) => {
       h('div', { class: `tag ${setup.pinkSlip ? 'red' : 'amber'}` }, stake + (setup.bet ? ` · ${t('quick.bet')} ${formatChf(setup.bet)}` : ''))),
     side('me', t('c.you'), `${spec.brand}`, spec.model, setup.wet ? wetEt(car) : perf.et, perf.hp),
     rival && rp ? side('them', rival.name, rival.crew, `${CAR_SPECS[rival.car.carId].brand} ${CAR_SPECS[rival.car.carId].model}`, setup.wet ? wetEt(rival.car) : rp.et, rp.hp,
-      h('p', { class: 'taunt' }, t('c.quote', { s: tr(rival.taunt) }))) : null,
+      h('p', { class: 'taunt' }, setup.pinkSlip && ctx.profile().cars.some(c => c.carId === rival.car.carId)
+        ? t('vs.owned', { cash: formatChf(sellValue(rival.car)) }) : t('c.quote', { s: tr(rival.taunt) }))) : null,
     rival ? h('div', { class: 'num vsmark' }, 'VS') : null,
     btn(t('vs.go'), () => ctx.startRace(setup), { cls: 'primary lg go', icon: 'flag' }));
   return { el, orbit: true };

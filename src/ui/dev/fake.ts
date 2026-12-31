@@ -4,7 +4,7 @@
  */
 import { UI, type ActionResult, type UiHost } from '../index';
 import {
-  RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, makeOwnedCar, newProfile, selectCar, sellCar, setTune,
+  RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, makeOwnedCar, newProfile, selectCar, sellCar, setTune, tradeCar,
   careerSetup, declineChallenge, makeChallenge, xpForLevel,
 } from '../../sim';
 import type { Profile, RaceSetup } from '../../core/types';
@@ -41,6 +41,7 @@ const host: UiHost = {
   getProfile: () => profile,
   buyCar: id => apply(buyCar(profile, id)),
   sellCar: i => apply(sellCar(profile, i)),
+  tradeCar: id => apply(tradeCar(profile, id)),
   selectCar: i => apply(selectCar(profile, i)),
   buyUpgrade: (i, id) => apply(buyUpgrade(profile, i, id)),
   applyVisual: (i, v) => apply(applyVisual(profile, i, v)),

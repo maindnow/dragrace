@@ -58,43 +58,46 @@ function styled(carId: CarId, look: Look, district: number, n: number): Partial<
   };
 }
 
-/** [name, car, upgrade points, skill, color, look, taunt de, taunt en, defeat de, defeat en] */
+/**
+ * Strength goes up and down on purpose: slow cars with sharp drivers, quick cars with sloppy ones.
+ * Every race can be won with a better car or with more tuning.
+ * [name, car, upgrade points, skill, color, look, taunt de, taunt en, defeat de, defeat en] */
 type Row = [string, CarId, number, number, string, Look, string, string, string, string];
 const ROWS: Row[][] = [
   [
     ['Nina «Nitro» Keller', 'hibana', 0, 0, '#39ff14', { paint: '#b6ff00' }, 'Erstes Mal hier? Ich warte im Ziel.', 'First time here? I will wait at the finish.', 'Okay, du kannst was.', 'Okay, you can drive.'],
-    ['Sandro «Schraube» Frei', 'stormjaw', 5, 0.2, '#ffae00', { paint: '#5d6236', finish: 'matte' }, 'Mein V8 ist älter als du. Und fitter.', 'My V8 is older than you. And fitter.', 'Er hatte heute Rückenweh.', 'He had a bad back today.'],
-    ['Jules «Pixel» Ammann', 'hibana', 10, 0.28, '#00e5ff', { paint: '#00c8ff', vinyl: 'circuit' }, 'Ich habe jeden Meter berechnet.', 'I calculated every metre.', 'Da war wohl ein Rundungsfehler.', 'Must have been a rounding error.'],
-    ['Lea «Kupfer» Baumann', 'stormjaw', 14, 0.34, '#ff6a13', { paint: '#a9582b', vinyl: 'stripes' }, 'Importe? Niedlich.', 'Imports? Cute.', 'Niedlich war das nicht.', 'That was not cute.'],
-    ['Big Reto', 'stormjaw', 20, 0.42, '#ff2030', { paint: '#c4101c', finish: 'candy', vinyl: 'stripes', neon: '#ff2030' }, 'Die Langstrasse gehört dem Big Block. Setz dein Auto drauf, wenn du dich traust.', 'Langstrasse belongs to the big block. Bet your car if you dare.', 'Zürich ist deins. Basel wird dich fressen.', 'Zurich is yours. Basel will eat you.'],
+    ['Sandro «Schraube» Frei', 'stormjaw', 5, 0.5, '#ffae00', { paint: '#5d6236', finish: 'matte' }, 'Mein V8 ist älter als du. Und fitter.', 'My V8 is older than you. And fitter.', 'Er hatte heute Rückenweh.', 'He had a bad back today.'],
+    ['Jules «Pixel» Ammann', 'hibana', 11, 0.3, '#00e5ff', { paint: '#00c8ff', vinyl: 'circuit' }, 'Ich habe jeden Meter berechnet.', 'I calculated every metre.', 'Da war wohl ein Rundungsfehler.', 'Must have been a rounding error.'],
+    ['Lea «Kupfer» Baumann', 'stormjaw', 11, 0.4, '#ff6a13', { paint: '#a9582b', vinyl: 'stripes' }, 'Importe? Niedlich.', 'Imports? Cute.', 'Niedlich war das nicht.', 'That was not cute.'],
+    ['Big Reto', 'stormjaw', 14, 0.45, '#ff2030', { paint: '#c4101c', finish: 'candy', vinyl: 'stripes', neon: '#ff2030' }, 'Die Langstrasse gehört dem Big Block. Setz dein Auto drauf, wenn du dich traust.', 'Langstrasse belongs to the big block. Bet your car if you dare.', 'Zürich ist deins. Basel wird dich fressen.', 'Zurich is yours. Basel will eat you.'],
   ],
   [
-    ['Timo «Hafen» Wirz', 'duskrider', 6, 0.36, '#2455ff', { paint: '#1248c4' }, 'Hier riecht es nach Diesel und Niederlage.', 'It smells of diesel and defeat here.', 'Heute war es meine.', 'Today it was mine.'],
-    ['Selin «Sirene» Aydin', 'kagero', 10, 0.42, '#ff1fa8', { paint: '#e0128a', vinyl: 'splash', neon: '#ff1fa8' }, 'Hör gut hin. Das sind zwei Rotoren.', 'Listen closely. Those are two rotors.', 'Du warst lauter.', 'You were louder.'],
-    ['Dominik «Donner» Graf', 'stormjaw', 24, 0.42, '#ffae00', { paint: '#0b0c10', finish: 'gloss', vinyl: 'flames' }, 'Flammen sind kein Deko. Sie sind ein Versprechen.', 'Flames are not decoration. They are a promise.', 'Versprochen ist gebrochen.', 'Promise broken.'],
-    ['Mara «Kran» Stucki', 'yamori', 4, 0.4, '#e8f4ff', { paint: '#f2f4f5', vinyl: 'checker' }, 'Vier Räder, null Ausreden.', 'Four wheels, zero excuses.', 'Gut. Eine Ausrede habe ich doch.', 'Fine. I do have one excuse.'],
-    ['Captain Rolf', 'duskrider', 19, 0.5, '#ff2030', { paint: '#6d0a18', finish: 'candy', vinyl: 'stripes', neon: '#ff2030' }, 'Im Hafen legt nur an, wer Hubraum hat.', 'Only displacement docks in this harbour.', 'Leinen los. Bern wartet.', 'Cast off. Bern is waiting.'],
+    ['Timo «Hafen» Wirz', 'duskrider', 0, 0.3, '#2455ff', { paint: '#1248c4' }, 'Hier riecht es nach Diesel und Niederlage.', 'It smells of diesel and defeat here.', 'Heute war es meine.', 'Today it was mine.'],
+    ['Selin «Sirene» Aydin', 'kagero', 18, 0.4, '#ff1fa8', { paint: '#e0128a', vinyl: 'splash', neon: '#ff1fa8' }, 'Hör gut hin. Das sind zwei Rotoren.', 'Listen closely. Those are two rotors.', 'Du warst lauter.', 'You were louder.'],
+    ['Dominik «Donner» Graf', 'stormjaw', 20, 0.75, '#ffae00', { paint: '#0b0c10', finish: 'gloss', vinyl: 'flames' }, 'Flammen sind kein Deko. Sie sind ein Versprechen.', 'Flames are not decoration. They are a promise.', 'Versprochen ist gebrochen.', 'Promise broken.'],
+    ['Mara «Kran» Stucki', 'yamori', 11, 0.4, '#e8f4ff', { paint: '#f2f4f5', vinyl: 'checker' }, 'Vier Räder, null Ausreden.', 'Four wheels, zero excuses.', 'Gut. Eine Ausrede habe ich doch.', 'Fine. I do have one excuse.'],
+    ['Captain Rolf', 'duskrider', 13, 0.5, '#ff2030', { paint: '#6d0a18', finish: 'candy', vinyl: 'stripes', neon: '#ff2030' }, 'Im Hafen legt nur an, wer Hubraum hat.', 'Only displacement docks in this harbour.', 'Leinen los. Bern wartet.', 'Cast off. Bern is waiting.'],
   ],
   [
-    ['Fabienne «Boost» Roth', 'yamori', 18, 0.5, '#39ff14', { paint: '#0a5c36', neon: '#39ff14' }, 'Mein Ladedruck ist höher als dein Puls.', 'My boost is higher than your pulse.', 'Jetzt ist mein Puls höher.', 'Now my pulse is higher.'],
-    ['Marco «Mutz» Aebi', 'gravelhorn', 20, 0.55, '#ffae00', { paint: '#ffc400', vinyl: 'sideblade' }, 'Gemütlich? Nur beim Reden.', 'Slow? Only when talking.', 'Gäng wie gäng: du gewinnst.', 'As ever: you win.'],
-    ['Yuki «Drift» Zaugg', 'akatombo', 18, 0.6, '#00e5ff', { paint: '#f2f4f5', finish: 'pearl', vinyl: 'kanji' }, 'Geradeaus kann ich auch.', 'I can do straight lines too.', 'Kurven wären mir lieber gewesen.', 'I would have preferred corners.'],
-    ['Priska «Aare» Lüthi', 'kumotori', 7, 0.6, '#8b3dff', { paint: '#3a1150', neon: '#8b3dff' }, 'Die Aare ist kalt. Ich bin kälter.', 'The Aare is cold. I am colder.', 'Ich taue langsam auf.', 'I am slowly thawing.'],
-    ['Professor Turbo', 'kumotori', 9, 0.62, '#00e5ff', { paint: '#1248c4', finish: 'candy', vinyl: 'circuit', neon: '#00e5ff' }, 'Heute Lektion eins: Allrad schlägt Ego.', 'Lesson one today: all-wheel drive beats ego.', 'Ich muss mein Skript überarbeiten.', 'I need to rewrite my notes.'],
+    ['Fabienne «Boost» Roth', 'yamori', 12, 0.55, '#39ff14', { paint: '#0a5c36', neon: '#39ff14' }, 'Mein Ladedruck ist höher als dein Puls.', 'My boost is higher than your pulse.', 'Jetzt ist mein Puls höher.', 'Now my pulse is higher.'],
+    ['Marco «Mutz» Aebi', 'gravelhorn', 20, 0.35, '#ffae00', { paint: '#ffc400', vinyl: 'sideblade' }, 'Gemütlich? Nur beim Reden.', 'Slow? Only when talking.', 'Gäng wie gäng: du gewinnst.', 'As ever: you win.'],
+    ['Yuki «Drift» Zaugg', 'akatombo', 11, 0.8, '#00e5ff', { paint: '#f2f4f5', finish: 'pearl', vinyl: 'kanji' }, 'Geradeaus kann ich auch.', 'I can do straight lines too.', 'Kurven wären mir lieber gewesen.', 'I would have preferred corners.'],
+    ['Priska «Aare» Lüthi', 'kumotori', 9, 0.45, '#8b3dff', { paint: '#3a1150', neon: '#8b3dff' }, 'Die Aare ist kalt. Ich bin kälter.', 'The Aare is cold. I am colder.', 'Ich taue langsam auf.', 'I am slowly thawing.'],
+    ['Professor Turbo', 'kumotori', 12, 0.55, '#00e5ff', { paint: '#1248c4', finish: 'candy', vinyl: 'circuit', neon: '#00e5ff' }, 'Heute Lektion eins: Allrad schlägt Ego.', 'Lesson one today: all-wheel drive beats ego.', 'Ich muss mein Skript überarbeiten.', 'I need to rewrite my notes.'],
   ],
   [
-    ['Chloé «Chrome» Favre', 'duskrider', 30, 0.62, '#e8f4ff', { paint: '#b9c0c7', finish: 'chrome' }, 'Schau dich ruhig in meinem Lack an.', 'Go ahead, look at yourself in my paint.', 'Ein Kratzer. In meiner Ehre.', 'A scratch. On my pride.'],
-    ['Yannick «Lac» Rochat', 'akatombo', 28, 0.66, '#2455ff', { paint: '#0d1b4c', vinyl: 'splash', neon: '#2455ff' }, 'Ich fahre nur bei Sonnenuntergang. Und gewinne immer.', 'I only race at sunset. And always win.', 'Die Sonne ist untergegangen.', 'The sun has set.'],
-    ['Amir «Kompressor» Haddad', 'gravelhorn', 38, 0.7, '#ff6a13', { paint: '#ff6a13', finish: 'candy', vinyl: 'flames' }, 'Sieben Liter. Frag nicht nach dem Verbrauch.', 'Seven litres. Do not ask about fuel economy.', 'Tank leer, Stolz auch.', 'Tank empty, pride too.'],
-    ['Inès «Volt» Martin', 'kumotori', 20, 0.68, '#39ff14', { paint: '#15161a', finish: 'matte', vinyl: 'tribal', neon: '#39ff14' }, 'Du siehst mich nur beim Start.', 'You will only see me at the start.', 'Und am Ziel sah ich dich.', 'And at the finish I saw you.'],
-    ['Madame Vulkan', 'vexhammer', 22, 0.78, '#ff2030', { paint: '#5b21b6', finish: 'candy', vinyl: 'stripes', neon: '#8b3dff' }, 'Achthundert Pferde. Sie haben Hunger.', 'Eight hundred horses. They are hungry.', 'Satt sind sie nicht. Lausanne gehört dir trotzdem noch nicht.', 'Still hungry. Lausanne is not yours yet.'],
+    ['Chloé «Chrome» Favre', 'duskrider', 27, 0.6, '#e8f4ff', { paint: '#b9c0c7', finish: 'chrome' }, 'Schau dich ruhig in meinem Lack an.', 'Go ahead, look at yourself in my paint.', 'Ein Kratzer. In meiner Ehre.', 'A scratch. On my pride.'],
+    ['Yannick «Lac» Rochat', 'akatombo', 30, 0.5, '#2455ff', { paint: '#0d1b4c', vinyl: 'splash', neon: '#2455ff' }, 'Ich fahre nur bei Sonnenuntergang. Und gewinne immer.', 'I only race at sunset. And always win.', 'Die Sonne ist untergegangen.', 'The sun has set.'],
+    ['Amir «Kompressor» Haddad', 'gravelhorn', 29, 0.8, '#ff6a13', { paint: '#ff6a13', finish: 'candy', vinyl: 'flames' }, 'Sieben Liter. Frag nicht nach dem Verbrauch.', 'Seven litres. Do not ask about fuel economy.', 'Tank leer, Stolz auch.', 'Tank empty, pride too.'],
+    ['Inès «Volt» Martin', 'kumotori', 21, 0.6, '#39ff14', { paint: '#15161a', finish: 'matte', vinyl: 'tribal', neon: '#39ff14' }, 'Du siehst mich nur beim Start.', 'You will only see me at the start.', 'Und am Ziel sah ich dich.', 'And at the finish I saw you.'],
+    ['Madame Vulkan', 'vexhammer', 19, 0.6, '#ff2030', { paint: '#5b21b6', finish: 'candy', vinyl: 'stripes', neon: '#8b3dff' }, 'Achthundert Pferde. Sie haben Hunger.', 'Eight hundred horses. They are hungry.', 'Satt sind sie nicht. Lausanne gehört dir trotzdem noch nicht.', 'Still hungry. Lausanne is not yours yet.'],
   ],
   [
-    ['Luca «Flash» Berset', 'yamori', 42, 0.72, '#ffae00', { paint: '#ffc400', vinyl: 'checker', neon: '#ffae00' }, 'Blinzeln kostet dich das Rennen.', 'Blink and you lose.', 'Ich habe geblinzelt.', 'I blinked.'],
-    ['Zoé «Phantom» Dubois', 'akatombo', 45, 0.76, '#e8f4ff', { paint: '#f2f4f5', finish: 'pearl', vinyl: 'kanji', neon: '#e8f4ff' }, 'Niemand hat mich je überholt.', 'Nobody has ever passed me.', 'Bis eben.', 'Until just now.'],
-    ['Big Reto 2.0', 'vexhammer', 28, 0.78, '#ff2030', { paint: '#c4101c', finish: 'chrome', vinyl: 'flames', neon: '#ff2030' }, 'Ich habe nachgerüstet. Sehr viel.', 'I upgraded. A lot.', 'Nächstes Jahr. Ganz sicher.', 'Next year. For sure.'],
-    ['Kenji «Zero» Moser', 'kumotori', 38, 0.78, '#00e5ff', { paint: '#00c8ff', finish: 'candy', vinyl: 'circuit', neon: '#00e5ff' }, 'Reaktionszeit null. Gnade auch.', 'Zero reaction time. Zero mercy.', 'Du hast mich auf null gesetzt.', 'You zeroed me.'],
-    ['Die Königin vom Flon', 'amagumo', 30, 0.8, '#ff1fa8', { paint: '#0b0c10', finish: 'chrome', vinyl: 'sideblade', neon: '#ff1fa8' }, 'Fünf Städte, eine Krone. Meine.', 'Five cities, one crown. Mine.', 'Nimm die Krone. Du hast sie verdient.', 'Take the crown. You earned it.'],
+    ['Luca «Flash» Berset', 'yamori', 35, 0.7, '#ffae00', { paint: '#ffc400', vinyl: 'checker', neon: '#ffae00' }, 'Blinzeln kostet dich das Rennen.', 'Blink and you lose.', 'Ich habe geblinzelt.', 'I blinked.'],
+    ['Zoé «Phantom» Dubois', 'akatombo', 48, 0.5, '#e8f4ff', { paint: '#f2f4f5', finish: 'pearl', vinyl: 'kanji', neon: '#e8f4ff' }, 'Niemand hat mich je überholt.', 'Nobody has ever passed me.', 'Bis eben.', 'Until just now.'],
+    ['Big Reto 2.0', 'vexhammer', 19, 0.75, '#ff2030', { paint: '#c4101c', finish: 'chrome', vinyl: 'flames', neon: '#ff2030' }, 'Ich habe nachgerüstet. Sehr viel.', 'I upgraded. A lot.', 'Nächstes Jahr. Ganz sicher.', 'Next year. For sure.'],
+    ['Kenji «Zero» Moser', 'kumotori', 31, 0.6, '#00e5ff', { paint: '#00c8ff', finish: 'candy', vinyl: 'circuit', neon: '#00e5ff' }, 'Reaktionszeit null. Gnade auch.', 'Zero reaction time. Zero mercy.', 'Du hast mich auf null gesetzt.', 'You zeroed me.'],
+    ['Die Königin vom Flon', 'amagumo', 19, 0.7, '#ff1fa8', { paint: '#0b0c10', finish: 'chrome', vinyl: 'sideblade', neon: '#ff1fa8' }, 'Fünf Städte, eine Krone. Meine.', 'Five cities, one crown. Mine.', 'Nimm die Krone. Du hast sie verdient.', 'Take the crown. You earned it.'],
   ],
 ];
 
@@ -102,7 +105,7 @@ export interface CareerRace { id: string; district: number; index: number; track
 
 /** 8 of 25 races run in the rain, every city has at least one; bosses and the final stay dry */
 const WET = new Set(['d1r4', 'd2r2', 'd2r4', 'd3r2', 'd3r4', 'd4r2', 'd4r4', 'd5r3']);
-const DISTRICT_PURSE = [1000, 2200, 5000, 11000, 24000];
+const DISTRICT_PURSE = [1500, 3000, 6000, 10500, 18000];
 
 export const CAREER: CareerRace[] = ROWS.flatMap((rows, d) => rows.map((row, i): CareerRace => {
   const [name, carId, points, skill, color, look, tde, ten, dde, den] = row;
@@ -110,7 +113,7 @@ export const CAREER: CareerRace[] = ROWS.flatMap((rows, d) => rows.map((row, i):
   const id = `d${district}r${index}`;
   return {
     id, district, index, track: DISTRICTS[d].track, wet: WET.has(id), boss,
-    purse: Math.round((DISTRICT_PURSE[d] * (1 + 0.12 * i) * (boss ? 2.2 : 1)) / 100) * 100,
+    purse: Math.round((DISTRICT_PURSE[d] * (1 + 0.12 * i) * (boss ? 2 : 1)) / 100) * 100,
     rival: {
       id: `rival-${id}`, name, crew: DISTRICTS[d].crew, boss, skill, color,
       car: rivalCar(carId, points, styled(carId, look, district, index)),

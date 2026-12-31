@@ -5,14 +5,15 @@ import { CAR_SPECS } from './cars';
 import { CarSim, STEP } from './dynamics';
 import { Driver } from './ai';
 import { applyUpgrades, carPerf } from './tuning';
-import { canPinkSlip, levelForXp } from './profile';
+import { canPinkSlip, levelForXp, sellValue } from './profile';
 import { stillOpen } from './league';
 import { clamp, makeRng } from './rng';
 
-/** `restart`: tyre temperature after a false start; the cars go straight back to the line */
-export interface RaceOptions { seed: number; assist: boolean; autoStage: boolean; restart?: number }
+export interface RaceOptions { seed: number; assist: boolean; autoStage: boolean }
+/** every start goes through the warm-up: the line only opens once the tyres have this temperature */
+export const TIRES_WARM = 0.65;
 
-const BURNOUT_LIMIT = 6, STAGE_TIMEOUT = 8, AUTO_LAUNCH = 6, RUN_LIMIT = 45, COAST = 3, SIXTY_FT = 18.288;
+const STAGE_TIMEOUT = 8, AUTO_LAUNCH = 6, RUN_LIMIT = 45, COAST = 3, SIXTY_FT = 18.288;
 
 interface Lane {
   car: CarSim;
@@ -59,12 +60,6 @@ export class RaceSim {
       this.lanes.push(make(setup.rival.car, false));
       this.rival = new Driver(setup.rival.skill, this.seed + 7919, true);
     }
-    if (opts.restart !== undefined) {
-      this.lanes[0].car.tireTemp = opts.restart;
-      if (this.rival) this.lanes[1].car.tireTemp = this.rival.burnoutTarget;
-      this.events = [];
-      this.setPhase('stage');
-    }
   }
 
   /** both cars are over the line, the result stands */
@@ -103,8 +98,8 @@ export class RaceSim {
     if (this.phase === 'burnout') {
       me.car.burnoutStep(STEP, throttle);
       if (other) other.car.burnoutStep(STEP, other.car.tireTemp < this.rival!.burnoutTarget ? 1 : 0);
-      if (this.pendingLaunch || this.phaseTime >= BURNOUT_LIMIT) {
-        // the rival always completes its own burnout, whether or not the player skips
+      if (this.pendingLaunch && me.car.tireTemp >= TIRES_WARM) {
+        // the rival always completes its own burnout, however quick the player is
         if (other) other.car.tireTemp = this.rival!.burnoutTarget;
         this.setPhase('stage');
       }
@@ -243,8 +238,8 @@ export class RaceSim {
     if (car.launched) return bot.drive(car, dt);
     const out = idle();
     if (this.phase === 'burnout') {
-      out.throttle = car.tireTemp < bot.burnoutTarget ? 1 : 0;
-      out.launch = car.tireTemp >= bot.burnoutTarget;
+      out.launch = car.tireTemp >= Math.max(bot.burnoutTarget, TIRES_WARM);
+      out.throttle = out.launch ? 0 : 1;
     } else {
       out.throttle = bot.stageThrottle(car);
       out.launch = this.phase === 'stage' ? !this.opts.autoStage
@@ -298,11 +293,15 @@ export class RaceSim {
     const bet = other ? Math.round(clamp(this.setup.bet, 0, Math.max(0, profile.cash))) : 0;
     if (bet > 0) add('bet', win ? { de: 'Wette gewonnen', en: 'Bet won' } : { de: 'Wette verloren', en: 'Bet lost' }, win ? bet : -bet, 0);
 
+    // the garage holds every model once: a second one is sold on the spot
+    const pink = this.setup.pinkSlip && !!rival && !replay && open && canPinkSlip(profile);
+    if (pink && win && profile.cars.some(c => c.carId === rival!.car.carId))
+      add('carSold', { de: 'Gewonnenes Auto verkauft', en: 'Won car sold' }, sellValue(rival!.car), 0);
+
     // losers still get appearance money
     const consolation = !win && !foul && finished && !trial ? Math.round(purse * 0.12) : 0;
     const cash = bonuses.reduce((s, b) => s + b.cash, consolation);
     const respect = bonuses.reduce((s, b) => s + b.respect, !win && !foul && finished && !trial ? 15 : 0);
-    const pink = this.setup.pinkSlip && !!rival && !replay && open && canPinkSlip(profile);
 
     return {
       win, foul, et: finished || me.car.finished ? me.et : me.elapsed, trapKmh, reaction, rivalEt, margin,

@@ -1,4 +1,4 @@
-/** False start in the shipped build: the run is cut, both cars return to the line, the second start counts once. usage: node tests/e2e/falsestart.mjs [baseUrl] */
+/** False start in the shipped build: the run is cut, the race begins again with the warm-up, the second start counts once. usage: node tests/e2e/falsestart.mjs [baseUrl] */
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -25,14 +25,14 @@ const r = await page.evaluate(async () => {
     out.wait = run(() => g.sim !== old, 300);
   }
   const c = g.sim.snapshot().cars[0];
-  Object.assign(out, { fouls: g.fouls, phase: g.sim.phase, d: c.distance, temp: c.tireTemp, pedal: g.ui.input.pedal, screen: g.ui.current, racesBefore: g.profile.cars[0].races });
+  Object.assign(out, { fouls: g.fouls, phase: g.sim.phase, d: c.distance, temp: c.tireTemp, pedal: g.ui.input.pedal, paddle: (g.tick(1 / 60), document.querySelector('.paddle').textContent), screen: g.ui.current, racesBefore: g.profile.cars[0].races });
   g.autopilot = 1; run(() => false, 9000);
   return { ...out, after: g.ui.current, foul: g.ui.ctx.mem.result?.result.foul, races: g.profile.cars[0].races, cash: g.profile.cash - cash, errors: g.errors };
 });
 console.log(JSON.stringify(r));
-check(r.fouls === 3 && r.phase === 'stage' && r.d === 0, 'three false starts, each time back on the line');
+check(r.fouls === 3 && r.phase === 'burnout' && r.d === 0, 'three false starts, each time the race begins again with the warm-up');
 check(r.moved > 0.3, 'the car jumps over the line first');
-check(r.temp > 0.5 && r.pedal === 0.6, 'tyres stay warm, the thumb stays on the pedal');
+check(r.temp < 0.45 && r.pedal === 0.6 && /Aufwärmen/.test(r.paddle), 'cold tyres and the same button as always, the thumb stays on the pedal');
 check(r.screen === 'race' && r.racesBefore === 0, 'a false start is not a result');
 check(r.after === 'result' && r.foul === false && r.races === 1, 'the clean run counts once');
 check(!r.errors.length, 'no errors');

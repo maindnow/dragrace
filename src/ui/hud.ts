@@ -1,6 +1,7 @@
 /** race HUD. Built once per race; update() only writes transforms, classes and changed text. */
 import { QUARTER_MILE, EIGHTH_MILE } from '../core/types';
 import type { CarState, RaceEvent, RacePhase, RaceSnapshot } from '../core/types';
+import { TIRES_WARM } from '../sim';
 import { clamp, h, setText } from './dom';
 import { icon } from './icons';
 import { t, type Key } from './i18n';
@@ -226,10 +227,10 @@ export class Hud {
     let label: Key, cls: string;
     if (!s.launched) {
       // the launch button also ends the burnout and, without auto staging, rolls to the line
-      label = phase === 'burnout' ? 'hud.ready' : phase === 'stage' ? 'hud.roll' : 'hud.launch';
+      label = phase === 'burnout' ? (s.tireTemp >= TIRES_WARM ? 'hud.ready' : 'hud.warm') : phase === 'stage' ? 'hud.roll' : 'hud.launch';
       cls = phase === 'race' ? 'paddle hot' : phase === 'countdown' ? 'paddle ready'
-        : phase === 'burnout' && s.tireTemp >= 0.65 ? 'paddle ready' : 'paddle';
-      if (phase === 'stage' && this.o.autoStage) cls = 'paddle wait';
+        : phase === 'burnout' && s.tireTemp >= TIRES_WARM ? 'paddle ready' : 'paddle';
+      if ((phase === 'stage' && this.o.autoStage) || label === 'hud.warm') cls = 'paddle wait';
     } else {
       label = 'hud.shift';
       const can = s.gear < this.o.gears;
@@ -249,7 +250,7 @@ export class Hud {
     let urgent = false;
     const z = s.zone;
     switch (snap.phase) {
-      case 'burnout': k = s.tireTemp > 0.9 ? 'hint.burnoutHot' : s.tireTemp >= 0.65 ? 'hint.burnoutOk' : 'hint.burnout'; break;
+      case 'burnout': k = s.tireTemp > 0.9 ? 'hint.burnoutHot' : s.tireTemp >= TIRES_WARM ? 'hint.burnoutOk' : 'hint.burnout'; break;
       case 'stage': k = this.o.autoStage ? 'hint.stage' : 'hint.stageManual'; break;
       case 'countdown':
         if (this.o.input.throttle < 0.03) k = 'hint.countdown';

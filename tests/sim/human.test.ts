@@ -1,7 +1,7 @@
 /** Balance for real people, see people.ts for the player models. */
 import { describe, expect, it } from 'vitest';
 import {
-  CAREER, CAR_SPECS, CarSim, Driver, STARTER_CARS, STEP, applyResult, applyUpgrades, autoTune, buyCar, careerSetup, dailyRace,
+  CAREER, CAR_SPECS, CarSim, Driver, STARTER_CARS, STEP, applyResult, applyUpgrades, autoTune, buildUpgrades, buyCar, careerSetup, dailyRace,
   fullUpgrades, makeOwnedCar, newProfile, newestSave, noUpgrades, packSave, quickRaces, settleStake,
 } from '../../src/sim';
 import { CAR_IDS, type OwnedCar } from '../../src/core/types';
@@ -15,13 +15,14 @@ describe('a human can play it', () => {
   });
 
   it('the finale can be won with either scene, but not every time', () => {
-    for (const car of ['amagumo', 'vexhammer'] as const) {
-      const average = winRate(careerSetup('d5r5'), maxed(car), AVERAGE, 200);
-      expect(average, car).toBeGreaterThanOrEqual(0.35);
-      expect(average, car).toBeLessThanOrEqual(0.6);
-      expect(winRate(careerSetup('d5r5'), maxed(car), BEGINNER, 200), car).toBeGreaterThanOrEqual(0.2);
+    for (const [car, stage] of [['amagumo', 2], ['vexhammer', 3], ['kumotori', 4]] as const) {
+      const c = makeOwnedCar(car, buildUpgrades(stage * 10)); c.tune = autoTune(c);
+      const average = winRate(careerSetup('d5r5'), garage(c), AVERAGE, 200);
+      expect(average, car).toBeGreaterThanOrEqual(0.2);
+      expect(average, car).toBeLessThanOrEqual(0.8);
+      // whoever saves up for every part has earned the crown
+      expect(winRate(careerSetup('d5r5'), maxed(car), AVERAGE, 60), `maxed ${car}`).toBeGreaterThanOrEqual(0.9);
     }
-    expect(winRate(careerSetup('d5r5'), maxed('kumotori'), AVERAGE, 200)).toBeGreaterThanOrEqual(0.3);
   }, 60000);
 
   it('the other hard races are no wall for a maxed car', () => {

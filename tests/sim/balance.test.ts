@@ -3,7 +3,7 @@ import { CAR_IDS, UPGRADE_IDS } from '../../src/core/types';
 import type { CarId, Profile } from '../../src/core/types';
 import {
   CAR_SPECS, CAREER, START_CASH, STARTER_CARS, applyResult, autoTune, buyCar, buyUpgrade, careerSetup, carPerf, defaultTune,
-  fullUpgrades, makeOwnedCar, newProfile, noUpgrades, quickRaces, setTune, upgradePrice,
+  fullUpgrades, makeOwnedCar, newProfile, noUpgrades, quickRaces, sellValue, setTune, tradeCar, upgradePrice,
 } from '../../src/sim';
 import { race } from './helpers';
 
@@ -145,6 +145,62 @@ describe('economy', () => {
     expect(longest).toBeLessThan(17);
     expect(shortest).toBeGreaterThan(8);
   }, 180000);
+
+  it('a dearer car is always quicker from the factory', () => {
+    const ladder = [...CAR_IDS].filter(id => CAR_SPECS[id].price > 10000).sort((a, b) => CAR_SPECS[a].price - CAR_SPECS[b].price);
+    for (let i = 1; i < ladder.length; i++) expect(stockEt(ladder[i]), `${ladder[i]} after ${ladder[i - 1]}`).toBeLessThan(stockEt(ladder[i - 1]) - 0.1);
+  });
+
+  it('the first part stages are cheap, the last ones cost more than a better car', () => {
+    const all = (id: CarId, n: number) => UPGRADE_IDS.reduce((sum, u) => sum + upgradePrice(id, u, n), 0);
+    expect(all('hibana', 1)).toBeLessThan(CAR_SPECS.hibana.price);
+    expect(all('hibana', 3)).toBeGreaterThan(CAR_SPECS.oboro.price);
+  });
+
+  it('changing cars often and buying only cheap parts wins the whole career', () => {
+    let p = buyCar(newProfile(), 'hibana').profile, seed = 1, quick = 0, changes = 0, firstChange = 0;
+    const parts = (q: Profile): Profile => {
+      for (;;) {
+        const c = q.cars[q.active], now = carPerf(c).et;
+        const best = UPGRADE_IDS.map(id => ({ id, n: c.upgrades[id] + 1 })).filter(x => x.n <= 2 && upgradePrice(c.carId, x.id, x.n) <= q.cash)
+          .map(x => ({ ...x, value: (now - carPerf({ ...c, upgrades: { ...c.upgrades, [x.id]: x.n } }).et + 0.004) / upgradePrice(c.carId, x.id, x.n) }))
+          .sort((a, b) => b.value - a.value)[0];
+        if (!best) return setTune(q, q.active, autoTune(c)).profile;
+        q = buyUpgrade(q, q.active, best.id).profile;
+      }
+    };
+    const et = (q: Profile) => carPerf(q.cars[q.active]).et;
+    for (const [i, stage] of CAREER.entries()) {
+      for (;;) {
+        const before = p.cars[p.active].carId;
+        p = [p, ...CAR_IDS.map(id => tradeCar(p, id)).filter(o => o.ok).map(o => o.profile)].map(parts).sort((a, b) => et(a) - et(b))[0];
+        if (p.cars[p.active].carId !== before) { changes++; firstChange ||= i + 1; }
+        const setup = careerSetup(stage.id), { result } = race(setup, p, 0.55, seed++);
+        p = applyResult(p, setup, result);
+        if (result.win) break;
+        const offer = quickRaces(p, seed)[1];
+        p = applyResult(p, offer.setup, race(offer.setup, p, 0.55, seed++).result);
+        expect(++quick, `stuck at ${stage.id}`).toBeLessThanOrEqual(35);
+      }
+    }
+    console.log(`cheap parts only: ${quick} quick races, ${changes} car changes, first before race ${firstChange}`);
+    expect(changes).toBeGreaterThanOrEqual(4);
+    expect(firstChange).toBeLessThanOrEqual(6);
+  }, 180000);
+
+  it('handing in the only car pays for the next one, but never makes money', () => {
+    const p = { ...buyCar(newProfile(), 'hibana').profile, cash: 10000 };
+    const worth = sellValue(p.cars[0]);
+    const out = tradeCar(p, 'kagero');
+    expect(out).toMatchObject({ ok: true, cost: CAR_SPECS.kagero.price - worth });
+    expect(out.profile.cars.map(c => c.carId)).toEqual(['kagero']);
+    expect(out.profile.cash).toBe(10000 - CAR_SPECS.kagero.price + worth);
+    expect(tradeCar(p, 'amagumo')).toMatchObject({ ok: false, error: 'cash' });
+    expect(tradeCar(p, 'hibana')).toMatchObject({ ok: false, error: 'owned' });
+    const back = tradeCar(out.profile, 'hibana');
+    expect(back.ok).toBe(true);
+    expect(back.profile.cash).toBeLessThan(10000);
+  });
 
   it('the three quick races get harder and pay more', () => {
     const p = buyCar(newProfile(), 'hibana').profile;
