@@ -1,6 +1,7 @@
 /** Procedural textures: car-paint flakes, orange peel, asphalt, smoke puffs, vinyl distance fields, plates. */
 import * as THREE from 'three';
 import { on } from '../features';
+import { G } from './shared';
 import type { VinylId } from '../../core/types';
 
 export function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -63,11 +64,11 @@ export function asphaltTexture(): THREE.Texture {
   for (let i = 0; i < h.length; i++) h[i] = Math.min(1, big[i] * 0.25 + Math.pow(fine[i], 1.4) * 0.8 + (R() > 0.985 ? 0.15 : 0));
   return tex(heightToNormal(h, n, 3.2, big), n, n, true, 8);
 }
-/** general tileable noise: rg = smooth normal, b = fbm, a = other fbm */
+/** general tileable noise, also bound to every material as uGrain: rg = smooth normal, b = fbm, a = other fbm */
 export function noiseTexture(): THREE.Texture {
-  if (!on('noise')) return tex(new Uint8Array([128, 128, 128, 128]), 1, 1);
+  if (!on('noise')) return (G.uGrain.value = tex(new Uint8Array([128, 128, 128, 128]), 1, 1));
   const n = 256, a = fbmField(n, 4, 6, 21), b = fbmField(n, 8, 5, 77);
-  return tex(heightToNormal(a, n, 6, b), n, n);
+  return (G.uGrain.value = tex(heightToNormal(a, n, 6, b), n, n));
 }
 /** 2×2 smoke puffs: rg = normal, b = self occlusion, a = density */
 export function smokeTexture(): THREE.Texture {

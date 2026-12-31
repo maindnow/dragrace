@@ -1,3 +1,4 @@
+// @ts-expect-error the app has no node types
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';

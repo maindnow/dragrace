@@ -6,6 +6,7 @@ see compress.mjs). Writes one 3x3 tiling sheet per map kind and audit.json, prin
 seam    step across the wrap edge above the median step, relative to the 99th percentile of all neighbouring lines
         (0 = like any other line, 1 = like the strongest joint inside the tile, > 1.5 = visible seam)
 light   relative low-frequency brightness spread of the albedo, sigma of a tile/8 blur (baked light, stains)
+grad    largest brightness difference across the tile after the same blur, relative to the mean (target < .05)
 dir     correlation of albedo detail with the slope of the normal map (baked directional light; > .25 suspicious)
 albedo  p1 / p50 / p99 of the linear luminance; plausible is .02 ... .8
 GL      curl test: a normal map belongs to a height field only with the right sign of green. > 1 = OpenGL (Y+)
@@ -97,7 +98,7 @@ def main():
     for m in ("color", "normal", "orm"):
         cols = min(5, len(keys))
         sheets[m] = Image.new("RGB", (cols * T, -(-len(keys) // cols) * T))
-    print(f"{'set':14}{'px/m':>6}  {'seam c/n/o':16}{'light':>6}{'dir':>6}  {'albedo p1/50/99':18}{'GL':>6}{'h~AO':>6}  "
+    print(f"{'set':14}{'px/m':>6}  {'seam c/n/o':16}{'light':>6}{'grad':>6}{'dir':>6}  {'albedo p1/50/99':18}{'GL':>6}{'h~AO':>6}  "
           f"{'nz':>5}{'|n|':>6}  {'AO':10}{'rough p5/50/95':18}{'metal':>6}{'rep':>6}")
     for i, k in enumerate(keys):
         maps = {m: load(f) for m in sheets if (f := find(src, k, m))}
@@ -115,6 +116,7 @@ def main():
         s = lum.shape[0]
         low = gaussian_filter(lum, s / 8, mode="wrap")
         r["light"] = round(float(low.std() / lum.mean()), 3)
+        r["grad"] = round(float((low.max() - low.min()) / lum.mean()), 3)
         r["albedo"] = [round(float(np.quantile(lum, q)), 3) for q in (.01, .5, .99)]
         r["rep"] = round(repetition(lum), 3)
         if "normal" in maps:
@@ -142,7 +144,7 @@ def main():
             r["metal"] = round(float(o[..., 2].mean()), 3)
         res[k] = r
         f = lambda v: "/".join(f"{x:g}" for x in v)
-        print(f"{k:14}{r['px_per_m']:>6}  {f(r['seam'].values()):16}{r['light']:>6}{r.get('dir', 0):>6}  {f(r['albedo']):18}{r.get('gl', 0):>6}"
+        print(f"{k:14}{r['px_per_m']:>6}  {f(r['seam'].values()):16}{r['light']:>6}{r['grad']:>6}{r.get('dir', 0):>6}  {f(r['albedo']):18}{r.get('gl', 0):>6}"
               f"{r.get('h_ao', 0):>6}  {r.get('nz', 0):>5}{r.get('len', 0):>6}  {f(r.get('ao', [])):10}{f(r.get('rough', [])):18}{r.get('metal', 0):>6}{r['rep']:>6}")
     for m, s in sheets.items():
         s.save(out / f"tiling_{m}.png")

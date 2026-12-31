@@ -3,7 +3,7 @@
 compress.py sets              masters of pbr.py → env/textures/*.ktx2
 compress.py images            fx, signs and window atlases named in PLAN: webp → ktx2, manifest updated
 compress.py glb [file...]     webp/png images inside GLBs → KHR_texture_basisu (default: all props, trees and cities)
-compress.py report            size and PSNR of everything that was encoded in this run
+Every encoded image prints its size, PSNR and GPU memory before and after.
 
 Codec by content: ETC1S (BasisLZ) for colour and ORM = ETC2 with 4 bit/px on the phone; UASTC + zstd for normals, soft glows,
 threshold masks and cut-outs = ASTC 4x4 with 8 bit/px. Files used by TextureLoader-style code are stored bottom up (flipY does
@@ -102,6 +102,9 @@ def sets(keys):
         old = man[key]["maps"][m]["path"]
         dst = ENV / Path(old).with_suffix(".ktx2")
         if dst.exists() and dst.stat().st_mtime > f.stat().st_mtime:
+            if not old.endswith(".ktx2"):  # fresh manifest, file already converted
+                with Image.open(f) as im:
+                    store(old, dst.read_bytes(), im.size, m == "color")
             continue
         im = Image.open(f)
         hero = key == "road"

@@ -6,7 +6,7 @@ The ODbL asks for a visible attribution in the app (e.g. in the credits screen).
 
 | City | Real street | Own changes |
 |---|---|---|
-| Zürich | Pfingstweidstrasse → Hardbrücke | Prime Tower moved from s = 721 to 462 m and closer to the street; stone viaduct, Grossmünster and Uetliberg placed freely |
+| Zürich | Pfingstweidstrasse → Hardbrücke | Prime Tower moved from s = 721 to 462 m and closer to the street; stone viaduct, Grossmünster placed freely; the Uetliberg is an invented shape (`tools/terrain`) |
 | Basel | Westquaistrasse, Rhine harbour Kleinhüningen | silos, containers, cranes, barges and 34 m halls in storage gaps are invented; skyline placed freely |
 | Bern | Gerechtigkeitsgasse → Kramgasse → Marktgasse | Zytglogge at its real position along the street but beside the lane; Käfigturm at the end; Minster and Bundeshaus moved into view |
 | Genf | Quai Wilson → Quai du Mont-Blanc | Jet d'Eau moved into view (true height 140 m); boats invented |

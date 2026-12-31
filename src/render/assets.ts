@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { CarId, TrackId } from '../core/types';
 
@@ -25,14 +26,42 @@ export interface CityJson {
   [k: string]: unknown;
 }
 
+const NONE = new Uint8Array(0);
 const BASE = (import.meta.env?.BASE_URL ?? './') + 'assets/';
 const ENV = BASE + 'env/';
+
+/**
+ * KTX2 / Basis Universal: ETC1S becomes ETC2, UASTC becomes ASTC 4x4 on the phone, transcoded in workers from local js/wasm.
+ * Without any compressed format the transcoder answers with RGBA8, so there is no webp copy in the app.
+ * The workers (own wasm heaps) are shut down when nothing was loaded for some seconds and come back on demand.
+ */
+class Basis {
+  private l: KTX2Loader | null = null; private busy = 0; private timer = 0; private ext: { has(n: string): boolean; get(n: string): unknown } | null = null;
+  constructor(private gltf: GLTFLoader) {}
+  private loader(): KTX2Loader {
+    if (this.l) return this.l;
+    if (!this.ext) {   // ask a throwaway context which formats the GPU has
+      const gl = document.createElement('canvas').getContext('webgl2'), m = new Map<string, unknown>();
+      for (const n of ['WEBGL_compressed_texture_astc', 'WEBGL_compressed_texture_etc', 'WEBGL_compressed_texture_etc1', 'WEBGL_compressed_texture_s3tc', 'EXT_texture_compression_bptc', 'WEBGL_compressed_texture_pvrtc']) {
+        const e = gl?.getExtension(n) as { getSupportedProfiles?(): string[] } | null | undefined; if (e) { const p = e.getSupportedProfiles?.() ?? []; m.set(n, { getSupportedProfiles: () => p }); }
+      }
+      gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.ext = { has: (n) => m.has(n), get: (n) => m.get(n) };
+    }
+    this.l = new KTX2Loader().detectSupport({ extensions: this.ext } as unknown as THREE.WebGLRenderer); this.gltf.setKTX2Loader(this.l); return this.l;
+  }
+  /** keeps the transcoder alive while f runs */
+  async use<T>(f: (l: KTX2Loader) => Promise<T>): Promise<T> {
+    clearTimeout(this.timer); this.busy++;
+    try { return await f(this.loader()); }
+    finally { if (!--this.busy) this.timer = setTimeout(() => { if (!this.busy) { this.l?.dispose(); this.l = null; } }, 8000) as unknown as number; }
+  }
+}
 
 export class Assets {
   readonly env = ENV;
   manifest: Manifest = { hdri: {}, textures: {}, windows: {}, fx: {}, signs: {}, props: {} };
   private gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  private texL = new THREE.TextureLoader();
+  private texL = new THREE.TextureLoader(); private basis = new Basis(this.gltf);
   private texCache = new Map<string, Promise<THREE.Texture | null>>();
   private glbCache = new Map<string, Promise<GLTF | null>>();
   /** dev override: use this GLB when a car file is missing */
@@ -52,7 +81,7 @@ export class Assets {
         try {
           const r = await fetch(url); if (!r.ok) throw 0;
           const b = await r.arrayBuffer(); if (new Uint32Array(b, 0, 1)[0] !== 0x46546c67) throw 0;
-          return await this.gltf.parseAsync(b, '');
+          return await this.basis.use(() => this.gltf.parseAsync(b, ''));
         } catch { this.missing.push(url); return null; }
       })();
       this.glbCache.set(url, p);
@@ -81,9 +110,13 @@ export class Assets {
     if (!info) return Promise.resolve(null);
     const url = ENV + info.path; let p = this.texCache.get(url);
     if (!p) {
-      p = this.texL.loadAsync(url).then((t) => {
+      const ktx = url.endsWith('.ktx2');
+      p = (ktx ? this.basis.use((l): Promise<THREE.Texture> => l.loadAsync(url)) : this.texL.loadAsync(url)).then((t) => {
         t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = aniso; t.name = info.path;
-        t.colorSpace = info.colorSpace === 'srgb' ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t;
+        t.colorSpace = info.colorSpace === 'srgb' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        // surfaces are reloaded with every scene: once on the GPU the transcoded copy in memory is useless
+        if (ktx && info.path.startsWith('textures/')) t.onUpdate = () => { for (const m of (t as THREE.CompressedTexture).mipmaps ?? []) (m as { data: Uint8Array }).data = NONE; t.onUpdate = null; };
+        return t;
       }).catch(() => { this.missing.push(url); return null; });
       this.texCache.set(url, p);
     }

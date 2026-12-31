@@ -25,7 +25,6 @@ Die im Original enthaltenen Logos (Khronos, 3D Commerce) sind Marken der Khronos
 | Asset | Urheber | Verwendet als | Quelle |
 |---|---|---|---|
 | Asphalt Pit Lane | Dimitrios Savva | road | https://polyhaven.com/a/asphalt_pit_lane |
-| Asphalt 02 | Rob Tuytel | asphalt | https://polyhaven.com/a/asphalt_02 |
 | Clean Asphalt | Dimitrios Savva | asphalt_city | https://polyhaven.com/a/clean_asphalt |
 | Concrete Wall 008 | Dario Barresi, Charlotte Baglioni | concrete_wall | https://polyhaven.com/a/concrete_wall_008 |
 | Long White Tiles | Jenelle van Heerden, Sergej Majboroda | tunnel_tiles | https://polyhaven.com/a/long_white_tiles |
@@ -95,7 +94,7 @@ Gebäude und Höhen bezogen über OpenFreeMap © OpenMapTiles, Daten © OpenStre
 Barlow und Barlow Condensed, © The Barlow Project Authors (Jeremy Tribby), SIL Open Font License 1.1, bezogen über @fontsource.
 
 ## Software
-three.js (MIT).
+three.js (MIT). Basis-Universal-Transcoder von Binomial LLC (Apache 2.0, aus dem three.js-Paket); Texturen kodiert mit KTX-Software 4.4.2 der Khronos Group (Apache 2.0).
 
 Jolt Physics / JoltPhysics.js 1.1.2 (npm `jolt-physics`, Variante `wasm`, ein Thread), © 2021–2024 Jorrit Rouwe, MIT: lose Gegenstände am Streckenrand. https://github.com/jrouwe/JoltPhysics.js
 

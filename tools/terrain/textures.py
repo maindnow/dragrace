@@ -20,7 +20,7 @@ def forest(seed=4):
     for j in range(m):
         for i in range(m):
             cx, cy = (i + R.uniform(.1, .9)) * k, (j + R.uniform(.1, .9)) * k; r = k * R.uniform(.55, .95); h = R.uniform(.55, 1); dx, dy = (x[0] - cx + n / 2) % n - n / 2, (y[:, 0] - cy + n / 2) % n - n / 2; a, b = np.abs(dx) < r, np.abs(dy) < r
-            q = (dx[a][None] ** 2 + dy[b][:, None] ** 2) / r ** 2; ix = np.ix_(b, a); z[ix] = np.maximum(z[ix], np.where(q < 1, h * (1 - q) ** (.5 if R.random() < .5 else .9), 0))
+            q = (dx[a][None] ** 2 + dy[b][:, None] ** 2) / r ** 2; ix = np.ix_(b, a); z[ix] = np.maximum(z[ix], np.where(q < 1, h * np.maximum(1 - q, 0) ** (.5 if R.random() < .5 else .9), 0))
     gx = np.roll(z, -1, 1) - np.roll(z, 1, 1); return level(z * .9 + gx * .9 + R.normal(0, .03, z.shape), .05)
 if __name__ == '__main__':
     a = np.block([[level(get(SRC['rock']), contrast=1.15), level(get(SRC['grass']))], [forest(), level(get(SRC['snow']), contrast=.9)]]); os.makedirs(OUT, exist_ok=True)

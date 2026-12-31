@@ -43,11 +43,11 @@ export class Track {
     const [rc, rn, ro, pc, pn, pud, rub, rip] = await Promise.all([A.surface(road, 'color', 8), A.surface(road, 'normal', 4), A.surface(road, 'orm'), A.surface(M.pave, 'color', 8), A.surface(M.pave, 'normal'), A.fx('puddle_mask'), A.fx('rubber_streaks'), A.fx('water_ripple_normal')]); progress(0.5);
     const skyTex = on('hdri') ? sky : null; if (sky) this.disposables.push(sky);
     const air = new Atmosphere(M.air, land ? V(...land.head.moon) : V(-0.6, 0.45, 0.6).normalize(), M.hor, M.zen); this.disposables.push(air);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), skyMaterial({ tex: skyTex, gain: M.hdrGain, horizon: M.hor, zenith: M.zen, tint: M.skyTint, yaw: M.yaw, hdrOnlyTop: M.skyFrom, win: M.win, lut: air.lut }));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), skyMaterial({ tex: skyTex, gain: M.hdrGain, horizon: M.hor, zenith: M.zen, tint: M.skyTint, yaw: M.yaw, hdrOnlyTop: M.skyFrom, win: M.win, lut: air.lut, noise: this.noise, moon: air.moon, moonCol: air.moonE.clone().normalize().multiplyScalar(5) }));
     dome.frustumCulled = false; dome.renderOrder = -10; this.add(dome, true, false);
     if (land) {
       // eroded mountains: fine rings in the picture, one coarse mesh for the mirror image and for the lower quality levels
-      const hi = q.level === 'high' || q.level === 'ultra', T = buildTerrain(land, air, { hi, fine: hi, cityLight: M.hillGlow }); this.disposables.push(land.map, land.splat, T.material);
+      const hi = q.level === 'high' || q.level === 'ultra', T = buildTerrain(land, air, { hi, fine: hi, cityLight: M.hillGlow, noise: this.noise }); this.disposables.push(land.map, land.splat, T.material);
       for (const m of T.hi) this.add(m, false, false); for (const m of T.lo) { this.add(m, true, false); if (hi) m.layers.disable(L_MAIN); } if (T.pts) this.add(T.pts, true, false);
     }
     // carriageway

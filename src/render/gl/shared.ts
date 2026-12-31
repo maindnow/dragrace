@@ -49,6 +49,7 @@ export const G = {
   uFog: { value: v4(0.004, 0.06, 0, 0.5) },               // density, height falloff, base height, lamp in-scatter
   uOrtho: { value: v4(0, 0, 0, 0) },                      // view dir + on, for orthographic bakes
   uWet: { value: 1 },
+  uGrain: { value: BLACK as THREE.Texture },              // the shared tileable noise (rg normal, ba two fbm), set by noiseTexture()
   uFill: { value: 1 },                                    // camera side fill light on the cars
   /** eight nearest street lamps for specular highlights (xyz + power, colour) */
   uLs: { value: Array.from({ length: 8 }, () => v4(0, 9, 0, 0)) }, uLc: { value: Array.from({ length: 8 }, () => v3()) },
@@ -100,7 +101,7 @@ uniform samplerCube uEnv; uniform vec4 uEnvP;
 uniform vec3 uKeyDir, uKeyCol;
 uniform highp sampler2DShadow uShMap; uniform mat4 uShMat; uniform vec4 uShP;
 uniform sampler2D uLightTex; uniform vec4 uLightXf;
-uniform sampler2D uStrip; uniform vec4 uStripXf, uStripUp;
+uniform sampler2D uStrip; uniform vec4 uStripXf, uStripUp; uniform sampler2D uGrain;
 uniform vec4 uBoxMin; uniform vec3 uBoxMax, uBoxPos;
 uniform vec4 uCarP[2]; uniform vec4 uCarD[2];
 uniform vec3 uHead[2], uNeon[2], uTail[2], uFlash[2];
@@ -165,6 +166,34 @@ vec3 radianceAt(vec3 P, vec3 R, float r){
 }
 /** geometric specular anti-aliasing: tight bevels get rougher instead of sparkling */
 float aaR(vec3 N,float r){ vec3 a=dFdx(N),b=dFdy(N); float v=min((dot(a,a)+dot(b,b))*.5,.25); return sqrt(sqrt(min(r*r*r*r+v*.6,1.))); }
+/**
+ * One wet surface for everything. por: porosity 0 (metal, car paint, glass, glazed tile) .. 1 (raw concrete, mortar),
+ * asphalt .85, pavers and sandstone .75, granite and roof tiles .5. film: damp 0..1, pool: standing water 0..1.
+ * Water in the pores traps light: up to 60 % darker and a little more saturated. The film fills the grain (roughness .35 -> .2),
+ * standing water is a mirror (.05). Returns how much of the micro normal disappears under the water plane:
+ *   n *= 1.-wetSurface(...)   or   N = normalize(mix(N, geometricNormal, wetSurface(...)))
+ */
+float wetSurface(inout vec3 col, inout float rough, float por, float film, float pool){
+  float soak=por*max(film,pool);
+  col=max(mix(vec3(lum(col)),col,1.+.25*soak),0.)*(1.-.6*soak)*(1.-.12*pool);
+  rough=mix(rough,min(rough,mix(.35,.20,smoothstep(.7,1.,film))),film);
+  rough=mix(rough,.05,pool);
+  return 1.-(1.-.3*film)*(1.-pool);
+}
+/**
+ * Restrained wear for bare surfaces without own maps (barriers, kerbs, railings, posts): hairline scratches, pores, a few stress cracks
+ * in mineral materials, bare metal on scratched steel. Reads the shared 256 px noise texture (3 samples, only close to the camera),
+ * no procedural noise. P world position, N normal, metal 0 mineral .. 1 steel. Call before wetSurface().
+ */
+void microWear(vec3 P, vec3 N, float metal, inout vec3 col, inout float rough){
+  float px=length(fwidth(P)); vec3 a=abs(N); vec2 q=a.y>.6?P.xz:a.x>a.z?P.zy:P.xy;
+  float k=1.-smoothstep(.006,.03,px); if(k<=0.) return;
+  vec4 m=textureLod(uGrain,q*.31+.17,0.), g=textureLod(uGrain,q*2.3,max(0.,log2(px*590.)));       // blotches, pores
+  float s=smoothstep(.60,.74,textureLod(uGrain,vec2(q.x*.23+q.y*.06,q.y*3.1),max(0.,log2(px*400.))).a)*smoothstep(.44,.60,m.a);   // scuffs along the traffic
+  float c=(1.-smoothstep(.004,.014,abs(m.b+(g.b-.5)*.10-.5)))*smoothstep(.50,.60,m.a)*(1.-metal);   // contour of the noise = crack
+  col*=1.+k*((g.b-.5)*mix(.7,.25,metal)-.5*c+s*mix(.25,.6,metal));
+  rough=clamp(rough+k*((g.b-.5)*.25+.1*c-s*.18*metal+(m.b-.5)*.15),.04,1.);
+}
 /** env BRDF, analytic (Karis) */
 vec2 envBRDF(float r,float nv){ const vec4 c0=vec4(-1,-.0275,-.572,.022),c1=vec4(1,.0425,1.04,-.04);
   vec4 q=r*c0+c1; float a=min(q.x*q.x,exp2(-9.28*nv))*q.x+q.y; return vec2(-1.04,1.04)*a+q.zw; }

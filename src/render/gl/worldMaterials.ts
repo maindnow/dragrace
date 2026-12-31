@@ -241,7 +241,10 @@ void main(){
   #endif
   float nv=max(dot(N,V),.02);
   vec3 lamp=lampIrr(vP,N);
-  if(uWet>.01&&N.y>.6){ col*=.6; rough=min(rough,.3); }
+  #if !defined(CUT) && !defined(NMAP)
+    microWear(vP,N,metal,col,rough);
+  #endif
+  float up=smoothstep(.3,.8,N.y); if(uWet>.01&&up>0.) N=normalize(mix(N,gl_FrontFacing?normalize(vN):-normalize(vN),wetSurface(col,rough,.75*(1.-metal)*smoothstep(.2,.55,rough),uWet*up,0.)));
   vec3 E=(lamp*ao+vBk.y*uWarm+headlights(vP,N)+uKeyCol*SAT(dot(N,uKeyDir))*sh)*.3183+envDiffuse(N)*ao+carGlow(vP,N)*.3183;
   // wrap + back-light transmission for leaves, cloth, skin
   #ifndef OFF_SSS
@@ -290,11 +293,11 @@ export function signMaterial(t: THREE.Texture, gain: number, flicker = 0) {
 }
 
 /* ───────── sky ───────── */
-export function skyMaterial(o: { tex: THREE.Texture | null; gain: number; horizon: THREE.Vector3; zenith: THREE.Vector3; tint: THREE.Vector3; yaw: number; hdrOnlyTop: number; win: number; lut: THREE.Texture | null }) {
+export function skyMaterial(o: { tex: THREE.Texture | null; gain: number; horizon: THREE.Vector3; zenith: THREE.Vector3; tint: THREE.Vector3; yaw: number; hdrOnlyTop: number; win: number; lut: THREE.Texture | null; noise: THREE.Texture; moon: THREE.Vector3; moonCol: THREE.Vector3 }) {
   return mat({
     name: 'sky', side: THREE.BackSide, depthWrite: false, defines: o.lut ? { LUT: 1 } : {}, vs: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`,
-    u: { uT: { value: o.tex ?? BLACK }, uGain: { value: o.gain }, uHor: { value: o.horizon }, uZen: { value: o.zenith }, uYaw: { value: o.yaw }, uTint: { value: o.tint }, uTop: { value: o.hdrOnlyTop }, uWin: { value: o.win }, uHasT: { value: o.tex ? 1 : 0 }, uSky: { value: o.lut } },
-    fs: `varying vec3 vD; uniform sampler2D uT; uniform float uGain,uYaw,uTop,uHasT,uTime,uWin; uniform vec3 uHor,uZen,uTint,uFogC; uniform vec4 uOrtho; ${NOISE}
+    u: { uT: { value: o.tex ?? BLACK }, uGain: { value: o.gain }, uHor: { value: o.horizon }, uZen: { value: o.zenith }, uYaw: { value: o.yaw }, uTint: { value: o.tint }, uTop: { value: o.hdrOnlyTop }, uWin: { value: o.win }, uHasT: { value: o.tex ? 1 : 0 }, uSky: { value: o.lut }, uNoise: { value: o.noise }, uMoon: { value: o.moon }, uMoonC: { value: o.moonCol } },
+    fs: `varying vec3 vD; uniform sampler2D uT, uNoise; uniform float uGain,uYaw,uTop,uHasT,uTime,uWin; uniform vec3 uHor,uZen,uTint,uFogC,uMoon,uMoonC; uniform vec4 uOrtho;
     ${SKY_GLSL}
     void main(){ if(uOrtho.w>.5) discard; vec3 d=normalize(vD); float h=max(d.y,0.);
       #ifdef LUT
@@ -302,8 +305,11 @@ export function skyMaterial(o: { tex: THREE.Texture | null; gain: number; horizo
       #else
         vec3 c=mix(uHor,uZen,1.-exp(-h*3.2)), hz=uHor;
       #endif
-      vec2 q=d.xz/(h+.18); float cl=fbm(q*1.1+uTime*.004)*.65+.35*fbm(q*3.1-uTime*.006); cl=smoothstep(.42,.85,cl)*smoothstep(.02,.25,h); c+=hz*cl*.9*exp(-h*1.4);
+      vec2 q=d.xz/(h+.18); float cl=textureLod(uNoise,q*.27+uTime*.001,0.).b*.65+.35*textureLod(uNoise,q.yx*.74-uTime*.0015,0.).a; cl=smoothstep(.42,.85,cl)*smoothstep(.02,.25,h); c+=hz*cl*.9*exp(-h*1.4);
       if(uHasT>.5){ vec2 u=vec2(atan(d.z,d.x)/6.28318+.5+uYaw, asin(clamp(d.y,-1.,1.))/3.14159+.5); vec3 t=texture2DLodEXT(uT,u,0.).rgb*uGain; t=mix(vec3(dot(t,vec3(.3,.5,.2))),t,.45)*uTint; t=t/(1.+t*.8); c=c*.7+t*smoothstep(uTop,uTop+.22,d.y)*smoothstep(uWin,uWin+.3,-d.z/max(length(d.xz),1e-3)); }
+      #ifdef LUT
+        float mo=dot(d,uMoon); c+=uMoonC*(smoothstep(.99955,.99970,mo)*(1.-.8*cl)*(.75+.5*textureLod(uNoise,d.xy*9.,0.).a)+.035*exp((mo-1.)*900.));   // the moon itself: same direction as the light on the mountains
+      #endif
       c=mix(c,uFogC,smoothstep(0.,-.004,d.y)*.85);   // below the horizon there is ground, not sky
       gl_FragColor=vec4(c,1.); }`.replace('texture2DLodEXT', 'textureLod'),
   });

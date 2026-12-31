@@ -3,11 +3,14 @@
  *  scene=garage|race  track=zurich…  car=<CarId>  rival=<CarId>|none  focus=<GarageFocus>  cam=<RaceCam>
  *  t=<race time in s, negative = staging>  wet=0|1  quality=low|medium|high|ultra  live=1 (run in real time)
  *  off=noise,normal,rough,ao,hdri,shadow,reflection,sss,particles,volumetric,motionblur,grade
+ *  bench=1 (light check: 18 % grey ball, chrome ball and white plane on the start line)
  *  paint, finish, vinyl, vc1, vc2, rim, rimsize, neon, tint, ride, camber, parts=bumperF:1,spoiler:2   gap=<m rival is ahead>  nos=<s, nitro start>
  */
 import type { CarId, CarState, CarVisual, GarageFocus, Quality, RaceCam, RaceEvent, RaceSnapshot, TrackId } from '../src/core/types';
 import { OFF } from '../src/render/features';
 import { View } from '../src/render';
+import * as THREE from 'three';
+import { attrDefines, stdMaterial } from '../src/render/gl/worldMaterials';
 
 const q = new URLSearchParams(location.search), g = (k: string, d: string) => q.get(k) ?? d, n = (k: string, d: number) => +(q.get(k) ?? d);
 for (const f of g('off', '').split(',')) if (f) OFF.add(f);
@@ -40,13 +43,18 @@ function advance(t: number) {
   if (A.finished && last <= t && dist(last) <= 402.4) { ev({ t: 'finish', lane: 0, et: 10.612, trap: A.speed }); ev({ t: 'finish', lane: 1, et: 10.804, trap: A.speed - 3 }); }
   last = t;
 }
+function bench() {
+  const V = (v: number) => new THREE.Vector3(v, v, v), put = (geo: THREE.BufferGeometry, m: Parameters<typeof stdMaterial>[0], x: number, y: number, z: number, name: string) => { const o = new THREE.Mesh(geo, stdMaterial({ ...m, name }, attrDefines(geo))); o.position.set(x, y, z); o.name = name; view.scene.add(o); return o; };
+  put(new THREE.SphereGeometry(0.6, 48, 32), { base: V(0.18), rough: 1 }, -0.75, 0.9, -7, 'bench_grey'); put(new THREE.SphereGeometry(0.6, 48, 32), { base: V(1), rough: 0.04, metal: 1 }, 0.75, 0.9, -7, 'bench_chrome');
+  put(new THREE.PlaneGeometry(3, 1.6), { base: V(0.9), rough: 1 }, 0, 2.6, -8.5, 'bench_white');
+}
 const w = window as unknown as Record<string, unknown>;
 (async () => {
   const t0 = performance.now(); await view.init(() => undefined); view.setQuality(g('quality', 'high') as Quality);
   // seeded random → identical particles in every run
   let s = 7; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   if (scene === 'garage') { await view.showGarage(me, g('focus', 'hero') as GarageFocus); for (let i = 0; i < 90; i++) view.step(1 / 30, null); view.step(1 / 60, null); view.draw(); }
-  else { view.setRaceCam(g('cam', 'chase') as RaceCam); await view.setupRace(g('track', 'zurich') as TrackId, g('wet', '1') === '1', me, rival); if (g('live', '0') !== '1') { const from = Math.max(-4, T - n('pre', 2.5)); if (from > -4) { last = -99; advance(from - 1 / 60); } for (let t = from; t <= T; t += 1 / 60) { advance(t); view.step(1 / 60, snap); } view.draw(); } }
+  else { view.setRaceCam(g('cam', 'chase') as RaceCam); await view.setupRace(g('track', 'zurich') as TrackId, g('wet', '1') === '1', me, rival); if (g('bench', '0') === '1') bench(); if (g('live', '0') !== '1') { const from = Math.max(-4, T - n('pre', 2.5)); if (from > -4) { last = -99; advance(from - 1 / 60); } for (let t = from; t <= T; t += 1 / 60) { advance(t); view.step(1 / 60, snap); } view.draw(); } }
   const st = view.stats(); out.textContent = g('hud', '0') === '1' ? JSON.stringify(st) : ''; w.__stats = { ...st, load: Math.round(performance.now() - t0), textures: view.renderer.info.memory, programs: view.renderer.info.programs?.length, missing: view.assets.missing }; w.__view = view; w.__ready = true;
   if (g('live', '0') === '1') { let p = performance.now(), t = -4; const loop = (now: number) => { const dt = (now - p) / 1000; p = now; if (scene === 'race') { t += dt; if (t > 14) { t = -4; last = -99; ev({ t: 'phase', phase: 'stage' }); } advance(t); view.frame(dt, snap); } else view.frame(dt, null); out.textContent = JSON.stringify(view.stats()); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     const c = document.getElementById('c')!; c.addEventListener('pointermove', (e) => { if (e.buttons) view.orbit(e.movementX, e.movementY, 0); }); c.addEventListener('wheel', (e) => view.orbit(0, 0, -e.deltaY * 0.001)); }

@@ -16,7 +16,7 @@ export interface Mood {
 }
 export const MOOD: Record<TrackId, Mood> = {
   zurich: {
-    air: { sunAz: -35, sunEl: -7, moon: 0.7, turbidity: 2.5, mix: 0.75, haze: 0.8, moonlight: 1.6 }, hillGlow: V(0.05, 0.034, 0.018),
+    air: { sunAz: -35, sunEl: -9, moon: 1.6, turbidity: 1.6, mix: 0.6, haze: 0.25, moonlight: 5 }, hillGlow: V(0.05, 0.034, 0.018),
     damp: 0.0, halo: 1.5,
     fog: V(0.010, 0.015, 0.030), density: 0.0048, falloff: 0.045, inscatter: 0.020, hor: V(0.030, 0.040, 0.075), zen: V(0.004, 0.007, 0.020), skyTint: V(0.62, 0.85, 1.75), hdrGain: 0.9, skyFrom: 0.19, yaw: 0.25, win: -1.5, sky: 'basel',
     lampPower: 500, cone: 0.030, lit: 0.24, accent: '#19e0ff', pave: 'pavers', signs: 1,
@@ -24,7 +24,7 @@ export const MOOD: Record<TrackId, Mood> = {
     neon: ['HARDSTRASSE', 'TURBO BAR', 'KREIS 5', 'NACHTBUS', 'ESCHER WYSS', 'KINO', 'HOTEL'],
   },
   basel: {
-    air: { sunAz: 60, sunEl: -8, moon: 0.8, turbidity: 6, mix: 0.6, haze: 0.8, moonlight: 1.4 }, hillGlow: V(0.07, 0.045, 0.022),
+    air: { sunAz: 60, sunEl: -8, moon: 1, turbidity: 5, mix: 0.6, haze: 0.4, moonlight: 5 }, hillGlow: V(0.07, 0.045, 0.022),
     damp: 0.35, halo: 3.6,
     fog: V(0.020, 0.030, 0.046), density: 0.0135, falloff: 0.055, inscatter: 0.075, hor: V(0.085, 0.070, 0.070), zen: V(0.008, 0.014, 0.030), skyTint: V(0.75, 0.92, 1.45), hdrGain: 0.8, skyFrom: 0.19, yaw: 0.25, win: -1.5,
     lampPower: 500, cone: 0.05, lit: 0.24, accent: '#ff7a1a', pave: 'concrete_wall', signs: 0.4, water: V(0.004, 0.010, 0.012),
@@ -32,7 +32,7 @@ export const MOOD: Record<TrackId, Mood> = {
     neon: ['RHEINHAFEN', 'DOCK 3', 'KRAN BAR', 'DREILAND'],
   },
   bern: {
-    air: { sunAz: 20, sunEl: -8, moon: 1, turbidity: 2, mix: 0.7, haze: 0.7, moonlight: 1.8 }, hillGlow: V(0.05, 0.032, 0.015),
+    air: { sunAz: 20, sunEl: -9, moon: 1.6, turbidity: 1.6, mix: 0.6, haze: 0.18, moonlight: 9 }, hillGlow: V(0.05, 0.032, 0.015),
     damp: 0.18, halo: 1.5,
     fog: V(0.026, 0.017, 0.012), density: 0.0045, falloff: 0.05, inscatter: 0.020, hor: V(0.030, 0.026, 0.036), zen: V(0.006, 0.007, 0.016), skyTint: V(0.75, 0.85, 1.45), hdrGain: 0.7, skyFrom: 0.19, yaw: 0.8, win: -1.5, sky: 'basel',
     lampPower: 540, cone: 0.026, lit: 0.24, accent: '#ffb04a', pave: 'cobblestone', signs: 0.5,
@@ -48,7 +48,7 @@ export const MOOD: Record<TrackId, Mood> = {
     neon: ['QUAI', 'LE LAC', 'HOTEL', 'JET BAR'],
   },
   lausanne: {
-    air: { sunAz: 30, sunEl: -7, moon: 0.9, turbidity: 2, mix: 0.7, haze: 0.7, moonlight: 1.8 }, hillGlow: V(0.05, 0.034, 0.020),
+    air: { sunAz: 30, sunEl: -8, moon: 1.4, turbidity: 1.6, mix: 0.65, haze: 0.2, moonlight: 9 }, hillGlow: V(0.05, 0.034, 0.020),
     damp: 0.5, halo: 1.1,
     fog: V(0.012, 0.016, 0.022), density: 0.0045, falloff: 0.04, inscatter: 0.018, hor: V(0.030, 0.034, 0.052), zen: V(0.004, 0.006, 0.014), skyTint: V(0.7, 0.85, 1.6), hdrGain: 0.7, skyFrom: 0.19, yaw: 0.55, win: -1.5, sky: 'basel',
     lampPower: 240, cone: 0.02, lit: 0.24, accent: '#ff2a7a', pave: 'pavers', signs: 0.8,

@@ -17,20 +17,21 @@ from hdri_textures import TEXTURES
 
 OUT = CACHE / "masters"
 LUM = np.array([.2126, .7152, .0722], np.float32)
-# keep = share of the tile-sized blotches that stays, median = target albedo, sat = colourfulness, dx = source has green down
+# keep = share of the tile-sized blotches that stays (default 5 %), median = target albedo, sat = colourfulness, dx = source has green down,
+# rough = range of the 5th .. 95th percentile where the scan is implausibly smooth or flat, metal = the scan shows bare metal
 FIX = {
-    "road": dict(median=.105, sat=.45, keep=.5, orm=1024),
-    "asphalt_city": dict(keep=.5),
-    "concrete_wall": dict(keep=.6, sat=.8),
-    "garage_floor": dict(dx=True, keep=.5),
-    "brick": dict(keep=.45),
-    "corrugated": dict(keep=.6, metal=True),
-    "shutter": dict(keep=.7),
-    "sandstone": dict(keep=.45),
-    "plaster": dict(keep=.18, median=.44, size=512),
-    "cobblestone": dict(keep=.35, median=.24),
-    "pavers": dict(keep=.6),
-    "roof_tiles": dict(keep=.5),
+    "road": dict(median=.10, sat=.45, orm=1024),
+    "asphalt_city": dict(rough=(.76, .92)),
+    "concrete_wall": dict(sat=.8, rough=(.74, .90)),
+    "garage_floor": dict(dx=True),
+    "brick": dict(rough=(.72, .92)),
+    "corrugated": dict(metal=True),
+    "shutter": dict(),
+    "sandstone": dict(rough=(.72, .90)),
+    "plaster": dict(median=.44, size=512),
+    "cobblestone": dict(median=.24, rough=(.50, .85)),
+    "pavers": dict(rough=(.78, .92)),
+    "roof_tiles": dict(),
     "tunnel_tiles": dict(),
 }
 
@@ -118,8 +119,9 @@ def build(key):
     ref = blur(l, s / 32)
     w = np.linalg.lstsq(A, (l / ref - 1).ravel(), rcond=None)[0]
     c /= np.clip(1 + (A @ w).reshape(l.shape), .55, 1.8)[..., None]
-    low = blur(c, s / 9)
-    c *= (low.mean((0, 1)) / low) ** (1 - f.get("keep", 1))
+    for r in (9, 9, 8):  # repeated: one pass leaves 6 % in sets made of single stones
+        low = blur(c, s / r)
+        c *= (low.mean((0, 1)) / low) ** (1 - f.get("keep", .05))
     l = (c @ LUM)[..., None]
     c = l + (c - l) * f.get("sat", 1)
     if "median" in f:
@@ -131,8 +133,12 @@ def build(key):
     # orm
     if o.shape[0] == s:
         if key == "road":
-            stone = np.clip((blur(c @ LUM, .8) - .07) / .22, 0, 1)
-            o[..., 1] = .90 - .24 * stone + (o[..., 1] - o[..., 1].mean())
+            stone = np.clip((blur(c @ LUM, .8) - .07) / .22, 0, 1)      # traffic polishes the exposed stones
+            o[..., 1] = .92 - .17 * stone + (o[..., 1] - o[..., 1].mean())
+        elif "rough" in f:
+            r, (a, b) = blur(o[..., 1], .7), f["rough"]
+            p, q = np.quantile(r, [.05, .95])
+            o[..., 1] = np.clip(a + (r - p) / max(q - p, .02) * (b - a), a - .08, b + .04)
     o = heal(o - (blur(o, s / 10) - o.mean((0, 1))) * (.6 if key != "corrugated" else 0), s // 64)
     if not f.get("metal"):
         o[..., 2] = 0

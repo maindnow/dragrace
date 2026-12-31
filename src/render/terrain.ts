@@ -36,7 +36,7 @@ const TERRAIN_FS = /* glsl */`
 ${FS}
 ${SKY_GLSL}
 varying float vAo;
-uniform sampler2D uMap, uSplat; uniform vec4 uDom, uZone; uniform vec3 uMoon, uMoonE, uAmb, uExt, uCityE;   // uZone: snow line, tree line, rock slope
+uniform sampler2D uMap, uSplat, uNoise; uniform vec4 uDom, uZone; uniform vec3 uMoon, uMoonE, uAmb, uExt, uCityE;   // uZone: snow line, tree line, rock slope
 void main(){
   vec4 m=texture2D(uMap,vec2((vP.x-uDom.x)*uDom.z,(-vP.z-uDom.y)*uDom.z));
   vec3 N=vec3(m.x*2.-1.,0.,1.-m.y*2.); N.y=sqrt(max(1.-dot(N.xz,N.xz),.04)); N=normalize(N);
@@ -44,11 +44,13 @@ void main(){
   #ifdef FINE
     s=mix(s,texture2D(uSplat,(vP.xz*mat2(.8,.6,-.6,.8)+vP.y*.4)*.0083),.45);
   #endif
+  // broad variation from the baked noise texture, two scales that never line up, so no tile shows
+  float n1=texture2D(uNoise,vP.xz*.00113).b*.6+texture2D(uNoise,vP.zx*mat2(.8,.6,-.6,.8)*.00071).a*.4, n2=texture2D(uNoise,vP.xz*mat2(.6,.8,-.8,.6)*.00197+.37).b; s=mix(vec4(.5),s,.75+.5*n2);
   // splat weights: slope from the eroded normal, height bands, water flow of the erosion simulation
-  float steep=1.-N.y, flow=m.z, y=vP.y+(s.g-.5)*70.+(vnoise(vP.xz*.006)-.5)*70.;
+  float steep=1.-N.y, flow=m.z, y=vP.y+(s.g-.5)*70.+(n1-.5)*90.;
   float rock=smoothstep(uZone.z*.32,uZone.z*.62,steep+(s.r-.5)*.16);
   float snow=smoothstep(uZone.x-25.,uZone.x+45.,y+flow*60.)*(1.-.85*smoothstep(.46,.74,steep+(s.r-.5)*.35-flow*.2));
-  float wood=(1.-smoothstep(uZone.y-20.,uZone.y+40.,y))*smoothstep(.10,.42,steep*1.6+flow*.45+(vnoise(vP.xz*.0105+7.)-.35)*.9);
+  float wood=(1.-smoothstep(uZone.y-20.,uZone.y+40.,y))*smoothstep(.10,.42,steep*1.6+flow*.45+(n2-.38)*1.0);
   vec3 c=mix(vec3(.105,.125,.055),vec3(.13,.115,.075),smoothstep(.45,.9,flow))*(.45+1.1*s.g);
   c=mix(c,vec3(.022,.034,.020)*(.15+1.9*s.b),wood);
   c=mix(c,vec3(.19,.18,.17)*(.25+1.5*s.r),rock*(1.-.55*wood));
@@ -63,8 +65,8 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`;
 
-export function buildTerrain(D: TerrainData, sky: Atmosphere, o: { fine: boolean; hi: boolean; cityLight: THREE.Vector3 }) {
-  const H = D.head, u = { uMap: { value: D.map }, uSplat: { value: D.splat }, uDom: { value: new THREE.Vector4(H.origin[0], H.origin[1], 1 / H.size, 0) }, uZone: { value: new THREE.Vector4(H.snow, H.tree, H.rock, 0) }, uMoon: { value: sky.moon }, uMoonE: { value: sky.moonE }, uAmb: { value: sky.ambient }, uExt: { value: sky.extinction }, uCityE: { value: o.cityLight }, uSky: { value: sky.lut } };
+export function buildTerrain(D: TerrainData, sky: Atmosphere, o: { fine: boolean; hi: boolean; cityLight: THREE.Vector3; noise: THREE.Texture }) {
+  const H = D.head, u = { uMap: { value: D.map }, uSplat: { value: D.splat }, uNoise: { value: o.noise }, uDom: { value: new THREE.Vector4(H.origin[0], H.origin[1], 1 / H.size, 0) }, uZone: { value: new THREE.Vector4(H.snow, H.tree, H.rock, 0) }, uMoon: { value: sky.moon }, uMoonE: { value: sky.moonE }, uAmb: { value: sky.ambient }, uExt: { value: sky.extinction }, uCityE: { value: o.cityLight }, uSky: { value: sky.lut } };
   const vs = `${VS} attribute float aAo; varying float vAo; void main(){ worldVert(); vAo=aAo; }`, m = mat({ name: 'terrain', vs, fs: TERRAIN_FS, u, defines: o.fine ? { FINE: 1 } : {} }), P = new THREE.BufferAttribute(D.pos, 3), A = new THREE.BufferAttribute(D.ao, 1, true), hi: THREE.Mesh[] = [], lo: THREE.Mesh[] = [];
   for (const p of H.parts) {
     if (p.lod === 'hi' && !o.hi) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setAttribute('aAo', A); g.setIndex(new THREE.BufferAttribute(D.index.subarray(p.start, p.start + p.count), 1));

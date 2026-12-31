@@ -8,7 +8,7 @@
 The unpruned city GLB (tools/cities/build.py writes it to $CITY_SCRATCH) supplies the buildings that hide terrain."""
 import json, math, os, struct, sys, time
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, minimum_filter
 from PIL import Image
 import erosion as E
 from config import CITY
@@ -115,7 +115,8 @@ def main(name):
     t = time.time(); c = CITY[name]; H, flow = heightfield(c, name); print(name, 'height %.0f..%.0f m' % (H.min(), H.max()), '%.0fs' % (time.time() - t)); bvh = city_bvh(name); m = np.array(c['moon']); m = m / np.linalg.norm(m)
     ao = E.ambient(H, CELL); parts = []; allV = []; allT = []; off = 0; seen = None
     for lod, rings in (('hi', RINGS), ('lo', LOW)):
-        V, T = clipmap(H, rings); full = len(T); b_ = bvh if lod == 'hi' else None; k = visible(V, H, b_)[T].any(1); w = np.nonzero(~k)[0]; k[w] = visible(V[T[w]].mean(1), H, b_)     # the mirror image leaves out far buildings, so they hide nothing there
+        V, T = clipmap(H, rings); full = len(T); b_ = bvh if lod == 'hi' else None; Ho = minimum_filter(H, 5 if lod == 'hi' else 17)     # a coarse mesh cuts the crests off: test against the lowest it can be, or gaps open behind saddles
+        k = visible(V, Ho, b_)[T].any(1); w = np.nonzero(~k)[0]; k[w] = visible(V[T[w]].mean(1), Ho, b_)     # the mirror image leaves out far buildings, so they hide nothing there
         near = np.zeros(len(V), bool); near[T[k]] = True; k = near[T].sum(1) >= 2     # one more row around everything that is seen
         V, T, _ = compact(V, T[k]); print(f'  {lod}: {full} → {len(T)} triangles, {len(V)} vertices')
         if lod == 'hi': seen = V
