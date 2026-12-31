@@ -59,7 +59,7 @@ android {
 
     androidResources {
         // already compressed formats are stored as-is
-        noCompress += listOf("webp", "ogg", "mp3", "m4a", "png", "jpg")
+        noCompress += listOf("webp", "ktx2", "ogg", "mp3", "m4a", "png", "jpg")
         localeFilters += listOf("en", "de")
     }
 

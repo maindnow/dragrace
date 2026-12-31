@@ -40,7 +40,7 @@ def hdris():
         dst.write_bytes(src.read_bytes())
         entry = entry_file(dst, type="hdr-rgbe", dims=[1024, 512], source=f"https://polyhaven.com/a/{aid}",
                            licence="CC0", note=note)
-        if bg_w:
+        if bg_w and False:  # backdrops are no longer shipped
             jpg = fetch(f["tonemapped"]["url"], CACHE / "hdri" / f"{aid}.jpg")
             bg = ENV / "hdri" / f"{key}_bg.webp"
             Image.open(jpg).convert("RGB").resize((bg_w, bg_w // 2), Image.LANCZOS).save(bg, quality=74, method=6)
