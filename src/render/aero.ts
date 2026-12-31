@@ -19,7 +19,7 @@ vec3 film(vec3 c){ c*=uExp*1.35; c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); return p
 
 export class Aero {
   private scene = new THREE.Scene(); private trails: THREE.Mesh; private burst: THREE.Mesh; private to = Array.from({ length: N }, () => new THREE.Vector4()); private tp = Array.from({ length: N }, () => new THREE.Vector4()); private vp = [new THREE.Vector4(), new THREE.Vector4()]; private vd = [new THREE.Vector4(1, 1, 1, 0), new THREE.Vector4(1, 1, 1, 0)];
-  private px = new THREE.Vector2(); private age = [9, 9]; private was = [false, false]; private str = new Float32Array(N); private size = new THREE.Vector2();
+  private px = new THREE.Vector2(); private age = [9, 9]; private was = [false, false]; private str = new Float32Array(N); private size = new THREE.Vector2(); private primed = false;
   constructor(private post: Post, /** 1 wing trails, 2 also spray and burst */ private level: number) {
     const u = { tDepth: post.u.tDepth, uNF: post.u.uNF, uExp: post.u.uExp, uPxC: { value: this.px } };
     // x = 0…1 along the trail, y = side, z = trail index
@@ -55,7 +55,7 @@ export class Aero {
       fs: `varying vec4 vC; varying float vZ; varying vec4 vQ; varying vec3 vN2,vP2; uniform float uTime; ${NOISE} ${OUT}
         void main(){ float u=vQ.y, an=vQ.x, nv=abs(dot(normalize(vN2),normalize(cameraPosition-vP2)));
           float n=fbm(vec2(an*2.2+vQ.w*9.,u*2.4-uTime*7.)), n2=fbm(vec2(an*6.+vQ.w*5.,u*5.-uTime*15.));
-          float a=smoothstep(n*.34,.22+n*.45,u)*pow(1.-u,1.2)*smoothstep(-.25,.25,an)*smoothstep(3.39,2.89,an)*smoothstep(.22,.78,n*.7+n2*.45)*smoothstep(.0,.26,nv);
+          float a=smoothstep(n*.34,.22+n*.45,u)*pow(1.-u,1.2)*smoothstep(-.25,.25,an)*smoothstep(3.39,2.89,an)*smoothstep(.22,.78,n*.7+n2*.45)*smoothstep(.04,.50,nv);
           a=min(a*vC.a,.62)*smoothstep(-.10,.45,gapTo(vZ)); if(a<.003) discard; gl_FragColor=vec4(film(vC.rgb*(.75+.5*n2))*a,a); }` }));
     this.burst.frustumCulled = false; this.scene.add(this.burst); this.trails.visible = this.burst.visible = false;
   }
@@ -72,14 +72,19 @@ export class Aero {
         if (o.w > 0.01) any = true;
       }
       if (a.on && a.nitro && !this.was[c] && wet && this.level > 1 && a.v > 12) this.age[c] = 0; this.was[c] = a.on && a.nitro; this.age[c] += dt / 0.9;
-      this.vp[c].set(a.x, 0, a.z, Math.min(1, this.age[c])); this.vd[c].set(a.halfW, a.height, a.rear, 1.5); if (this.age[c] < 1 && a.on) vap = true; else this.vp[c].w = 1;
+      this.vp[c].set(a.x, 0, a.z, Math.min(1, this.age[c])); this.vd[c].set(a.halfW, a.height, a.rear, 1.15); if (this.age[c] < 1 && a.on) vap = true; else this.vp[c].w = 1;
     }
     this.trails.visible = any; this.burst.visible = vap;
   }
   get calls() { return (this.trails.visible ? 1 : 0) + (this.burst.visible ? 1 : 0); }
   get triangles() { return (this.trails.visible ? N * SEG * 2 : 0) + (this.burst.visible ? ARC * LEN * 4 : 0); }
   /** into the canvas, after the composite */
-  render(r: THREE.WebGLRenderer, cam: THREE.Camera) { if (!this.trails.visible && !this.burst.visible) return; r.getDrawingBufferSize(this.size); this.px.set(1 / this.size.x, 1 / this.size.y); r.setRenderTarget(null); r.render(this.scene, cam); }
+  render(r: THREE.WebGLRenderer, cam: THREE.Camera) {
+    // the first frame is drawn by the view's warm() behind the loading screen: draw both meshes there (collapsed, so nothing shows), otherwise the driver finishes the pipeline at the first nitro shot
+    if (!this.primed) { this.primed = true; const a = this.trails.visible, b = this.burst.visible; this.trails.visible = this.burst.visible = true; this.draw(r, cam); this.trails.visible = a; this.burst.visible = b; return; }
+    if (this.trails.visible || this.burst.visible) this.draw(r, cam);
+  }
+  private draw(r: THREE.WebGLRenderer, cam: THREE.Camera) { r.getDrawingBufferSize(this.size); this.px.set(1 / this.size.x, 1 / this.size.y); r.setRenderTarget(null); r.render(this.scene, cam); }
   compile(r: THREE.WebGLRenderer, cam: THREE.Camera) { this.trails.visible = this.burst.visible = true; const p = r.compileAsync(this.scene, cam); this.trails.visible = this.burst.visible = false; return p; }
   dispose() { for (const m of [this.trails, this.burst]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }
 }

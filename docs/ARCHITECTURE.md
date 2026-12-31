@@ -41,6 +41,14 @@ Beschrieben in `public/assets/env/manifest.json`: `hdri`, `textures`, `props` (G
 - JSON: Lampen, Schilder, Bäume, Tram-Oberleitungen, Absperrungen, Zuschauer als Instanzlisten `{prop, pos, rotY, scale}`, dazu Wasserflächen, Nebel, Lichtstimmung.
 - ≤ 180 000 Dreiecke sichtbar je Stadt, ≤ 40 Draw Calls.
 
+## Vertrag: Gelände, Himmel, Fassaden
+- `env/terrain/<TrackId>.bin` (`NTR1`, JSON-Kopf, Indizes, Punkte, Dorflichter) und `<TrackId>.webp` (Normale x/z, Abfluss, Mondlicht mit Schlagschatten). Erzeugt von `tools/terrain/build.py`: Rauschen, Tropfen-Erosion, verschachtelte Ringe 20/40/80 m mit stufenlosem Übergang, fest um die Strecke. Unsichtbare Dreiecke fallen weg. Die Formen sind erfunden und erinnern nur an die echte Silhouette.
+- Reihenfolge: `tools/cities/build.py <stadt>` zuerst (schreibt die Verdecker nach `$CITY_SCRATCH`), dann `tools/terrain/build.py <stadt>`.
+- `splat.webp`: Fels, Wiese, Wald, Schnee. Gemischt nach Neigung, Höhe und Abfluss (`src/render/terrain.ts`).
+- `src/render/sky.ts`: Rayleigh-/Mie-Einfachstreuung mit Dämmerung und Mond, beim Laden in eine 48×24-Tabelle gerechnet. Dieselbe Tabelle färbt Himmel, Dunst, Umgebungslicht des Geländes und über die Umgebungssonde Lack und nasse Strasse. Die Mondrichtung steht im Gelände-Kopf. Der Schatten auf der Strasse kommt von den Lampen, nicht vom Mond.
+- `env/cities/facades.bin` (`tools/cities/wfc.py`): 6 Stile × 64×64 Fassadenmodule per Wave Function Collapse. Shader (`FACADE_FS`) und `building.py` lesen dieselben Zellen.
+- Lichtprüfung: `dev/render.html?scene=race&bench=1` (Graukugel 18 %, Chromkugel, weisse Fläche).
+
 ## Effekte rund ums Rennen (`src/render/extras.ts`)
 - `post.ts`/`fx.ts`: Stossdiamanten in der Lachgasflamme, Abstand und Helligkeit folgen dem Flaschendruck (`nitroLeft`).
 - `aero.ts`: Randwirbel am Heckflügel (ab etwa 170 km/h), Gischtwirbel, Dampfstoss bei Nässe. Wird nach dem Composite gezeichnet, Verdeckung über die Szenentiefe.

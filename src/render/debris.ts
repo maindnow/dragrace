@@ -67,14 +67,14 @@ export interface Blast { on: boolean; x: number; z: number; front: number; rear:
 
 /** rigid bodies of one track */
 class World {
-  private j; private bi; private ids: InstanceType<JoltModule['BodyID']>[] = []; private p; private q; private f; private at; private zero; private refs: { Release(): void }[] = [];
+  private j; private bi; private ids: InstanceType<JoltModule['BodyID']>[] = []; private p; private q; private f; private at; private zero; private refs: { Release(): void }[] = []; private pp = 0; private pq = 0; private pf = 0; private pa = 0;
   constructor(private J: JoltModule, private items: Item[], id: TrackId) {
     const s = new J.JoltSettings(); s.mMaxBodies = 128; s.mMaxBodyPairs = 1024; s.mMaxContactConstraints = 512; s.mMaxWorkerThreads = 0;
     // layer 0 static, 1 moving; static never tests static
     const o = new J.ObjectLayerPairFilterTable(2); o.EnableCollision(0, 1); o.EnableCollision(1, 1); const b0 = new J.BroadPhaseLayer(0), b1 = new J.BroadPhaseLayer(1), bp = new J.BroadPhaseLayerInterfaceTable(2, 2); bp.MapObjectToBroadPhaseLayer(0, b0); bp.MapObjectToBroadPhaseLayer(1, b1); J.destroy(b0); J.destroy(b1);
     s.mObjectLayerPairFilter = o; s.mBroadPhaseLayerInterface = bp; s.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, o, 2);
     this.j = new J.JoltInterface(s); J.destroy(s); this.bi = this.j.GetPhysicsSystem().GetBodyInterface();
-    this.p = new J.RVec3(0, 0, 0); this.q = new J.Quat(0, 0, 0, 1); this.f = new J.Vec3(0, 0, 0); this.at = new J.RVec3(0, 0, 0); this.zero = new J.Vec3(0, 0, 0);
+    this.p = new J.RVec3(0, 0, 0); this.q = new J.Quat(0, 0, 0, 1); this.f = new J.Vec3(0, 0, 0); this.at = new J.RVec3(0, 0, 0); this.zero = new J.Vec3(0, 0, 0); this.pp = J.getPointer(this.p) >> 2; this.pq = J.getPointer(this.q) >> 2; this.pf = J.getPointer(this.f) >> 2; this.pa = J.getPointer(this.at) >> 2;
     const wall = (x0: number, x1: number, y0: number, y1: number, z0 = -760, z1 = 60) => {
       this.f.Set((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2); const h = new J.BoxShape(this.f, 0.01); this.at.Set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); this.q.Set(0, 0, 0, 1);
       const c = new J.BodyCreationSettings(h, this.at, this.q, J.EMotionType_Static, 0); c.mFriction = 0.6; this.bi.CreateAndAddBody(c, J.EActivation_DontActivate); J.destroy(c);
@@ -96,15 +96,17 @@ class World {
   reset() { this.items.forEach((it, i) => { this.place(it); this.bi.SetPositionRotationAndVelocity(this.ids[i], this.at, this.q, this.zero, this.zero); this.bi.DeactivateBody(this.ids[i]); }); }
   get active() { return this.j.GetPhysicsSystem().GetNumActiveBodies(this.J.EBodyType_RigidBody); }
   isActive(i: number) { return this.bi.IsActive(this.ids[i]); }
-  /** force at the pressure point; wakes the body */
-  push(i: number, fx: number, fy: number, fz: number, x: number, y: number, z: number) { this.f.Set(fx, fy, fz); this.at.Set(x, y, z); this.bi.AddForce(this.ids[i], this.f, this.at, this.J.EActivation_Activate); }
+  /** force x y z and pressure point x y z for push(); a buffer, because number arguments would be boxed on every call */
+  arg = new Float32Array(6);
+  /** applies arg; wakes the body */
+  push(i: number) { const h = this.J.HEAPF32, a = this.arg; for (let k = 0; k < 3; k++) { h[this.pf + k] = a[k]; h[this.pa + k] = a[k + 3]; } this.bi.AddForce(this.ids[i], this.f, this.at, this.J.EActivation_Activate); }
   step(dt: number) { this.j.Step(dt, 1); }
   /** runs every code path once while the loading screen is up, then restores the start position */
-  warm() { for (let i = 0; i < this.items.length; i++) this.push(i, 0, BODY[this.items[i].k].m * 60, 0, this.items[i].x, this.items[i].y + 0.05, this.items[i].z); for (let i = 0; i < 24; i++) this.step(1 / 60); this.reset(); this.step(1 / 60); this.reset(); }
+  warm() { for (let i = 0; i < this.items.length; i++) { const t = this.items[i], a = this.arg; a[0] = a[2] = 0; a[1] = BODY[t.k].m * 60; a[3] = t.x; a[4] = t.y + 0.05; a[5] = t.z; this.push(i); } for (let i = 0; i < 24; i++) this.step(1 / 60); this.reset(); this.step(1 / 60); this.reset(); }
   /** position and rotation into d[o…o+6], speed into v[i*3…] */
   read(i: number, d: Float32Array, v: Float32Array) {
-    this.bi.GetPositionAndRotation(this.ids[i], this.p, this.q); const o = i * 7, l = this.bi.GetLinearVelocity(this.ids[i]); d[o] = this.p.GetX(); d[o + 1] = this.p.GetY(); d[o + 2] = this.p.GetZ(); d[o + 3] = this.q.GetX(); d[o + 4] = this.q.GetY(); d[o + 5] = this.q.GetZ(); d[o + 6] = this.q.GetW();
-    v[i * 3] = l.GetX(); v[i * 3 + 1] = l.GetY(); v[i * 3 + 2] = l.GetZ();
+    this.bi.GetPositionAndRotation(this.ids[i], this.p, this.q); const o = i * 7, l = this.bi.GetLinearVelocity(this.ids[i]), h = this.J.HEAPF32, a = this.pp, b = this.pq, c = this.J.getPointer(l) >> 2;
+    for (let k = 0; k < 3; k++) { d[o + k] = h[a + k]; v[i * 3 + k] = h[c + k]; } for (let k = 0; k < 4; k++) d[o + 3 + k] = h[b + k];   // straight from the wasm memory: getters would leave a boxed number each
   }
   dispose() { for (const i of this.ids) { this.bi.RemoveBody(i); this.bi.DestroyBody(i); this.J.destroy(i); } for (const r of this.refs) r.Release(); for (const x of [this.p, this.q, this.f, this.at, this.zero]) this.J.destroy(x); this.J.destroy(this.j); }
 }
@@ -112,7 +114,7 @@ class World {
 const H = 1 / 60;
 export class Debris {
   group = new THREE.Group(); items: Item[]; ready = false; /** settles when the physics runs or has failed */ loaded: Promise<void>; /** time of the last update in ms */ ms = 0; triangles = 0;
-  private w: World | null = null; private dead = false; private acc = 0; private d: Float32Array; private v: Float32Array; private mesh: THREE.InstancedMesh[] = []; private slot: Uint8Array; private blob: THREE.InstancedMesh; private seed = 1;
+  private w: World | null = null; private dead = false; private n = new Float64Array([0, 1]);  /* time not yet simulated, random seed */ private d: Float32Array; private v: Float32Array; private mesh: THREE.InstancedMesh[] = []; private slot: Uint8Array; private blob: THREE.InstancedMesh;
   private M = new THREE.Matrix4(); private P = new THREE.Vector3(); private Q = new THREE.Quaternion(); private S = new THREE.Vector3();
   constructor(id: TrackId, n: number, load: () => Promise<JoltModule | null> = loadJolt) {
     const it = (this.items = layout(id, n)); this.d = new Float32Array(it.length * 7); this.v = new Float32Array(it.length * 3); this.slot = new Uint8Array(it.length); const col = new THREE.Color();
@@ -127,14 +129,14 @@ export class Debris {
     this.home(); this.loaded = load().then((J) => { if (!J || this.dead) return; try { this.w = new World(J, this.items, id); this.w.warm(); this.ready = true; } catch (e) { console.warn('jolt', e); } });
   }
   private home() { this.items.forEach((it, i) => { const h = it.rot / 2; this.d.set([it.x, it.y, it.z, 0, Math.sin(h), 0, Math.cos(h)], i * 7); this.write(i); }); this.v.fill(0); this.flush(); }
-  reset() { this.w?.reset(); this.acc = 0; this.home(); }
+  reset() { this.w?.reset(); this.n[0] = 0; this.home(); }
   private write(i: number) {
     const it = this.items[i], d = this.d, o = i * 7, y = d[o + 1], s = this.slot[i]; this.P.set(d[o], y, d[o + 2]); this.Q.set(d[o + 3], d[o + 4], d[o + 5], d[o + 6]); this.M.compose(this.P, this.Q, this.S.setScalar(it.s)); this.mesh[it.k].setMatrixAt(s, this.M);
     const ax = Math.abs(d[o]), gy = ax > 7.02 && ax < 7.22 && y > BAR_TOP - 0.05 ? BAR_TOP : ax > 6.5 ? KERB : 0, r = it.k === Loose.Cone ? 0.27 : it.k === Loose.Tyre ? 0.46 : it.k === Loose.Cup ? 0.075 : 0.17 * it.s, a = (it.k === Loose.Litter ? 0.5 : 0.8) * Math.max(0, 1 - (y - gy) * (it.k === Loose.Tyre ? 1.6 : 1.1)), e = this.M.elements;
     e.fill(0); e[0] = e[10] = r; e[5] = a; e[12] = d[o]; e[13] = gy + 0.006; e[14] = d[o + 2]; e[15] = 1; this.blob.setMatrixAt(i, this.M);
   }
   private flush() { for (const m of this.mesh) m.instanceMatrix.needsUpdate = true; this.blob.instanceMatrix.needsUpdate = true; }
-  private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+  private rnd() { this.n[1] = (this.n[1] * 16807) % 2147483647; return this.n[1] / 2147483647; }
   /** air speed at an object from both cars → drag force. About twice as strong as real air, otherwise nothing heavier than paper would react */
   private blow(cars: readonly Blast[]): boolean {
     let any = false; const n = this.items.length, d = this.d, v = this.v;
@@ -153,13 +155,13 @@ export class Debris {
       if (ux * ux + uy * uy + uz * uz < 6) continue;
       ux -= v[i * 3]; uy -= v[i * 3 + 1]; uz -= v[i * 3 + 2]; const u = Math.sqrt(ux * ux + uy * uy + uz * uz), f = Math.min(0.6 * B.a * u, 0.45 * B.m / H); // never faster than the air
       if (f * u < B.m * B.f * B.g * 4 && !this.w!.isActive(i)) continue; // held by friction
-      const s = this.items[i].k === Loose.Litter ? 0.05 : 0.02; this.w!.push(i, ux * f, uy * f, uz * f, x + (this.rnd() - 0.5) * s, y + (this.items[i].k === Loose.Cone ? 0.22 : 0) + B.h, z + (this.rnd() - 0.5) * s); any = true;
+      const s = this.items[i].k === Loose.Litter ? 0.05 : 0.02; const a = this.w!.arg; a[0] = ux * f; a[1] = uy * f; a[2] = uz * f; a[3] = x + (this.rnd() - 0.5) * s; a[4] = y + (this.items[i].k === Loose.Cone ? 0.22 : 0) + B.h; a[5] = z + (this.rnd() - 0.5) * s; this.w!.push(i); any = true;
     }
     return any;
   }
   update(dt: number, cars: readonly Blast[]) {
-    if (!this.w) return; const t0 = performance.now(); this.acc = Math.min(this.acc + dt, 3 * H); let moved = false;
-    while (this.acc >= H * 0.999) { this.acc -= H; const p = this.blow(cars); if (!p && this.w.active === 0) continue; this.w.step(H); moved = true; for (let i = 0; i < this.items.length; i++) if (this.w.isActive(i)) this.w.read(i, this.d, this.v); }
+    if (!this.w) return; const t0 = performance.now(); this.n[0] = Math.min(this.n[0] + dt, 3 * H); let moved = false;
+    while (this.n[0] >= H * 0.999) { this.n[0] -= H; const p = this.blow(cars); if (!p && this.w.active === 0) continue; this.w.step(H); moved = true; for (let i = 0; i < this.items.length; i++) if (this.w.isActive(i)) this.w.read(i, this.d, this.v); }
     if (moved) { for (let i = 0; i < this.items.length; i++) if (this.w.isActive(i)) this.write(i); this.flush(); } this.ms = performance.now() - t0;
   }
   get awake() { return this.w?.active ?? 0; }

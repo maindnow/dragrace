@@ -1,5 +1,5 @@
 /**
- * Fails if a race still compiles shaders after the green light, or breaks the draw call / triangle budget.
+ * Fails if a race still compiles shaders after loading (checked on every drawn frame, because the programs are freed at the end), or breaks the draw call / triangle budget.
  *   node tests/e2e/warm.mjs <url> [city,city]
  */
 import { createRequire } from 'module';
@@ -22,13 +22,13 @@ for (const track of cities) {
     g.profile = { ...g.profile, cars: [car('skyra')], active: 0 }; g.autopilot = 0.95; g.hidden = false;
     g.ui.host.startRace({ mode: 'quick', track, wet: true, purse: 0, bet: 0, pinkSlip: false, rival: { id: 'x', name: 'Test', crew: '', boss: false, car: car('hellion'), skill: 0.8, taunt: { de: '', en: '' }, defeat: { de: '', en: '' }, color: '#fff' } });
     await wait(() => g.sim && !g.loadingRace && g.ui.current === 'race'); g.hidden = true;
-    const names = () => g.view.renderer.info.programs.map(p => p.cacheKey), before = new Set(names());
-    let calls = 0, tris = 0, n = 0; const step = g.view.frame;
-    g.view.frame = (dt, s) => { g.view.step(dt, s); if (n++ % 40 === 0) { g.view.draw(); const st = g.view.stats(); calls = Math.max(calls, st.drawCalls); tris = Math.max(tris, st.triangles); } };
+    const names = () => g.view.renderer.info.programs.map(p => p.cacheKey), before = new Set(names()), late = new Set();
+    let calls = 0, tris = 0, n = 0, drawn = 0; const step = g.view.frame;
+    g.view.frame = (dt, s) => { g.view.step(dt, s); const busy = s && s.cars.some(c => c && (c.nitroActive || c.shifting)); if (n++ % (busy ? 12 : 30) === 0) { g.view.draw(); const st = g.view.stats(); calls = Math.max(calls, st.drawCalls); tris = Math.max(tris, st.triangles); drawn++; for (const k of names()) if (!before.has(k)) late.add(k); } };
     for (let i = 0; i < 6000 && g.sim; i++) g.tick(1 / 60);
-    g.view.frame = step; const late = names().filter(k => !before.has(k)); g.hidden = false;
+    g.view.frame = step; g.hidden = false;
     await wait(() => g.view.mode === 'garage');
-    return { calls, tris, programs: before.size, late: late.map(k => k.slice(0, 80)), errors: g.errors };
+    return { calls, tris, drawn, programs: before.size, late: [...late].map(k => k.slice(0, 80)), errors: g.errors };
   }, track);
   const ok = !r.late.length && r.calls <= MAX_CALLS && r.tris <= MAX_TRIS && !r.errors.length;
   if (!ok) bad++;

@@ -125,7 +125,7 @@ vec3 aces(vec3 c){
 void main(){
   vec2 u=vU;
   // hot air behind the exhausts
-  if(uHeat.w>0.){ vec2 q=(u-uHeat.xy)*vec2(1.8,1.); float m=exp(-dot(q,q)/(uHeat.z*uHeat.z))*uHeat.w; u+=vec2(sin(u.y*140.-uTime*23.)+sin(u.y*77.+uTime*17.),cos(u.x*120.+uTime*19.))*.0016*m*(inBox(wpos(vU,lin(texture2D(tDepth,vU).r)),0)?0.:.35); }   // the car and its flames stay straight, only the road behind them shimmers
+  if(uHeat.w>0.){ vec2 q=(u-uHeat.xy)*vec2(1.8,1.); float m=exp(-dot(q,q)/(uHeat.z*uHeat.z))*uHeat.w; u+=vec2(sin(u.y*140.-uTime*23.)+sin(u.y*77.+uTime*17.),cos(u.x*120.+uTime*19.))*.0016*m*(inBox(wpos(vU,lin(texture2D(tDepth,vU).r)),0)?0.:.85); }   // the car and its flames stay straight, only the road behind them shimmers
   float d0=texture2D(tDepth,u).r, z0=lin(d0);
   vec3 c; float still=1.;
   #ifdef FXAA

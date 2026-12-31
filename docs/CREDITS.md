@@ -37,6 +37,9 @@ Die im Original enthaltenen Logos (Khronos, 3D Commerce) sind Marken der Khronos
 | Sandstone Blocks 08 | Rob Tuytel | sandstone | https://polyhaven.com/a/sandstone_blocks_08 |
 | Plastered Wall 04 | Rob Tuytel | plaster | https://polyhaven.com/a/plastered_wall_04 |
 | Cobblestone Floor 08 | Rob Tuytel | cobblestone | https://polyhaven.com/a/cobblestone_floor_08 |
+| Aerial Rocks 02 | Rob Tuytel | Gelände: Fels | https://polyhaven.com/a/aerial_rocks_02 |
+| Aerial Rocks 04 | Rob Tuytel | Gelände: Wiese | https://polyhaven.com/a/aerial_rocks_04 |
+| Snow Field Aerial | Rob Tuytel | Gelände: Schnee | https://polyhaven.com/a/snow_field_aerial |
 | Clay Roof Tiles 03 | Amal Kumar | roof_tiles | https://polyhaven.com/a/clay_roof_tiles_03 |
 
 ### 3D-Modelle
