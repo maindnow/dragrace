@@ -80,16 +80,22 @@ export class View implements ViewApi {
     let c = this.cars[i]; if (!c) { c = this.cars[i] = new CarRig(this.assets, this.renderer, this.tex, i); this.scene.add(c.group); }
     const idOld = c.visual?.carId, exhaust = c.nodes.exhaust_L; await c.load(v); if (idOld !== v.carId || c.nodes.exhaust_L !== exhaust || !this.fx[i]) { this.fx[i]?.dispose(); this.fx[i] = new CarFx(c.group, c.body, c.nodes, c.dim); }
   }
-  async showGarage(car: CarVisual, focus: GarageFocus): Promise<void> {
-    this.last = { g: [car, focus] }; this.gcam.set(focus); const my = ++this.seq;
-    if (this.mode === 'garage' && this.garage && !this.busy) { await this.car(0, car); this.poseGarage(); return; }
+  /** scene changes share the cars and textures, so they run one after another; an outdated request is skipped and its caller waits for the newer one */
+  private queue: Promise<void> = Promise.resolve(); private stale = false;
+  private async turn(build: () => Promise<void>): Promise<void> {
+    const my = ++this.seq, run = this.queue.then(() => (my === this.seq ? build() : undefined)); this.queue = run.catch(() => undefined); await run; if (my !== this.seq) await this.queue;
+  }
+  /** empties the stage; after a quality change or a lost context nothing of the old scene can be used again */
+  private async clearStage(keep: (path: string) => boolean) { this.leave(); await this.assets.releaseTextures(this.stale ? () => false : keep); if (this.stale) { this.stale = false; this.applyPreset(); } }
+  showGarage(car: CarVisual, focus: GarageFocus): Promise<void> { this.last = { g: [car, focus] }; this.gcam.set(focus); return this.turn(() => this.buildGarage(car)); }
+  private async buildGarage(car: CarVisual): Promise<void> {
+    if (this.mode === 'garage' && this.garage && !this.stale) { await this.car(0, car); this.poseGarage(); return; }
     this.busy++;
     try {
-      if (this.ad.commit()) this.applyPreset(); this.leave(); await this.assets.releaseTextures((p) => /garage_floor|concrete_wall|brick|shutter|fx\/|neon402/.test(p));
+      if (this.ad.commit()) this.stale = true; await this.clearStage((p) => /garage_floor|concrete_wall|brick|shutter|fx\/|neon402/.test(p));
       const g = new Garage(this.assets, this.renderer, this.preset, this.tex.noise); this.garage = g; this.scene.add(g.group); this.camera.far = 60; await Promise.all([g.build(), this.car(1, null), this.car(0, car)]);
       this.assets.releaseCars([car.carId]); g.bake(); this.poseGarage(); await this.rebuildEnv('garage', new THREE.Vector3(0, 1.1, -0.6), 40); this.post.applyLook(this.look(g.look)); this.gcam.jump(); this.mode = 'garage'; await this.warm();
     } finally { this.busy--; }
-    if (my !== this.seq && this.last.g && this.mode === 'garage') { this.gcam.set(this.last.g[1]); await this.car(0, this.last.g[0]); }
   }
   private look(l: Garage['look']) { return on('grade') ? l : { ...l, contrast: 1, saturation: 1, lift: new THREE.Vector3(), gain: new THREE.Vector3(1, 1, 1), shadowTint: new THREE.Vector3(), highTint: new THREE.Vector3(1, 1, 1), vignette: 0, grain: 0 }; }
   private poseGarage() { const c = this.cars[0]; if (!c) return; c.group.position.set(0, 0, 0); c.headOn = 0.35; c.setDriver(false); c.update(0, null, 0); c.lights(0, false, 0); c.publish(); }
@@ -97,16 +103,17 @@ export class View implements ViewApi {
   setInsets(left: number, bottom: number): void { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.gcam.insets(Math.min(0.6, left / w), Math.min(0.5, bottom / h)); this.rcam.insets(Math.min(0.6, left / w)); }
   orbit(dx: number, dy: number, zoom: number): void { this.gcam.orbit(dx, dy, zoom); }
 
-  async setupRace(track: TrackId, wet: boolean, player: CarVisual, rival: CarVisual | null): Promise<void> {
-    this.last = { r: [track, wet, player, rival] }; ++this.seq; this.busy++;
+  setupRace(track: TrackId, wet: boolean, player: CarVisual, rival: CarVisual | null): Promise<void> { this.last = { r: [track, wet, player, rival] }; return this.turn(() => this.buildRace(track, wet, player, rival)); }
+  private async buildRace(track: TrackId, wet: boolean, player: CarVisual, rival: CarVisual | null): Promise<void> {
+    this.busy++;
     try {
-      if (this.ad.commit()) this.applyPreset(); const same = this.mode === 'race' && this.track?.id === track && this.track.wet === wet;
+      if (this.ad.commit()) this.stale = true; const same = !this.stale && this.mode === 'race' && this.track?.id === track && this.track.wet === wet;
       if (!same) {
-        this.leave(); await this.assets.releaseTextures((p) => /fx\/|textures\/road|signs\//.test(p)); const t = new Track(this.assets, this.renderer, track, wet, this.preset, this.tex.noise); this.track = t; this.scene.add(t.group);
+        await this.clearStage((p) => /fx\/|textures\/road|signs\//.test(p)); const t = new Track(this.assets, this.renderer, track, wet, this.preset, this.tex.noise); this.track = t; this.scene.add(t.group);
         await Promise.all([t.build(() => undefined), this.car(0, player), this.car(1, rival)]); this.camera.far = t.far; this.scene.updateMatrixWorld(true); t.bake(this.scene); await this.rebuildEnv(track, new THREE.Vector3(0, 1.4, -14), t.far);
         if (wet && on('particles')) { this.rain = new Rain(this.preset.rain); this.scene.add(this.rain.mesh); } await this.extras.enter(this.scene, t, this.preset, this.camera);
       } else { await Promise.all([this.car(0, player), this.car(1, rival)]); this.track!.gantry.reset(); this.track!.tree.reset(); }
-      this.assets.releaseCars([player.carId, ...(rival ? [rival.carId] : [])]); this.post.applyLook(this.look(this.track!.look)); this.rcam.reset(); this.extras.reset(); this.smoke.clear(); this.sparks.clear(); this.phase = 'stage'; this.hasPrev = false; this.track!.cheer = 0.45;
+      this.assets.releaseCars([player.carId, ...(rival ? [rival.carId] : [])]); this.post.applyLook(this.look(this.track!.look)); this.rcam.reset(); G.uFill.value = 1; this.extras.reset(); this.smoke.clear(); this.sparks.clear(); this.phase = 'stage'; this.hasPrev = false; this.track!.cheer = 0.45;
       for (const c of this.cars) if (c) { c.headOn = 1; c.setDriver(true); } this.mode = 'race'; if (!same) await this.warm();
     } finally { this.busy--; }
   }
@@ -118,7 +125,7 @@ export class View implements ViewApi {
     await Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.post.compile()]); for (const o of hidden) o.visible = false; if (this.mode === 'race') { this.step(1e-3, this.cars[1] ? IDLE : IDLE_SOLO); } else this.step(1e-3, null); this.draw(); this.ad.pause(2.5); this.hasPrev = false;
   }
   private async restore() {
-    const l = this.last; if (!l.g && !l.r) return; this.leave(); await this.assets.releaseTextures(() => false); this.applyPreset(); if (l.r) await this.setupRace(...l.r); else if (l.g) await this.showGarage(...l.g);
+    const l = this.last; if (!l.g && !l.r) return; this.stale = true; if (l.r) await this.setupRace(...l.r); else if (l.g) await this.showGarage(...l.g);
   }
 
   /* ───────── race input ───────── */

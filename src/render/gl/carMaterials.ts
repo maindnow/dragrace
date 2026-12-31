@@ -132,7 +132,8 @@ void main(){
     if(vId==${ID.Disc}){ float a=atan(vO.z,vO.y); col*=.75+.25*sin(r*900.); float ho=length(vec2(fract(a*3.82)-.5,(r/uTireR-.42)*9.+(fract(a*1.91)-.5)*2.)); col*=smoothstep(.10,.16,ho); }
   #else
     if(vId==${ID.Carbon}){ vec3 aN=abs(vON); vec2 q=(aN.y>aN.x&&aN.y>aN.z?vO.xz:(aN.x>aN.z?vO.zy:vO.xy))*160.; vec2 f=fract(q)-.5; float tw=mod(floor(q.x)+floor(q.y),4.); float w=step(tw,1.5);
-      float fade=exp(-length(cameraPosition-vP)*.22); float th=mix(f.x,f.y,w)*fade; N=normalize(N+vec3(w*th,0.,(1.-w)*th)*.7); col=mix(vec3(.017),vec3(w>.5?.028:.010),fade); coat=1.; }
+      float fade=exp(-length(cameraPosition-vP)*.22), fw=max(length(dFdx(q)),length(dFdy(q))); float th=mix(f.x,f.y,w)*fade*smoothstep(.7,.3,fw); fade*=smoothstep(1.8,.9,fw);   // threads, then the twill, fade out before they alias
+      N=normalize(N+vec3(w*th,0.,(1.-w)*th)*.7); col=mix(vec3(.017),vec3(w>.5?.028:.010),fade); coat=1.; }
     if(vId==${ID.Plate}){ col=texture2D(uPlate,vUvP).rgb*.75; em=col*.10*step(.5,1.); }
     if(vId==${ID.Grille}){ vec2 q=vO.xy*vec2(70.,80.); q.x+=.5*mod(floor(q.y),2.); vec2 f=abs(fract(q)-.5); float m=smoothstep(.30,.36,max(f.x,f.y)); col=mix(vec3(.001),col,mix(.5,m,exp(-length(cameraPosition-vP)*.12))); }
     if(vId==${ID.Gloss}||vId==${ID.GlassDark}||vId==${ID.Helmet}) coat=1.;
@@ -227,5 +228,6 @@ export function applyVisual(m: CarMaterials, v: CarVisual) {
   m.palA[ID.RimDark].set(rc.r * 0.25 + 0.01, rc.g * 0.25 + 0.01, rc.b * 0.25 + 0.01, 0.38);
   set(tmp, v.caliper); m.palA[ID.Caliper].set(tmp.x, tmp.y, tmp.z, 0.28);
   m.palA[ID.Glass].w = 0.30 + 0.67 * v.tint;
+  setA(m.palA[ID.NeonTube], v.neon ? '#ffffff' : '#0b0b0c', 0.6);   // without neon the tube disappears into the underbody
   const tubes = m.palB[ID.NeonTube]; if (v.neon) { set(tmp, v.neon); tubes.set(tmp.x * 9, tmp.y * 9, tmp.z * 9, 0); } else tubes.set(0, 0, 0, 0);
 }

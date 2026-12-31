@@ -29,6 +29,7 @@ const text = sel => page.locator(sel).first().innerText();
 /** one real finger on the middle of an element */
 async function tap(sel, { nth = 0, has } = {}) {
   await page.waitForTimeout(350); // the UI ignores accidental double taps
+  await until(() => !window.neon402.ui.loader); // title → garage is covered while the scene changes
   let loc = page.locator(sel);
   if (has) loc = loc.filter({ hasText: has });
   loc = loc.nth(nth);

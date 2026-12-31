@@ -79,6 +79,17 @@ await back(p);
 r = await run(p, 'false'); check(r.screen === 'result', 'race finishes after pause and resize');
 await back(p);
 
+/* ── scene changes overtaking each other: exactly one scene and both cars must remain ── */
+const settled = () => p.waitForFunction(() => { const g = window.neon402; return !g.view.busy && !g.loadingRace && g.view.mode !== 'none'; }, null, { timeout: 300000, polling: 200 });
+const stage = () => p.evaluate(() => { const v = window.neon402.view; return { mode: v.mode, garage: !!v.garage, track: v.track?.id ?? null, cars: v.cars.filter(Boolean).length, sets: v.scene.children.filter(c => c.type === 'Group').length }; });
+const inRace = s => s.mode === 'race' && !s.garage && !!s.track && s.cars === 2;
+await setup(p); await settled(); await start(p); await run(p, "s.phase==='race'&&s.raceTime>1");
+await p.evaluate(() => { const g = window.neon402; g.ui.pause(); [...document.querySelectorAll('.pausebox button')].find(b => /Neu starten/.test(b.textContent)).click(); });
+await running(p); await settled(); r = await stage(); check(inRace(r), `restart in the pause menu: city and rival are there ${JSON.stringify(r)}`);
+await run(p, 'false'); await start(p, { track: 'bern' }); await settled(); r = await stage(); check(inRace(r) && r.track === 'bern', `next race right after the result ${JSON.stringify(r)}`);
+await p.evaluate(() => { const g = window.neon402, h = g.ui.host; h.leaveRace(); g.ui.show('home'); h.updateSettings({ quality: 'medium' }); setTimeout(() => h.updateSettings({ quality: 'low' }), 150); });
+await p.waitForTimeout(1500); await settled(); r = await stage(); check(r.mode === 'garage' && !r.track && r.sets === 2, `quality changed twice while the garage loads: one garage, one car ${JSON.stringify(r)}`);
+
 /* ── vibration switch ── */
 await setup(p, { settings: await p.evaluate(() => ({ ...window.neon402.profile.settings, haptics: false })) });
 await p.evaluate(() => { window.calls.length = 0; });

@@ -23,7 +23,7 @@ export class GarageCam {
   private oy = 0; private op = 0; private oz = 1; private vy = 0; private vp = 0; private g = new THREE.Vector3(); private focus: GarageFocus = 'hero'; private time = 0; private snap = true;
   set(f: GarageFocus) { if (f !== this.focus) { this.focus = f; this.oy = wrap(this.oy) * 0; this.op = 0; this.oz = 1; this.vy = this.vp = 0; } }
   jump() { this.snap = true; }
-  orbit(dx: number, dy: number, zoom: number) { this.oy -= dx * 0.0052; this.op += dy * 0.0035; this.vy = -dx * 0.0052 * 40; this.vp = dy * 0.0035 * 40; this.oz = THREE.MathUtils.clamp(this.oz * (1 - zoom), 0.62, 1.25); }
+  orbit(dx: number, dy: number, zoom: number) { this.oy -= dx * 0.0052; this.op += dy * 0.0035; this.vy = -dx * 0.0052 * 40; this.vp = dy * 0.0035 * 40; this.oz = THREE.MathUtils.clamp(this.oz * Math.exp(-zoom * 0.004), 0.62, 1.25); }
   private inL = -1; private inB = 0;
   /** free area as share of the screen: menu width on the left, bar height at the bottom */
   insets(l: number, b: number) { this.inL = l; this.inB = b; }
