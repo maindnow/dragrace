@@ -1,0 +1,22 @@
+--- a/dev/render.ts
++++ b/dev/render.ts
+@@ -55,7 +55,7 @@
+   let s = 7; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+   if (scene === 'garage') { await view.showGarage(me, g('focus', 'hero') as GarageFocus); for (let i = 0; i < 90; i++) view.step(1 / 30, null); view.step(1 / 60, null); view.draw(); }
+   else { view.setRaceCam(g('cam', 'chase') as RaceCam); await view.setupRace(g('track', 'zurich') as TrackId, g('wet', '1') === '1', me, rival); if (g('bench', '0') === '1') bench(); if (g('live', '0') !== '1') { const from = Math.max(-4, T - n('pre', 2.5)); if (from > -4) { last = -99; advance(from - 1 / 60); } for (let t = from; t <= T; t += 1 / 60) { advance(t); view.step(1 / 60, snap); } view.draw(); } }
+-  const st = view.stats(); out.textContent = g('hud', '0') === '1' ? JSON.stringify(st) : ''; w.__stats = { ...st, load: Math.round(performance.now() - t0), textures: view.renderer.info.memory, programs: view.renderer.info.programs?.length, missing: view.assets.missing }; w.__view = view; w.__ready = true;
++  const st = view.stats(); out.textContent = g('hud', '0') === '1' ? JSON.stringify(st) : ''; w.__stats = { ...st, load: Math.round(performance.now() - t0), textures: view.renderer.info.memory, programs: view.renderer.info.programs?.length, missing: view.assets.missing }; w.__view = view; w.__film = { view, advance: (t: number) => { advance(t); }, snap, me, rival, ev, reset: () => { last = -99; } }; w.__ready = true;
+   if (g('live', '0') === '1') { let p = performance.now(), t = -4; const loop = (now: number) => { const dt = (now - p) / 1000; p = now; if (scene === 'race') { t += dt; if (t > 14) { t = -4; last = -99; ev({ t: 'phase', phase: 'stage' }); } advance(t); view.frame(dt, snap); } else view.frame(dt, null); out.textContent = JSON.stringify(view.stats()); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+     const c = document.getElementById('c')!; c.addEventListener('pointermove', (e) => { if (e.buttons) view.orbit(e.movementX, e.movementY, 0); }); c.addEventListener('wheel', (e) => view.orbit(0, 0, -e.deltaY * 0.001)); }
+ })().catch((e) => { w.__error = String(e?.stack ?? e); console.error(e); });
+--- a/src/render/quality.ts
++++ b/src/render/quality.ts
+@@ -13,7 +13,7 @@
+   low:    { level: 'low',    height: 540,  out: 720,  msaa: 0, fxaa: true,  reflection: 0,    reflCars: false, shadow: 512,  ssao: false, bloomLevels: 4, mbTaps: 4,  particles: 0.35, volumetrics: 0.6, rain: 400,  refTaps: 1, lodDist: 40, interior: false, debris: 0, aero: 1 },
+   medium: { level: 'medium', height: 640,  out: 860,  msaa: 2, fxaa: false, reflection: 0.38, reflCars: true,  shadow: 1024, ssao: false, bloomLevels: 5, mbTaps: 6,  particles: 0.6,  volumetrics: 1,   rain: 900,  refTaps: 3, lodDist: 40, interior: true, debris: 36, aero: 2 },
+   high:   { level: 'high',   height: 720,  out: 1000, msaa: 4, fxaa: false, reflection: 0.5,  reflCars: true,  shadow: 1024, ssao: true,  bloomLevels: 5, mbTaps: 10,  particles: 1,    volumetrics: 1,   rain: 1500, refTaps: 5, lodDist: 40, interior: true, debris: 60, aero: 2 },
+-  ultra:  { level: 'ultra',  height: 1000, out: 1280, msaa: 4, fxaa: false, reflection: 0.6,  reflCars: true,  shadow: 2048, ssao: true,  bloomLevels: 6, mbTaps: 12, particles: 1.4,  volumetrics: 1,   rain: 2200, refTaps: 7, lodDist: 60, interior: true, debris: 60, aero: 2 },
++  ultra:  { level: 'ultra',  height: 1920, out: 1920, msaa: 4, fxaa: false, reflection: 0.6,  reflCars: true,  shadow: 2048, ssao: true,  bloomLevels: 6, mbTaps: 12, particles: 1.4,  volumetrics: 1,   rain: 2200, refTaps: 7, lodDist: 400, interior: true, debris: 60, aero: 2 },
+ };
+ const ORDER: Level[] = ['low', 'medium', 'high', 'ultra'];
+ /**

@@ -49,6 +49,10 @@ Die Fahrschule im Spiel zeigt dir das in einer Minute.
 
 ![Kitsuro Akatombo mit Breitbau und Neonlicht in der Garage](docs/img/garage.jpg)
 
+## Video
+
+Wie das Spiel entstanden ist, in 41 Sekunden: [Hochformat 9:16](media/neon402-story-9x16.mp4) und [Feed 4:5](media/neon402-post-4x5.mp4). Die Skripte dazu liegen in [tools/film](tools/film/README.md).
+
 ## Entwickeln
 
 Technik: TypeScript, Three.js (WebGL2) und eine Android-Hülle in Kotlin. Der Aufbau steht in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), Quellen und Lizenzen in [docs/CREDITS.md](docs/CREDITS.md).

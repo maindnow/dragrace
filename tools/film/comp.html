@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><style>
+*{box-sizing:border-box;margin:0}body{background:#000;width:1080px;overflow:hidden;color:#dcebff;font-family:Barlow}
+#s{position:relative;width:1080px;height:1920px;overflow:hidden;background:#07090c}.r45 #s{height:1350px}
+#bg{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:50% 50%}.r45 #bg{top:-285px}
+#sh{position:absolute;inset:0}
+.l{position:absolute;left:0;right:0;opacity:0}
+.big{font:italic 800 132px/.95 "Barlow Condensed";letter-spacing:.005em;text-shadow:0 4px 40px #000a,0 2px 6px #0008}
+.t{position:absolute;left:76px;right:76px;top:300px}.r45 .t{top:92px}
+.a{color:#ffb02e}.d{color:#93a3ba}
+.w{display:inline-block;white-space:pre;transform-origin:0 60%}
+.logo{font:italic 800 268px/.9 "Barlow Condensed";letter-spacing:.01em;white-space:nowrap;text-shadow:0 6px 60px #000c}
+.sub{font:600 50px/1.2 "Barlow Condensed";letter-spacing:.02em;text-shadow:0 2px 20px #000}
+.bub{background:#ffb02e;color:#07090c;font:600 52px/1.18 Barlow;padding:30px 38px;border-radius:38px 38px 8px 38px;width:max-content;max-width:850px;margin-left:auto;box-shadow:0 12px 50px #0009;transform-origin:100% 100%}
+.pan{position:absolute;overflow:hidden;background:#07090c;border:3px solid #2a333d;box-shadow:0 24px 90px #000c}.pan img,.pan canvas{display:block;width:100%}
+.num{font:italic 800 190px/.88 "Barlow Condensed";text-shadow:0 4px 40px #000c;white-space:nowrap}.num small{font-size:92px}
+.cap{font:600 46px/1.15 Barlow;text-shadow:0 2px 14px #000,0 0 30px #000}
+.row{position:absolute;left:76px;right:60px}
+</style></head><body><div id="s"><img id="bg"><div id="sh"></div><div id="o"></div></div><script>
+const B=60/145,FPS=30,r45=location.search.includes('45');if(r45)document.body.className='r45';const H=r45?1350:1920;
+const $=(t,c,h,p=o)=>{const e=document.createElement(t);e.className=c||'';e.innerHTML=h||'';p.append(e);return e};
+const o=document.getElementById('o'),bg=document.getElementById('bg'),sh=document.getElementById('sh');
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),out=x=>1-(1-cl(x))**3,back=x=>{x=cl(x)-1;return 1+2.4*x**3+1.4*x*x};
+// [name, start beat, footage dir | null, dim top, dim all]
+const T=[['hook',0,'hook',.75,.0],['logo1',4,'logo1',.25,.2],['logo2',8,'logo2',.25,.2],['casual',12,'casual',.7,0],['tune1',17,'tune1',.6,0],['tune2',19.5,'tune2',.7,0],['pixel',22,null,0,0],['real3d',26,'real3d',.65,0],['night',29,'night',.75,.12],['in1',37,'in1',.5,0],['in2',41,'in2',.5,0],['in3',44,'in3',.5,0],['page',47,'num',0,.72],['game',57,'num',0,.72],['num',69,'num',.4,.38],['rev',81,'revival',.72,0],['end',91,'end',.45,.12]];
+const END=99.5;window.TOTAL=Math.ceil(END*B*FPS);
+const words=s=>s.split(' ').map(q=>[q[0]==='~'?'<br>':'',q.replace('~','')]).map(([br,w])=>br+`<span class="w">${w.startsWith('*')?`<span class="a">${w.slice(1)}</span>`:w} </span>`).join('');
+const texts=[],txt=(a,b,s,cls='big t',st='')=>{const e=$('div','l '+cls,words(s));e.style.cssText+=st;texts.push([a,b,e,[...e.querySelectorAll('.w')]])};
+txt(0,4,'Ein Game *in *8 *h.','big t','font-size:276px;line-height:.88;left:60px;right:40px');
+txt(12,17,'Ich mag kleine Games zum Abschalten.');
+txt(17,22,'Aufgewachsen mit Tuning-Filmen und *Street *Racing.');
+txt(22,26,'Mein Liebling: ~ein simples ~*2D-Drag-Race.');
+txt(26,29,'Jetzt wollte ich mein *eigenes.');
+txt(37,47,'Meine *Inputs:');
+txt(47,57,'Claude schlägt vor, *ich *entscheide.','big t','font-size:112px');
+txt(57,69,'So spielt es *sich.','big t','font-size:112px');
+txt(81,86.6,'Meinen besten Kollegen kenne ich aus einem *Online-Ego-Shooter.','big t','font-size:116px');
+txt(86.6,91,'Das ist unser *Revival.','big t','font-size:170px');
+// logo
+const L=$('div','l','<div class="logo">NEON <span class="a">402</span></div><div class="sub" style="margin-top:22px">Drag Race durch fünf Schweizer Städte</div>');L.style.cssText+=`left:76px;top:${r45?110:330}px`;
+// 23 Uhr
+const N=$('div','l t');N.style.right='60px';const n1=$('div','big','23 Uhr.',N),n2=$('div','big','Noch <span class="a">10 % Tokens.</span>',N),nb=$('div','','',N),n3=$('div','big','Reset in 8 h.',N);for(const e of[n1,n2,n3]){e.style.fontSize='138px';e.style.whiteSpace='nowrap'};
+nb.style.cssText='height:34px;background:#dcebff2e;margin:26px 0 30px;transform-origin:0 50%';const nf=$('i','','',nb);nf.style.cssText='display:block;height:100%;background:#ffb02e';
+// bubbles
+const Q=[[37.5,'Ich hätte gerne Muscle Cars und asiatische Autos aus der Tuningszene.'],[41,'Als Kulissen gerne Schweizer Grossstädte.'],[44,'Korrigiere die Reifen und das Kennzeichen.']].map(([b,s])=>{const e=$('div','l bub',s);return[b,e]});
+// page + game panels
+const PW=r45?860:940,PG=$('div','l pan');PG.style.cssText+=`left:${(1080-PW)/2}px;right:auto;width:${PW}px;top:${r45?340:590}px;height:${r45?930:1128}px`;const pgi=$('img','','',PG);
+const GW=r45?1000:960,GH=GW*427/952,gs=(r45?['g2','g3']:['g1','g2','g3']).map((g,i)=>{const d=$('div','l pan');d.style.cssText+=`left:${(1080-GW)/2}px;right:auto;width:${GW}px;height:${GH}px;top:${(r45?300:455)+i*(GH+22)}px`;return[g,d,$('img','','',d)]});
+// pixel
+const PX=$('div','l pan');PX.style.cssText+=`left:60px;right:auto;width:960px;top:${r45?510:760}px;height:720px;border:10px solid #2a333d;border-radius:14px`;const pc=$('canvas','','',PX);pc.width=128;pc.height=96;pc.style.imageRendering='pixelated';const px=pc.getContext('2d',{willReadFrequently:true}),pim=new Image();
+// numbers
+const NN=[[69,v=>`${(3*v).toFixed(0)} <small>h bis zur ersten App</small>`,''],[71,v=>`${(5.5*v).toFixed(1).replace('.',',')} <small>h Arbeit von Claude</small>`,''],[73,v=>`<span class="a">${(268*v).toFixed(0)} Mio.</span> <small>Tokens</small>`,'93 % davon aus dem Zwischenspeicher'],[75,v=>`${(8*v).toFixed(0)} <small>Inputs von mir</small>`,''],[77,v=>`${(3*v).toFixed(0)} <small>Runden bis fertig</small>`,'']].map(([b,f,c],i)=>{const e=$('div','l row'),n=$('div','num','',e);if(c)$('div','cap',c,e).style.marginTop='8px';const y=[0,196,392,650,846][i];e.style.top=(r45?130:400)+y*(r45?1:1.12)+'px';return[b,f,e,n]});
+// end
+const EC=$('div','l','<div class="sub" style="font-size:66px">Gratis für Android</div><div class="sub a" style="font-size:58px;margin-top:10px">github.com/maindnow/dragrace</div>');EC.style.cssText+=`left:76px;top:${r45?1120:1330}px`;
+const pad=i=>String(Math.max(0,i)).padStart(4,'0');const set=async(im,src)=>{if(im.getAttribute('src')===src)return;im.src=src;await im.decode()};
+const CNT=window.CNT||{};
+window.seek=async f=>{const t=f/FPS,b=t/B;let i=T.length-1;while(i&&b<T[i][1]-1e-6)i--;const s=T[i],lf=Math.round(t*FPS-s[1]*B*FPS),name=s[0];
+ let src=s[2],k=lf;if(name==='page')k=Math.floor(lf/2);if(name==='game')k=62+Math.floor(lf/2);const jobs=[];if(src){k=Math.min(k,(window.COUNTS[src]||1)-1);jobs.push(set(bg,`f/${src}/${pad(k)}.jpg`))}bg.style.opacity=src?1:0;
+ const blur=name==='page'||name==='game';bg.style.filter=blur?'blur(14px)':'';const lb=b-s[1],kick=out(1-lb/1.2);bg.style.transform=`scale(${(blur?1.08:1)+.035*(1-out(lb/1.1))})`;
+ const top=r45?.62:.6;sh.style.background=`linear-gradient(#07090c${Math.round(s[3]*235).toString(16).padStart(2,'0')} 0,#07090c00 ${top*100}%),rgba(7,9,12,${s[4]})`;
+ const fl=i>0&&['logo1','logo2','real3d','game','end'].includes(name)?.5*(1-cl(lb/.45)):0;s.fl=fl;
+ for(const[a,z,e,w]of texts){const on=b>=a-1e-6&&b<z;e.style.opacity=on?1:0;if(on){const fast=a===0;w.forEach((x,j)=>{const p=fast?(b-a)/.9:out((b-a-j*.13+.1)/.8);x.style.opacity=fast?1:cl(p*1.3);x.style.transform=fast?`scale(${j<2?1:1+.22*(1-out(p))})`:`translateY(${(1-p)*34}px)`})}}
+ {const a=b>=4&&b<12?4:b>=91?91:-1;L.style.opacity=a>=0?1:0;if(a>=0){const p=out((b-a)/.7);L.style.transform=`translateX(${(1-p)*-60}px) skewX(${(1-p)*-8}deg)`;L.style.opacity=cl(p*1.5)}}
+ {const on=name==='night';N.style.opacity=on?1:0;if(on)[[n1,0],[n2,2],[nb,2],[n3,4.5]].forEach(([e,d])=>{const p=out((lb-d)/.7);e.style.opacity=p;if(e!==nb)e.style.transform=`translateX(${(1-p)*-50}px)`});nf.style.width=100-90*out((lb-2.2)/1.6)+'%';nf.style.background=lb>5&&Math.floor(lb)%2?'#ff3b30':'#ffb02e'}
+ {let y=r45?250:470;const on=b>=37&&b<47;for(const[a,e]of Q){const p=back((b-a)/.6);e.style.opacity=on&&b>=a?1:0;e.style.left='auto';e.style.right='64px';e.style.top=y+'px';e.style.transform=`scale(${.6+.4*p})`;y+=e.offsetHeight+22}}
+ {const on=name==='page';PG.style.opacity=on?1:0;if(on){PG.style.transform=`translateY(${(1-out(lb/.8))*160}px)`;jobs.push(set(pgi,`f/page/${pad(Math.min(131,lf))}.jpg`))}}
+ {const on=name==='game';gs.forEach(([g,d,im],j)=>{const p=out((lb-j*.5)/.6);d.style.opacity=on?cl(p*1.4):0;if(on){d.style.transform=`translateX(${(1-p)*(j%2?-300:300)}px)`;jobs.push(set(im,`f/${g}/${pad(g==='g3'?(lf<75?lf:lf<135?75+Math.floor((lf-75)/2):Math.min(159,133+lf-135)):Math.min(159,lf))}.jpg`))}})}
+ {const on=name==='pixel';PX.style.opacity=on?1:0;if(on){PX.style.transform=`scale(${.92+.08*out(lb/.5)})`;pim.src=`f/pixel/${pad(Math.min((window.COUNTS.pixel||1)-1,Math.floor(lf/3)*3))}.jpg`;await pim.decode();px.drawImage(pim,0,0,128,96);const d=px.getImageData(0,0,128,96),D=d.data;for(let y=0;y<96;y++)for(let x=0;x<128;x++){const q=(y*128+x)*4,m=((x+y)%2?.5:-.5)*22;for(let c=0;c<3;c++)D[q+c]=Math.round(cl((D[q+c]*1.75+14+m)/255)*4)*63.75}px.putImageData(d,0,0);px.fillStyle='#000';px.fillRect(0,0,128,11);px.fillStyle='#ffb02e';px.fillRect(3,4,Math.round(20+lf*1.6),3);px.fillStyle='#fff';px.fillRect(123,2,2,7)}}
+ for(const[a,g,e,n]of NN){const on=name==='num'&&b>=a;const p=out((b-a)/1.1);e.style.opacity=on?cl(p*2):0;if(on){n.innerHTML=g(out((b-a)/1.5));e.style.transform=`translateX(${(1-p)*-70}px)`}}
+ {const p=out((b-92.5)/.8);EC.style.opacity=b>=92.5?p:0}
+ await Promise.all(jobs);if(fl>0)sh.style.background+=`,linear-gradient(rgba(220,235,255,${fl}),rgba(220,235,255,${fl}))`;
+ const fo=cl((99.4-b)/1);document.getElementById('s').style.opacity=b>98.4?fo:1};
+</script></body></html>

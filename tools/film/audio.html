@@ -1,0 +1,12 @@
+<!DOCTYPE html><script type="module">
+import { GameAudio } from '/src/audio/index.ts'; import { CAR_SPECS as CARS } from '/src/sim/cars.ts';
+window.run = async (id, dur, kf, shifts) => {
+  const sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil(dur * sr), sr), ga = new GameAudio({ context: ctx, baseUrl: '/assets/audio/' });
+  await ga.unlock(); ga.setVolumes(0, 1); const all = Array.isArray(CARS) ? CARS : Object.values(CARS), spec = all.find(c => c.id === id); ga.startEngine(0, { ...spec.engine, exhaust: 3 }); await new Promise(r => setTimeout(r, 200));
+  const at = t => { let i = 0; while (i < kf.length - 2 && t > kf[i + 1][0]) i++; const a = kf[i], b = kf[i + 1], f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))); return a.map((v, j) => v + (b[j] - v) * f); };
+  let sh = [...shifts]; for (let t = 0; t < dur - .02; t += 1 / 60) { const q = Math.ceil(t * sr / 128) * 128 / sr; ctx.suspend(q).then(() => { const [, rpm, th, nos, d] = at(t); ga.updateEngine(0, { rpm, throttle: th, slip: 0, speed: 40, nitro: nos > .5, boost: th, relDistance: d }); while (sh.length && sh[0][0] <= t) ga.sfx(sh.shift()[1]); ctx.resume(); }).catch(() => {}); }
+  const b = await ctx.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1), o = new Int16Array(L.length * 2); for (let i = 0; i < L.length; i++) { o[2 * i] = Math.max(-1, Math.min(1, L[i])) * 32767; o[2 * i + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; }
+  const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s);
+};
+window.ok = 1;
+</script>
