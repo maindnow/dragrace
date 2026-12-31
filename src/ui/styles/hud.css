@@ -1,0 +1,94 @@
+/* race HUD */
+.nui .hud { position: absolute; inset: 0; pointer-events: none; }
+.nui .hud button, .nui .hud .pedal { pointer-events: auto; touch-action: none; }
+/* past the line: the picture belongs to the finish */
+.nui .hud > * { transition: opacity .25s; }
+.nui .hud.over > * { opacity: 0 !important; pointer-events: none !important; }
+.nui .hud .pausebtn { position: absolute; top: var(--padt); left: var(--padl); }
+
+.nui .progress { position: absolute; top: var(--padt); left: calc(var(--padl) + 62px); right: calc(var(--padr) + 150px); height: 48px; }
+.nui .progress .track { position: absolute; left: 14px; right: 14px; top: 20px; height: 4px; background: rgba(220,235,255,.22); box-shadow: 0 0 0 1px rgba(7,9,12,.7); }
+.nui .progress .mk { position: absolute; top: -10px; bottom: -10px; width: 1px; background: var(--line2); }
+.nui .progress .mk.end { width: 8px; margin-left: -4px; top: -8px; bottom: -8px; background: repeating-conic-gradient(var(--xenon) 0 25%, var(--bg) 0 50%) 0 0 / 8px 8px; }
+.nui .progress .mkl { position: absolute; top: 12px; transform: translateX(-50%); font: 600 12px/1 var(--num); color: var(--xenon); letter-spacing: .08em; text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap; }
+.nui .progress .car { position: absolute; left: 0; width: 22px; height: 12px; margin-left: -11px; transform: translateX(0); will-change: transform; }
+.nui .progress .car i { position: absolute; inset: 0; clip-path: polygon(0 0, 65% 0, 100% 50%, 65% 100%, 0 100%, 30% 50%); }
+.nui .progress .car.me { top: -13px; } .nui .progress .car.me i { background: var(--amber); }
+.nui .progress .car.rv { top: 5px; } .nui .progress .car.rv i { background: var(--nitro); }
+.nui .gap { position: absolute; left: 30%; right: 30%; top: calc(var(--padt) + 46px); text-align: center; font: italic 800 22px/1 var(--num); text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+
+/* start tree: countdown only, small, high on the right so it never sits on the player's car */
+.nui .tree { position: absolute; top: calc(var(--padt) + 58px); right: calc(var(--padr) + var(--pedal) + 18px); display: grid; grid-template-columns: 20px 20px; gap: 3px 8px; padding: 6px 8px; background: rgba(7,9,12,.5); border-top: 2px solid var(--line2); transition: opacity .2s, transform .2s; }
+.nui .tree.off { opacity: 0; transform: translateY(-10px); }
+.nui .tree i { width: 20px; height: 12px; border-radius: 50%; background: rgba(23,28,36,.85); box-shadow: inset 0 0 0 1px rgba(220,235,255,.2); }
+.nui .tree i.stg { height: 6px; width: 6px; justify-self: center; }
+.nui .tree i.a.on { background: var(--amber); box-shadow: 0 0 11px 2px rgba(255,176,46,.75); }
+.nui .tree i.stg.on { background: var(--xenon); box-shadow: 0 0 6px 2px rgba(220,235,255,.7); }
+.nui .tree i.g.on { background: var(--green); box-shadow: 0 0 14px 3px rgba(61,255,143,.8); }
+.nui .tree i.r.on { background: var(--red); box-shadow: 0 0 14px 3px rgba(255,59,48,.8); }
+.nui .tree.solo { grid-template-columns: 20px; }
+.nui .tree.solo i.l1 { display: none; }
+
+.nui .callout { position: absolute; left: 20%; right: 20%; top: 47%; text-align: center; opacity: 0; text-shadow: 0 2px 0 #000, 0 0 24px rgba(0,0,0,.9); }
+.nui .callout b { display: block; font: italic 800 52px/1 var(--num); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+.nui .callout span { display: block; font: italic 700 20px/1.2 var(--num); letter-spacing: .06em; text-transform: uppercase; }
+.nui .callout.perfect b { color: var(--green); }
+.nui .callout.good b { color: var(--xenon); }
+.nui .callout.warn b { color: var(--amber); }
+.nui .callout.bad b { color: var(--red); }
+
+.nui .hint { position: absolute; bottom: calc(var(--padb) + 4px); left: calc(var(--padl) + var(--paddle) + 10px); right: calc(var(--padr) + var(--pedal) + var(--tachw) + 14px); display: flex; justify-content: center; }
+.nui .hint p { padding: 7px 16px; font: italic 700 20px/1.1 var(--num); text-transform: uppercase; letter-spacing: .03em; text-align: center; background: rgba(7,9,12,.86); border-bottom: 2px solid var(--amber); text-wrap: balance; }
+.nui .hint p:empty { display: none; }
+.nui .hint p.urgent { background: var(--amber); color: #0B0D10; border-color: var(--amber); }
+
+.nui .hud { --pedal: clamp(118px, 15vw, 150px); --paddle: clamp(168px, 21vw, 200px); --tachw: 220px; }
+.nui .tach { position: absolute; bottom: var(--padb); right: calc(var(--padr) + var(--pedal) + 2px); }
+.nui .tach canvas { position: absolute; }
+.nui .tach .gr, .nui .tach .spd, .nui .tach .unit { position: absolute; height: 1.1em; contain: strict; text-align: center; white-space: nowrap; font: italic 800 12px/1 var(--num); color: var(--xenon); text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 8px #000; }
+.nui .tach .unit { font-style: normal; font-weight: 600; }
+.nui .tach .gr.hit { color: var(--green); }
+.nui .tach .needle { position: absolute; clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%); will-change: transform; }
+
+/* gas: the whole box is the touch target, but only an outline and a slim bar at the outer edge are drawn */
+.nui .pedal { position: absolute; right: var(--padr); bottom: var(--padb); width: var(--pedal); height: calc(100% - var(--padt) - var(--padb) - 116px); border: 1px solid rgba(220,235,255,.26); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); }
+.nui .pedal::before { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 8px; background: rgba(7,9,12,.45); }
+.nui .pedal i { position: absolute; right: 0; bottom: 0; width: 8px; height: 100%; transform-origin: bottom; transform: scaleY(0); background: var(--amber); }
+.nui .pedal .lbl { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font: italic 800 30px/1 var(--num); text-transform: uppercase; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+.nui .pedal .up { position: absolute; left: 0; right: 0; top: 10px; display: grid; justify-items: center; color: var(--dim); filter: drop-shadow(0 1px 2px #000); }
+
+.nui .nitrobtn { position: absolute; right: var(--padr); top: var(--padt); width: var(--pedal); height: 100px; display: flex; align-items: center; justify-content: center; gap: 6px; font: italic 800 26px/1 var(--num) !important; text-transform: uppercase; color: var(--nitro) !important; background: rgba(7,9,12,.35) !important; border: 2px solid var(--nitro) !important; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); text-shadow: 0 1px 3px #000; }
+.nui .nitrobtn.held { background: var(--nitro) !important; color: #06121C !important; text-shadow: none; }
+.nui .nitrobtn:disabled { color: var(--dim) !important; border-color: var(--line) !important; background: rgba(7,9,12,.25) !important; }
+
+/* launch / shift: see-through, state shown by the outline; --edge also draws the cut corner */
+.nui .paddle { --edge: var(--line2); position: absolute; left: var(--padl); bottom: var(--padb); width: var(--paddle); height: clamp(132px, 37%, 170px); display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: italic 800 34px/1 var(--num) !important; text-transform: uppercase; color: var(--xenon) !important; background: rgba(7,9,12,.22) !important; border: 2px solid var(--edge) !important; clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%); text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+.nui .paddle::after { content: ''; position: absolute; top: -2px; right: -2px; width: 28px; height: 28px; background: linear-gradient(to top right, transparent calc(50% - 2.5px), var(--edge) calc(50% - 2.5px) 50%, transparent 50%); }
+.nui .paddle i { position: absolute; inset: 0; z-index: -1; background: var(--amber); opacity: 0; }
+.nui .paddle.ready { --edge: var(--amber); color: var(--amber) !important; }
+.nui .paddle.hot { --edge: var(--green); color: var(--green) !important; box-shadow: inset 0 0 0 2px var(--green), inset 0 0 30px 2px rgba(61,255,143,.55); }
+.nui .paddle.press { transform: translateY(2px) scale(.98); }
+.nui .paddle.wait { color: var(--dim) !important; }
+/* small and faint to look at, still 48 px high to hit */
+.nui .downbtn { isolation: isolate; position: absolute; left: var(--padl); bottom: calc(var(--padb) + clamp(132px, 37%, 170px) + 4px); width: 80px; height: 48px; display: flex !important; align-items: center; justify-content: center; gap: 4px; font: italic 700 13px/1 var(--num) !important; text-transform: uppercase; color: var(--dim) !important; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.nui .downbtn::before { content: ''; position: absolute; inset: 9px 0; z-index: -1; background: rgba(7,9,12,.25); border: 1px solid var(--line); }
+.nui .downbtn.press::before { border-color: var(--xenon); }
+
+.nui .coachbox { position: absolute; top: calc(var(--padt) + 56px); left: var(--padl); width: min(290px, 35%); padding: 8px 12px; background: rgba(7,9,12,.95); border-left: 3px solid var(--amber); display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+.nui .coachbox p { font-size: 14px; line-height: 1.35; }
+.nui .coachbox .btn { align-self: flex-start; font-size: 16px; }
+.nui .coach { animation: n-coach .9s ease-in-out infinite alternate; }
+@keyframes n-coach { from { box-shadow: inset 0 0 0 2px var(--amber) } to { box-shadow: inset 0 0 0 8px var(--amber) } }
+.nui .hud.tutoring .downbtn { display: none !important; }
+.nui .fps { position: absolute; left: calc(var(--padl) + 2px); top: calc(var(--padt) + 50px); font: 600 12px/1 var(--num); color: var(--dim); text-shadow: 0 1px 3px #000; }
+
+@media (max-height: 390px) {
+  .nui .hud { --tachw: 192px; --paddle: 168px; }
+  .nui .nitrobtn { height: 86px; }
+  .nui .pedal { height: calc(100% - var(--padt) - var(--padb) - 102px); }
+  .nui .callout b { font-size: 44px; }
+  .nui .tree { top: calc(var(--padt) + 54px); }
+  .nui .downbtn { bottom: calc(var(--padb) + 136px); }
+  .nui .coachbox { top: calc(var(--padt) + 52px); gap: 4px; }
+  .nui .coachbox p { font-size: 13px; line-height: 1.3; }
+}

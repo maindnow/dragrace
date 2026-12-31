@@ -1,0 +1,9 @@
+<resources>
+    <string name="webview_title">Kurzes Update nötig</string>
+    <string name="webview_message">NEON 402 braucht Android System WebView %1$d oder neuer. Installiert: %2$s. Bitte im Play Store (oder Chrome) aktualisieren und zurückkehren.</string>
+    <string name="webview_update">Play Store öffnen</string>
+    <string name="crash_title">Die Grafik wurde beendet</string>
+    <string name="crash_message">Schliesse andere Apps und versuche es erneut. Dein Spielstand ist sicher.</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="share_title">Teilen</string>
+</resources>

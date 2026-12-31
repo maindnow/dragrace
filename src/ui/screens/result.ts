@@ -1,0 +1,103 @@
+/** time slip, bonuses counted up, and the pink slip when a car was won */
+import type { RaceResult, RaceSetup } from '../../core/types';
+import { CAR_SPECS, formatChf } from '../../sim';
+import { h, setText } from '../dom';
+import { icon } from '../icons';
+import { t, tr, type Key } from '../i18n';
+import { btn, screen, todayIso, wallet, type Ctx, type ScreenFactory } from './common';
+
+const num = (v: number | null, digits: number, min = 0.001) => (v === null || !Number.isFinite(v) || Math.abs(v) < min ? '–' : v.toFixed(digits));
+
+function slip(ctx: Ctx, r: RaceResult, setup: RaceSetup): HTMLElement {
+  const rv = ctx.mem.rival;
+  const two = !!setup.rival;
+  const row = (label: Key, mine: string, theirs: string) => h('tr', null, h('th', { scope: 'row' }, t(label)), h('td', null, mine), two ? h('td', null, theirs) : null);
+  const d = new Date();
+  return h('article', { class: 'slip' },
+    h('header', null, h('b', { class: 'num' }, 'NEON 402'), h('span', null, t('res.slip'))),
+    h('div', { class: 'meta' }, `${t(`city.${setup.track}` as Key)} · ${todayIso().split('-').reverse().join('.')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`),
+    h('table', null,
+      h('thead', null, h('tr', null, h('td'), h('th', null, t('c.you')), two ? h('th', null, t('res.rival')) : null)),
+      h('tbody', null,
+        row('res.reaction', num(r.reaction, 3, 0), num(rv.reaction, 3, 0)),
+        row('res.60', num(r.sixtyFt, 3), num(rv.sixty, 3)),
+        row('res.eighth', num(r.eighth, 3), num(rv.eighth, 3)),
+        row('res.quarter', num(r.et, 3), num(r.rivalEt, 3)),
+        row('res.trap', num(r.trapKmh, 1), rv.trap === null ? '' : num(rv.trap, 1)))),
+    h('div', { class: 'meta' }, `${t('res.shifts')}: ${r.perfectShifts}/${r.shifts}`));
+}
+
+export const result: ScreenFactory = ctx => {
+  const { result: r, setup } = ctx.mem.result!;
+  const car = ctx.profile().cars.length ? ctx.car() : null;
+  if (car) ctx.view(car.visual, 'hero');
+  const solo = !setup.rival;
+  const head: Key = r.foul ? 'res.foul' : solo ? 'res.run' : r.win ? 'res.win' : 'res.lose';
+  const good = !r.foul && (r.win || solo);
+  const timers: number[] = [];
+  let raf = 0;
+
+  // bonuses: rows appear one by one, then the total counts up
+  const rows = r.bonuses.map((b, i) => h('li', { style: `animation-delay:${200 + i * 140}ms` }, h('span', null, tr(b.label)), h('b', { class: b.cash < 0 ? 'red' : '' }, `${b.cash < 0 ? '−' : '+'}${formatChf(Math.abs(b.cash))}`)));
+  const extra = r.cash - r.bonuses.reduce((s, b) => s + b.cash, 0);
+  if (extra > 0) rows.push(h('li', { style: `animation-delay:${200 + rows.length * 140}ms` }, h('span', null, t('career.purse')), h('b', null, `+${formatChf(extra)}`)));
+  const total = h('b', { class: 'num total' }, formatChf(0));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const delay = reduced ? 0 : 200 + rows.length * 140;
+  const count = () => {
+    const start = performance.now();
+    const step = (now: number) => {
+      const f = reduced ? 1 : Math.min(1, (now - start) / 600);
+      setText(total, `${r.cash < 0 ? '−' : ''}${formatChf(Math.abs(r.cash * (1 - (1 - f) ** 3)))}`);
+      if (f < 1) raf = requestAnimationFrame(step);
+      else if (r.cash > 0 && setup.rival) ctx.host.sfx('cash');
+    };
+    raf = requestAnimationFrame(step);
+  };
+  timers.push(window.setTimeout(count, delay));
+
+  const margin = r.margin !== null && !r.foul ? t(r.margin >= 0 ? 'res.margin' : 'res.behind', { s: Math.abs(r.margin).toFixed(3) }) : '';
+  const cont = () => { ctx.host.leaveRace(); ctx.show(ctx.mem.returnTo); };
+  const retry = () => { ctx.host.leaveRace(); ctx.startRace(setup); };
+  const share = () => {
+    const spec = car ? CAR_SPECS[car.carId] : null;
+    ctx.host.share(t('res.shareText', { et: r.et.toFixed(3), city: t(`city.${setup.track}` as Key), car: spec ? `${spec.brand} ${spec.model}` : '' }));
+  };
+  // a lost pink slip or a finished daily race cannot simply be repeated
+  const canRetry = !(setup.pinkSlip) && !(setup.mode === 'daily' && r.win) && !!car && setup.bet <= ctx.profile().cash;
+
+  const el = screen(`result ${good ? 'won' : 'lost'}`,
+    h('div', { class: 'shade' }),
+    h('header', { class: 'res-head' },
+      h('h1', { class: 'num' }, t(head)),
+      h('div', { class: 'sub' }, margin ? h('span', null, margin) : null,
+        r.personalBest ? h('span', { class: 'tag amber' }, t('res.pb')) : null,
+        r.levelUp ? h('span', { class: 'tag blue' }, t('res.levelUp')) : null)),
+    wallet(ctx),
+    h('aside', { class: 'panel-left' }, h('div', { class: 'scroll', 'data-scroll': 'res' }, slip(ctx, r, setup))),
+    h('section', { class: 'earn' },
+      h('ul', null, rows),
+      h('div', { class: 'sum' }, h('span', { class: 'cap' }, `${t('res.total')} · ${t('res.respect')} +${r.respect}`), total)),
+    h('footer', { class: 'resbar' },
+      btn(t('res.share'), share, { icon: 'share' }),
+      canRetry ? btn(t('res.retry'), retry, { icon: 'retry' }) : null,
+      btn(t('c.continue'), cont, { cls: 'primary lg', icon: 'next' })));
+
+  if (r.carWon && !ctx.mem.pinkSeen) {
+    const spec = CAR_SPECS[r.carWon];
+    const won = ctx.profile().cars.find(c => c.carId === r.carWon);
+    const veil = h('div', { class: 'veil pinkveil' },
+      h('article', { class: 'pinkslip' },
+        h('header', null, h('span', { class: 'ch' }), h('b', null, t('pink.title')), h('span', null, 'CH')),
+        h('h2', { class: 'num' }, t('pink.won')),
+        h('dl', null,
+          h('dt', null, t('pink.car')), h('dd', null, `${spec.brand} ${spec.model} (${spec.year})`),
+          h('dt', null, t('pink.holder')), h('dd', null, t('c.you')),
+          h('dt', null, t('pink.plate')), h('dd', null, won?.visual.plate ?? '')),
+        h('p', null, t('pink.text', { car: spec.model })),
+        h('button', { class: 'btn primary lg', onclick: () => { ctx.mem.pinkSeen = true; veil.remove(); } }, icon('check'), t('c.ok'))));
+    el.append(veil);
+    ctx.host.sfx('crowd');
+  }
+  return { el, destroy: () => { timers.forEach(clearTimeout); cancelAnimationFrame(raf); } };
+};

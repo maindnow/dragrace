@@ -1,0 +1,346 @@
+/** Connects sim, view, audio, UI and the Android shell. Holds no game rules of its own. */
+import type { CarVisual, GarageFocus, Lang, Profile, Quality, RaceEvent, RaceResult, RaceSetup, RaceSnapshot, Sfx } from './core/types';
+import { native } from './core/native';
+import {
+  CAR_SPECS, RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, loadProfile, newProfile,
+  hashString, newestSave, packSave, saveProfile, selectCar, sellCar, setTune, settleStake, type Outcome, SAVE_KEY,
+} from './sim';
+import { View } from './render';
+import { GameAudio } from './audio';
+import { UI, type ActionResult, type Screen, type UiHost } from './ui';
+
+const MAX_DT = 0.05;
+const SLOWMO = 0.35;
+const EVENT_SFX: Partial<Record<string, Sfx>> = { amber1: 'treeAmber', amber2: 'treeAmber', amber3: 'treeAmber', green: 'treeGreen', red: 'treeRed' };
+
+type ViewWithInsets = View & { setInsets?(left: number, bottom: number): void };
+
+export class Game {
+  readonly view: View;
+  readonly audio = new GameAudio();
+  readonly ui: UI;
+  profile: Profile;
+  sim: RaceSim | null = null;
+  setup: RaceSetup | null = null;
+  /** set by tests: the built-in driver takes over */
+  autopilot: number | null = null;
+  private paused = false;
+  private hidden = false;
+  private loadingRace = 0;
+  private last = 0;
+  private finishAt = -1;
+  private rumbleIn = 0;
+  private thermalIn = 5;
+  private hot = false;
+  private garageKey = '';
+  /** save counter and the bet that is lost if the app is closed right now */
+  private rev = 0;
+  private stake = 0;
+  private stakeLost = false;
+  errors: string[] = [];
+
+  constructor(canvas: HTMLCanvasElement, root: HTMLElement) {
+    this.profile = this.loadSave();
+    this.view = new View(canvas);
+    this.ui = new UI(root, this.host());
+    addEventListener('error', e => this.errors.push(String(e.message)));
+    addEventListener('unhandledrejection', e => this.errors.push(String((e.reason as Error)?.stack ?? e.reason)));
+  }
+
+  async start(): Promise<void> {
+    this.ui.loading(0, '');
+    const s = this.profile.settings;
+    this.view.setQuality(s.quality);
+    this.view.setMotionBlur(s.motionBlur);
+    await this.view.init(p => this.ui.loading(p * 0.85, '')); // the view's labels are for developers
+    this.ui.loading(0.9, '');
+    await this.showTitle();
+    this.ui.loading(1, '');
+    addEventListener('resize', () => this.view.resize());
+    native.onBack(() => this.ui.back());
+    native.onPause(() => { this.hidden = true; this.ui.pause(); this.audio.suspend(); this.save(); });
+    native.onResume(() => { this.hidden = false; this.last = performance.now(); if (!this.paused) this.audio.resume(); });
+    this.audio.setVolumes(s.music, s.sfx);
+    this.ui.show('title');
+    // the Android shell allows sound without a tap, so the title screen has music
+    if (native.isApp) void this.audio.unlock();
+    if (this.stakeLost) this.ui.toast(this.profile.settings.lang === 'de' ? 'Rennen abgebrochen: Der Wetteinsatz ist verloren.' : 'Race aborted: your bet is lost.', true);
+    this.last = performance.now();
+    requestAnimationFrame(this.loop);
+  }
+
+  /* ───────────── frame loop ───────────── */
+
+  private loop = (now: number): void => {
+    requestAnimationFrame(this.loop);
+    if (this.hidden) return;
+    const real = Math.min(MAX_DT, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    this.tick(real);
+  };
+
+  /** one frame; public so that tests can drive the game faster than real time */
+  tick(real: number): void {
+    const { sim, setup } = this;
+    if (!sim || !setup || this.loadingRace) { this.view.frame(real, null); this.watchHeat(real); return; }
+    if (this.paused) { this.view.frame(0, sim.snapshot()); return; }
+
+    const before = sim.snapshot();
+    const slow = this.finishAt >= 0 && before.time - this.finishAt < 0.6;
+    const dt = slow ? real * SLOWMO : real;
+    const input = this.autopilot === null ? this.ui.readInput() : sim.aiInput(this.autopilot);
+    const events = sim.step(dt, input);
+    const snap = sim.snapshot();
+    for (const e of events) this.onRaceEvent(e, snap);
+    this.driveAudio(snap, real);
+    this.ui.hud(snap, dt);
+    this.view.frame(dt, snap);
+    if (sim.done) this.finishRace(sim, setup);
+  }
+
+  private onRaceEvent(e: RaceEvent, snap: RaceSnapshot): void {
+    this.view.raceEvent(e);
+    this.ui.raceEvent(e);
+    const a = this.audio;
+    const mine = !('lane' in e) || e.lane !== 1;
+    const gain = mine ? 1 : 0.35;
+    const buzz = (k: 'light' | 'medium' | 'heavy') => { if (mine && this.profile.settings.haptics) native.vibrate(k); };
+    switch (e.t) {
+      case 'phase': if (e.phase === 'countdown' && this.setup?.bet) { this.stake = this.setup.bet; this.save(); } break;
+      case 'tree': { const s = mine && EVENT_SFX[e.light]; if (s) a.sfx(s); break; }
+      case 'launch': buzz(e.grade === 'perfect' ? 'heavy' : 'medium'); break;
+      case 'shift':
+        a.sfx(e.grade === 'perfect' ? 'shiftPerfect' : e.grade === 'good' ? 'shift' : 'shiftBad', gain);
+        buzz(e.grade === 'perfect' ? 'medium' : 'light');
+        break;
+      case 'nitro': if (e.on) { a.sfx('nitroStart', gain); buzz('heavy'); } break;
+      case 'backfire': a.sfx('backfire', gain); break;
+      case 'blowoff': a.sfx('blowoff', gain); break;
+      case 'finish': if (mine) { this.finishAt = snap.time; a.sfx('crowd'); buzz('heavy'); this.view.setRaceCam('side'); } break;
+      default:
+    }
+  }
+
+  private driveAudio(snap: RaceSnapshot, dt: number): void {
+    const me = snap.cars[0];
+    for (const lane of [0, 1] as const) {
+      const c = snap.cars[lane];
+      if (!c) continue;
+      this.audio.updateEngine(lane, { rpm: c.rpm, throttle: c.throttle, slip: c.slip, speed: c.speed, nitro: c.nitroActive, boost: c.boost, relDistance: lane ? c.distance - me.distance : 0 });
+    }
+    this.rumbleIn -= dt;
+    if (this.rumbleIn <= 0) {
+      this.rumbleIn = 0.1;
+      const power = me.nitroActive ? 0.7 : me.slip > 0.3 ? 0.45 : 0;
+      if (power && this.profile.settings.haptics && snap.phase !== 'finish') native.rumble(power, 120);
+    }
+  }
+
+  /** a hot phone steps the quality down before Android throttles it hard */
+  private watchHeat(dt: number): void {
+    this.thermalIn -= dt;
+    if (this.thermalIn > 0) return;
+    this.thermalIn = 10;
+    const hot = native.thermalStatus() >= 3;
+    if (hot === this.hot) return;
+    this.hot = hot;
+    const q = this.profile.settings.quality;
+    this.view.setQuality(hot && q !== 'low' ? 'medium' : q);
+  }
+
+  /* ───────────── race ───────────── */
+
+  private async startRace(setup: RaceSetup): Promise<void> {
+    const token = ++this.raceToken;
+    this.loadingRace = token;
+    this.audio.stopEngines();
+    this.audio.playMusic('none');
+    const car = this.profile.cars[this.profile.active];
+    const lang = this.profile.settings.lang;
+    this.ui.loading(0.1, lang === 'de' ? 'Strecke wird gesperrt' : 'Closing the road');
+    try {
+      await this.view.setupRace(setup.track, setup.wet, car.visual, setup.rival?.car.visual ?? null);
+    } catch (err) {
+      this.errors.push(String((err as Error)?.stack ?? err));
+      if (token !== this.raceToken) return;
+      this.loadingRace = 0;
+      this.showGarage(this.activeVisual(), 'hero', true);
+      this.ui.show('home');
+      this.ui.toast(lang === 'de' ? 'Strecke konnte nicht geladen werden.' : 'Could not load the track.', true);
+      return;
+    }
+    if (token !== this.raceToken) return;
+    this.garageKey = '';
+    this.setup = setup;
+    this.sim = new RaceSim(setup, car, { seed: setup.mode === 'daily' && setup.stageId ? hashString(setup.stageId) : (Math.random() * 2 ** 32) >>> 0, assist: this.profile.settings.assist, autoStage: this.profile.settings.autoStage });
+    this.paused = false;
+    this.finishAt = -1;
+    this.view.setRaceCam(this.profile.settings.raceCam);
+    const voice = (id: typeof car.carId, exhaust: number, turboStage: number) => {
+      const e = CAR_SPECS[id].engine;
+      return { cylinders: e.cylinders, layout: e.layout, turbo: e.turbo || turboStage > 0, idle: e.idle, limiter: e.limiter, exhaust };
+    };
+    this.audio.startEngine(0, voice(car.carId, car.upgrades.exhaust, car.upgrades.turbo));
+    const r = setup.rival?.car;
+    if (r) this.audio.startEngine(1, voice(r.carId, r.upgrades.exhaust, r.upgrades.turbo));
+    native.keepScreenOn(true);
+    this.loadingRace = 0;
+    this.ui.show('race');
+    this.last = performance.now();
+    if (this.hidden) this.ui.pause(); // the app went to the background while the track was loading
+  }
+  private raceToken = 0;
+
+  private finishRace(sim: RaceSim, setup: RaceSetup): void {
+    const res = sim.result(this.profile);
+    this.shot = this.view.snapshot();
+    this.endRace();
+    this.commit(applyResult(this.profile, setup, res));
+    this.audio.sfx(setup.rival ? (res.win ? 'win' : 'lose') : 'cash');
+    if (res.levelUp) this.audio.sfx('levelUp');
+    this.showGarage(this.activeVisual(), 'hero', true);
+    this.ui.result(res, setup);
+  }
+  private shot = '';
+
+  private endRace(): void {
+    this.sim = null;
+    this.setup = null;
+    this.stake = 0;
+    this.paused = false;
+    this.audio.stopEngines();
+    native.stopVibration();
+    native.keepScreenOn(false);
+  }
+
+  /** leaving after the start tree counts as a defeat, otherwise bets and pink slips would be free */
+  private forfeit(sim: RaceSim, setup: RaceSetup): void {
+    // both cars are through: leaving during the coast-down keeps the real result
+    if (sim.decided) { this.commit(applyResult(this.profile, setup, sim.result(this.profile))); return; }
+    const phase = sim.phase, started = phase === 'countdown' || phase === 'race';
+    if (!started || (!setup.bet && !setup.pinkSlip)) return;
+    const res: RaceResult = {
+      win: false, foul: true, et: 0, trapKmh: 0, reaction: 0, rivalEt: null, margin: null, sixtyFt: 0, eighth: 0, perfectShifts: 0, shifts: 0,
+      bonuses: [], cash: -setup.bet, respect: 0, carWon: null, levelUp: false, personalBest: false,
+    };
+    this.commit(applyResult(this.profile, setup, res));
+  }
+
+  /* ───────────── garage ───────────── */
+
+  private activeVisual(): CarVisual {
+    const p = this.profile;
+    return (p.cars[p.active] ?? newProfile().cars[0])?.visual ?? SHOWROOM;
+  }
+
+  /** the city behind the logo; falls back to the garage if it cannot be loaded */
+  private async showTitle(): Promise<void> {
+    const p = this.profile, me = p.cars[p.active]?.visual ?? SHOWROOM, key = 'title' + JSON.stringify(me);
+    if (key === this.garageKey) return;
+    this.garageKey = key;
+    try { await this.view.showTitle(me, me.carId === 'hellion' ? SHOWROOM : TITLE_RIVAL); } catch (err) {
+      this.errors.push(String((err as Error)?.stack ?? err));
+      await this.view.showGarage(me, 'title');
+    }
+  }
+
+  private showGarage(v: CarVisual, focus: GarageFocus, force = false): void {
+    // city and garage are separate scenes: cover the change
+    const cover = this.garageKey.startsWith('title');
+    if (focus === 'title') { if (!cover) this.ui.loading(0.5, ''); void this.showTitle().then(() => this.ui.loaded()); return; }
+    const key = JSON.stringify(v) + focus;
+    if (!force && key === this.garageKey) return;
+    this.garageKey = key;
+    if (cover) this.ui.loading(0.5, '');
+    this.view.showGarage(v, focus).catch(err => this.errors.push(String((err as Error)?.stack ?? err))).finally(() => { if (cover) this.ui.loaded(); });
+  }
+
+  /* ───────────── save game ───────────── */
+
+  private loadSave(): Profile {
+    const lang: Lang = native.deviceInfo().lang === 'en' ? 'en' : 'de';
+    let raw: string | null = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch { /* storage blocked */ }
+    const best = newestSave(raw, native.loadBackup());
+    if (!best) return raw ? loadProfile() : newProfile(lang);
+    this.rev = best.rev;
+    this.stakeLost = best.stake > 0;
+    return settleStake(best.profile, best.stake);
+  }
+
+  private commit(p: Profile): void { this.profile = p; this.save(); }
+  private save(): void {
+    const data = packSave({ profile: this.profile, rev: ++this.rev, stake: this.stake });
+    saveProfile(data);
+    native.saveBackup(JSON.stringify(data));
+  }
+
+  private apply(o: Outcome): ActionResult {
+    if (o.ok) this.commit(o.profile);
+    return { ok: o.ok, cost: o.cost, error: o.error };
+  }
+
+  /* ───────────── what the UI may do ───────────── */
+
+  private host(): UiHost {
+    const music = (s: Screen) => {
+      if (s === 'title') return 'menu' as const;
+      return s === 'race' ? 'race' as const : 'garage' as const;
+    };
+    return {
+      getProfile: () => this.profile,
+      buyCar: id => this.apply(buyCar(this.profile, id)),
+      sellCar: i => this.apply(sellCar(this.profile, i)),
+      selectCar: i => this.apply(selectCar(this.profile, i)),
+      buyUpgrade: (i, id) => this.apply(buyUpgrade(this.profile, i, id)),
+      applyVisual: (i, v) => this.apply(applyVisual(this.profile, i, v)),
+      setTune: (i, tune) => this.apply(setTune(this.profile, i, tune)),
+      claimDaily: date => { const r = claimDaily(this.profile, date); if (r.claimed) this.commit(r.profile); return r; },
+      updateSettings: patch => {
+        this.commit({ ...this.profile, settings: { ...this.profile.settings, ...patch } });
+        const s = this.profile.settings;
+        if (patch.quality) this.view.setQuality(patch.quality as Quality);
+        if (patch.raceCam && this.sim && this.finishAt < 0) this.view.setRaceCam(s.raceCam);
+        if (patch.motionBlur !== undefined) this.view.setMotionBlur(s.motionBlur);
+        if (patch.music !== undefined || patch.sfx !== undefined) this.audio.setVolumes(s.music, s.sfx);
+      },
+      setTutorialDone: () => this.commit({ ...this.profile, tutorialDone: true }),
+      resetProfile: () => this.commit(newProfile(this.profile.settings.lang)),
+      showCar: (v, focus) => this.showGarage(v, focus),
+      viewInsets: (left, bottom) => (this.view as ViewWithInsets).setInsets?.(left, bottom),
+      orbit: (dx, dy, zoom) => this.view.orbit(dx, dy, zoom),
+      startRace: setup => { void this.startRace(setup); },
+      pauseRace: p => {
+        this.paused = p;
+        if (p) { this.audio.suspend(); native.stopVibration(); } else { this.audio.resume(); this.last = performance.now(); }
+      },
+      leaveRace: () => {
+        if (this.sim && this.setup) { const { sim, setup } = this; this.endRace(); this.forfeit(sim, setup); this.save(); this.audio.resume(); }
+        this.raceToken++;
+        this.loadingRace = 0;
+        this.showGarage(this.activeVisual(), 'hero', true);
+      },
+      unlockAudio: () => { void this.audio.unlock(); },
+      screenChanged: s => this.audio.playMusic(music(s)),
+      sfx: n => this.audio.sfx(n),
+      haptic: k => { if (this.profile.settings.haptics) native.vibrate(k === 'success' ? 'medium' : k === 'error' ? 'heavy' : k); },
+      share: text => { void native.share(this.shot, text); },
+      exit: () => native.exit(),
+      stats: () => this.view.stats(),
+    };
+  }
+}
+
+/** opponent on the title screen */
+const TITLE_RIVAL: CarVisual = {
+  carId: 'hellion', paint: { color: '#C81E1E', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' },
+  rim: { id: 2, color: '#8F969E', size: 1 }, parts: { bumperF: 0, bumperR: 0, skirt: 0, hood: 1, spoiler: 0, wide: 0 }, neon: null, tint: 0.5,
+  rideHeight: 0.5, camber: 0.2, caliper: '#E02020', headlight: '#EAF4FF', plate: 'BE 1291',
+};
+
+/** car on the title screen before the player owns one */
+const SHOWROOM: CarVisual = {
+  carId: 'skyra', paint: { color: '#0B4FD6', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' },
+  rim: { id: 1, color: '#C9CDD2', size: 1 }, parts: { bumperF: 1, bumperR: 1, skirt: 1, hood: 1, spoiler: 2, wide: 1 }, neon: '#4FB3FF', tint: 0.5,
+  rideHeight: 0.5, camber: 0.2, caliper: '#FFB02E', headlight: '#EAF4FF', plate: 'ZH 402402',
+};

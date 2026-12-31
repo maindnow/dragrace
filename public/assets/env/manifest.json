@@ -1,0 +1,1577 @@
+{
+ "version": 1,
+ "units": "metres",
+ "basePath": "assets/env/",
+ "conventions": {
+  "props": "root node = key, +Y up, front +Z, origin ground centre (tram_pole and drag hardware: authored base), respect node matrices (meshopt quantisation)",
+  "meshopt": "decode with MeshoptDecoder",
+  "normals": "OpenGL (+Y)",
+  "orm": "R occlusion, G roughness, B metalness",
+  "tile_m": "number or [u, v] in metres",
+  "screens": "finish_gantry screen_L/R: CanvasTexture flipY=false"
+ },
+ "hdri": {
+  "zurich": {
+   "path": "hdri/zurich_1k.hdr",
+   "bytes": 1655510,
+   "type": "hdr-rgbe",
+   "dims": [
+    1024,
+    512
+   ],
+   "source": "https://polyhaven.com/a/modern_buildings_night",
+   "licence": "CC0",
+   "note": "cool city night: lit glass buildings over a river"
+  },
+  "basel": {
+   "path": "hdri/basel_1k.hdr",
+   "bytes": 1650722,
+   "type": "hdr-rgbe",
+   "dims": [
+    1024,
+    512
+   ],
+   "source": "https://polyhaven.com/a/shark_rock_pier",
+   "licence": "CC0",
+   "note": "dark water with pier lamps, distant harbour lights",
+   "backdrop": {
+    "path": "hdri/basel_bg.webp",
+    "bytes": 324028,
+    "dims": [
+     4096,
+     2048
+    ],
+    "projection": "equirectangular",
+    "colorSpace": "srgb"
+   }
+  },
+  "bern": {
+   "path": "hdri/bern_1k.hdr",
+   "bytes": 1760191,
+   "type": "hdr-rgbe",
+   "dims": [
+    1024,
+    512
+   ],
+   "source": "https://polyhaven.com/a/cobblestone_street_night",
+   "licence": "CC0",
+   "note": "warm old town lamps on cobblestone"
+  },
+  "geneva": {
+   "path": "hdri/geneva_1k.hdr",
+   "bytes": 1411725,
+   "type": "hdr-rgbe",
+   "dims": [
+    1024,
+    512
+   ],
+   "source": "https://polyhaven.com/a/golden_bay",
+   "licence": "CC0",
+   "note": "quay and water at blue hour, promenade lamps",
+   "backdrop": {
+    "path": "hdri/geneva_bg.webp",
+    "bytes": 584232,
+    "dims": [
+     4096,
+     2048
+    ],
+    "projection": "equirectangular",
+    "colorSpace": "srgb"
+   }
+  },
+  "lausanne": {
+   "path": "hdri/lausanne_1k.hdr",
+   "bytes": 1728448,
+   "type": "hdr-rgbe",
+   "dims": [
+    1024,
+    512
+   ],
+   "source": "https://polyhaven.com/a/hansaplatz",
+   "licence": "CC0",
+   "note": "city square under artificial light, black sky",
+   "backdrop": {
+    "path": "hdri/lausanne_bg.webp",
+    "bytes": 162854,
+    "dims": [
+     2048,
+     1024
+    ],
+    "projection": "equirectangular",
+    "colorSpace": "srgb"
+   }
+  },
+  "garage": {
+   "path": "hdri/garage_1k.hdr",
+   "bytes": 1622432,
+   "type": "hdr-rgbe",
+   "dims": [
+    1024,
+    512
+   ],
+   "source": "https://polyhaven.com/a/autoshop_01",
+   "licence": "CC0",
+   "note": "car workshop with fluorescent rows"
+  }
+ },
+ "textures": {
+  "road": {
+   "tile_m": 2.0,
+   "source": "https://polyhaven.com/a/asphalt_pit_lane",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/road_color.webp",
+     "bytes": 787236,
+     "dims": [
+      2048,
+      2048
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/road_normal.webp",
+     "bytes": 759942,
+     "dims": [
+      2048,
+      2048
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/road_orm.webp",
+     "bytes": 108610,
+     "dims": [
+      2048,
+      2048
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "asphalt": {
+   "tile_m": 3.0,
+   "source": "https://polyhaven.com/a/asphalt_02",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/asphalt_color.webp",
+     "bytes": 322288,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/asphalt_normal.webp",
+     "bytes": 345086,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/asphalt_orm.webp",
+     "bytes": 171238,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "asphalt_city": {
+   "tile_m": 2.09,
+   "source": "https://polyhaven.com/a/clean_asphalt",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/asphalt_city_color.webp",
+     "bytes": 82566,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/asphalt_city_normal.webp",
+     "bytes": 101370,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/asphalt_city_orm.webp",
+     "bytes": 27470,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "concrete_wall": {
+   "tile_m": 2.71,
+   "source": "https://polyhaven.com/a/concrete_wall_008",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/concrete_wall_color.webp",
+     "bytes": 50660,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/concrete_wall_normal.webp",
+     "bytes": 20224,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/concrete_wall_orm.webp",
+     "bytes": 33990,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "tunnel_tiles": {
+   "tile_m": 1.26,
+   "source": "https://polyhaven.com/a/long_white_tiles",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/tunnel_tiles_color.webp",
+     "bytes": 49460,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/tunnel_tiles_normal.webp",
+     "bytes": 82610,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/tunnel_tiles_orm.webp",
+     "bytes": 40036,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "garage_floor": {
+   "tile_m": 3.0,
+   "source": "https://polyhaven.com/a/concrete_floor_worn_001",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/garage_floor_color.webp",
+     "bytes": 26542,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/garage_floor_normal.webp",
+     "bytes": 39048,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/garage_floor_orm.webp",
+     "bytes": 39876,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "brick": {
+   "tile_m": 1.0,
+   "source": "https://polyhaven.com/a/red_brick_03",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/brick_color.webp",
+     "bytes": 226952,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/brick_normal.webp",
+     "bytes": 220814,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/brick_orm.webp",
+     "bytes": 52884,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "corrugated": {
+   "tile_m": 2.7,
+   "source": "https://polyhaven.com/a/corrugated_iron_02",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/corrugated_color.webp",
+     "bytes": 24652,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/corrugated_normal.webp",
+     "bytes": 17350,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/corrugated_orm.webp",
+     "bytes": 103142,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "pavers": {
+   "tile_m": 1.82,
+   "source": "https://polyhaven.com/a/concrete_tiles_02",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/pavers_color.webp",
+     "bytes": 36516,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/pavers_normal.webp",
+     "bytes": 44402,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/pavers_orm.webp",
+     "bytes": 12510,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "shutter": {
+   "tile_m": 2.0,
+   "source": "https://polyhaven.com/a/painted_metal_shutter",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/shutter_color.webp",
+     "bytes": 50472,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/shutter_normal.webp",
+     "bytes": 60372,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/shutter_orm.webp",
+     "bytes": 26670,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "sandstone": {
+   "tile_m": 3.0,
+   "source": "https://polyhaven.com/a/sandstone_blocks_08",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/sandstone_color.webp",
+     "bytes": 16178,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/sandstone_normal.webp",
+     "bytes": 10540,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/sandstone_orm.webp",
+     "bytes": 11298,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "plaster": {
+   "tile_m": 3.19,
+   "source": "https://polyhaven.com/a/plastered_wall_04",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/plaster_color.webp",
+     "bytes": 6292,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/plaster_normal.webp",
+     "bytes": 7456,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/plaster_orm.webp",
+     "bytes": 4018,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "cobblestone": {
+   "tile_m": 2.0,
+   "source": "https://polyhaven.com/a/cobblestone_floor_08",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/cobblestone_color.webp",
+     "bytes": 159902,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/cobblestone_normal.webp",
+     "bytes": 243666,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/cobblestone_orm.webp",
+     "bytes": 80494,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "roof_tiles": {
+   "tile_m": 2.59,
+   "source": "https://polyhaven.com/a/clay_roof_tiles_03",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/roof_tiles_color.webp",
+     "bytes": 153920,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/roof_tiles_normal.webp",
+     "bytes": 195778,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/roof_tiles_orm.webp",
+     "bytes": 45576,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  },
+  "curtain_wall": {
+   "tile_m": [
+    12.0,
+    14.4
+   ],
+   "source": "own work (tools/env/signs_windows.py)",
+   "licence": "CC0",
+   "maps": {
+    "color": {
+     "path": "textures/curtain_wall_color.webp",
+     "bytes": 8548,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "normal": {
+     "path": "textures/curtain_wall_normal.webp",
+     "bytes": 12982,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    },
+    "orm": {
+     "path": "textures/curtain_wall_orm.webp",
+     "bytes": 12602,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "linear"
+    }
+   }
+  }
+ },
+ "windows": {
+  "win_oldtown": {
+   "tile_m": [
+    8.8,
+    12.0
+   ],
+   "grid": [
+    4,
+    4
+   ],
+   "maps": {
+    "color": {
+     "path": "textures/win_oldtown_color.webp",
+     "bytes": 29462,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "emissive": {
+     "path": "textures/win_oldtown_emissive.webp",
+     "bytes": 10332,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    }
+   },
+   "licence": "CC0",
+   "source": "own work (tools/env/signs_windows.py)",
+   "note": "Swiss old town windows with shutters; alpha = window parts, wall is transparent"
+  },
+  "win_apartment": {
+   "tile_m": [
+    12.0,
+    11.6
+   ],
+   "grid": [
+    4,
+    4
+   ],
+   "maps": {
+    "color": {
+     "path": "textures/win_apartment_color.webp",
+     "bytes": 11734,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "emissive": {
+     "path": "textures/win_apartment_emissive.webp",
+     "bytes": 8590,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    }
+   },
+   "licence": "CC0",
+   "source": "own work (tools/env/signs_windows.py)",
+   "note": "apartment block windows with blinds and balconies; alpha = window parts"
+  },
+  "win_office": {
+   "tile_m": [
+    12.0,
+    14.4
+   ],
+   "grid": [
+    8,
+    4
+   ],
+   "maps": {
+    "color": {
+     "path": "textures/win_office_color.webp",
+     "bytes": 4924,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    },
+    "emissive": {
+     "path": "textures/win_office_emissive.webp",
+     "bytes": 9210,
+     "dims": [
+      1024,
+      1024
+     ],
+     "colorSpace": "srgb"
+    }
+   },
+   "licence": "CC0",
+   "source": "own work (tools/env/signs_windows.py)",
+   "note": "office tower floors at night; aligns with texture set curtain_wall"
+  }
+ },
+ "fx": {
+  "puddle_mask": {
+   "path": "fx/puddle_mask.webp",
+   "bytes": 292078,
+   "dims": [
+    1024,
+    1024
+   ],
+   "source": "own work (tools/env/fx.py)",
+   "licence": "CC0",
+   "note": "R puddle depth, G damp variation, B grain; tileable",
+   "tile_m": 12.0,
+   "colorSpace": "linear"
+  },
+  "rubber_streaks": {
+   "path": "fx/rubber_streaks.webp",
+   "bytes": 26726,
+   "dims": [
+    512,
+    2048
+   ],
+   "source": "own work (tools/env/fx.py)",
+   "licence": "CC0",
+   "note": "R twin tyre tracks, G loose scuffs, B variation; V runs along the track, tileable",
+   "tile_m": [
+    3.0,
+    12.0
+   ],
+   "colorSpace": "linear"
+  },
+  "water_ripple_normal": {
+   "path": "fx/water_ripple_normal.webp",
+   "bytes": 73166,
+   "dims": [
+    512,
+    512
+   ],
+   "source": "own work (tools/env/fx.py)",
+   "licence": "CC0",
+   "note": "OpenGL normal map, tileable",
+   "tile_m": 2.0,
+   "colorSpace": "linear"
+  },
+  "blue_noise_128": {
+   "path": "fx/blue_noise_128.webp",
+   "bytes": 16284,
+   "dims": [
+    128,
+    128
+   ],
+   "source": "own work (tools/env/fx.py)",
+   "licence": "CC0",
+   "note": "void-and-cluster, tileable, lossless",
+   "colorSpace": "linear"
+  },
+  "smoke_4x4": {
+   "path": "fx/smoke_4x4.webp",
+   "bytes": 307612,
+   "dims": [
+    1024,
+    1024
+   ],
+   "source": "own work (tools/env/fx.py)",
+   "licence": "CC0",
+   "note": "4x4 flipbook, frame 0 top-left, straight alpha",
+   "frames": 16,
+   "grid": [
+    4,
+    4
+   ],
+   "colorSpace": "srgb"
+  },
+  "lens_dirt": {
+   "path": "fx/lens_dirt.webp",
+   "bytes": 31992,
+   "dims": [
+    1024,
+    512
+   ],
+   "source": "own work (tools/env/fx.py)",
+   "licence": "CC0",
+   "note": "multiply with bloom; grayscale",
+   "colorSpace": "linear"
+  },
+  "spark": {
+   "path": "fx/spark.webp",
+   "bytes": 988,
+   "dims": [
+    128,
+    32
+   ],
+   "source": "own work (tools/env/fx.py)",
+   "licence": "CC0",
+   "note": "streak, head at +U, additive blend",
+   "colorSpace": "srgb"
+  }
+ },
+ "signs": {
+  "neon402": {
+   "path": "signs/neon402.webp",
+   "bytes": 29984,
+   "dims": [
+    1024,
+    512
+   ],
+   "size_m": [
+    6,
+    3
+   ],
+   "emissive": true,
+   "colorSpace": "srgb",
+   "source": "own work (tools/env/signs_windows.py), fonts OFL",
+   "licence": "CC0",
+   "note": "tuning shop"
+  },
+  "garage_du_lac": {
+   "path": "signs/garage_du_lac.webp",
+   "bytes": 22282,
+   "dims": [
+    1024,
+    512
+   ],
+   "size_m": [
+    5,
+    2.5
+   ],
+   "emissive": true,
+   "colorSpace": "srgb",
+   "source": "own work (tools/env/signs_windows.py), fonts OFL",
+   "licence": "CC0",
+   "note": "French garage"
+  },
+  "ramen_kebab": {
+   "path": "signs/ramen_kebab.webp",
+   "bytes": 25464,
+   "dims": [
+    1024,
+    512
+   ],
+   "size_m": [
+    4,
+    2
+   ],
+   "emissive": true,
+   "colorSpace": "srgb",
+   "source": "own work (tools/env/signs_windows.py), fonts OFL",
+   "licence": "CC0",
+   "note": "late-night food"
+  },
+  "klub_foehn": {
+   "path": "signs/klub_foehn.webp",
+   "bytes": 29988,
+   "dims": [
+    1024,
+    512
+   ],
+   "size_m": [
+    5,
+    2.5
+   ],
+   "emissive": true,
+   "colorSpace": "srgb",
+   "source": "own work (tools/env/signs_windows.py), fonts OFL",
+   "licence": "CC0",
+   "note": "club"
+  },
+  "beiz_steinbock": {
+   "path": "signs/beiz_steinbock.webp",
+   "bytes": 26706,
+   "dims": [
+    1024,
+    512
+   ],
+   "size_m": [
+    4,
+    2
+   ],
+   "emissive": true,
+   "colorSpace": "srgb",
+   "source": "own work (tools/env/signs_windows.py), fonts OFL",
+   "licence": "CC0",
+   "note": "German-Swiss pub"
+  },
+  "turbo_baer": {
+   "path": "signs/turbo_baer.webp",
+   "bytes": 19150,
+   "dims": [
+    1024,
+    512
+   ],
+   "size_m": [
+    6,
+    3
+   ],
+   "emissive": true,
+   "colorSpace": "srgb",
+   "source": "own work (tools/env/signs_windows.py), fonts OFL",
+   "licence": "CC0",
+   "note": "parts shop"
+  },
+  "alpenkick": {
+   "path": "signs/alpenkick.webp",
+   "bytes": 19498,
+   "dims": [
+    1024,
+    512
+   ],
+   "size_m": [
+    8,
+    4
+   ],
+   "emissive": true,
+   "colorSpace": "srgb",
+   "source": "own work (tools/env/signs_windows.py), fonts OFL",
+   "licence": "CC0",
+   "note": "energy drink billboard (light box)"
+  },
+  "montres_quartier": {
+   "path": "signs/montres_quartier.webp",
+   "bytes": 23356,
+   "dims": [
+    1024,
+    512
+   ],
+   "size_m": [
+    5,
+    2.5
+   ],
+   "emissive": true,
+   "colorSpace": "srgb",
+   "source": "own work (tools/env/signs_windows.py), fonts OFL",
+   "licence": "CC0",
+   "note": "watch shop"
+  }
+ },
+ "props": {
+  "street_lamp": {
+   "path": "props/street_lamp.glb",
+   "bytes": 96740,
+   "tris": 2600,
+   "dims": [
+    0.71,
+    3.87,
+    0.38
+   ],
+   "source": "https://polyhaven.com/a/street_lamp_01",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "street_lamp_mesh"
+   ]
+  },
+  "concrete_barrier": {
+   "path": "props/concrete_barrier.glb",
+   "bytes": 89660,
+   "tris": 700,
+   "dims": [
+    1.54,
+    0.83,
+    0.63
+   ],
+   "source": "https://polyhaven.com/a/concrete_road_barrier",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "concrete_barrier_mesh"
+   ]
+  },
+  "chainlink_fence": {
+   "path": "props/chainlink_fence.glb",
+   "bytes": 393360,
+   "tris": 1400,
+   "dims": [
+    1.99,
+    2.52,
+    0.15
+   ],
+   "source": "https://polyhaven.com/a/modular_chainlink_fence",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "chainlink_fence_mesh"
+   ]
+  },
+  "electricity_pole": {
+   "path": "props/electricity_pole.glb",
+   "bytes": 338156,
+   "tris": 2520,
+   "dims": [
+    1.2,
+    6.13,
+    1.94
+   ],
+   "source": "https://polyhaven.com/a/modular_electricity_poles",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "electricity_pole_mesh"
+   ]
+  },
+  "rollershutter_door": {
+   "path": "props/rollershutter_door.glb",
+   "bytes": 64156,
+   "tris": 552,
+   "dims": [
+    1.08,
+    2.4,
+    0.3
+   ],
+   "source": "https://polyhaven.com/a/rollershutter_door",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "rollershutter_door_mesh"
+   ]
+  },
+  "aircon_unit": {
+   "path": "props/aircon_unit.glb",
+   "bytes": 210992,
+   "tris": 1399,
+   "dims": [
+    0.8,
+    0.92,
+    0.37
+   ],
+   "source": "https://polyhaven.com/a/exterior_aircon_unit",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "aircon_unit_mesh"
+   ]
+  },
+  "trashbag": {
+   "path": "props/trashbag.glb",
+   "bytes": 87940,
+   "tris": 700,
+   "dims": [
+    0.53,
+    0.57,
+    0.47
+   ],
+   "source": "https://polyhaven.com/a/trashbag",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "trashbag_mesh"
+   ]
+  },
+  "trash_can": {
+   "path": "props/trash_can.glb",
+   "bytes": 109172,
+   "tris": 1200,
+   "dims": [
+    0.65,
+    0.91,
+    0.55
+   ],
+   "source": "https://polyhaven.com/a/metal_trash_can",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "trash_can_mesh"
+   ]
+  },
+  "fire_hydrant": {
+   "path": "props/fire_hydrant.glb",
+   "bytes": 118376,
+   "tris": 3200,
+   "dims": [
+    0.27,
+    0.8,
+    0.32
+   ],
+   "source": "https://polyhaven.com/a/fire_hydrant",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "fire_hydrant_mesh"
+   ]
+  },
+  "planter_box": {
+   "path": "props/planter_box.glb",
+   "bytes": 106764,
+   "tris": 676,
+   "dims": [
+    0.91,
+    0.42,
+    0.41
+   ],
+   "source": "https://polyhaven.com/a/planter_box_01",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "planter_box_mesh"
+   ]
+  },
+  "covered_car": {
+   "path": "props/covered_car.glb",
+   "bytes": 158616,
+   "tris": 4999,
+   "dims": [
+    1.79,
+    1.41,
+    4.37
+   ],
+   "source": "https://polyhaven.com/a/covered_car",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "covered_car_mesh"
+   ]
+  },
+  "utility_box": {
+   "path": "props/utility_box.glb",
+   "bytes": 75624,
+   "tris": 599,
+   "dims": [
+    0.52,
+    1.12,
+    0.43
+   ],
+   "source": "https://polyhaven.com/a/utility_box_01",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "utility_box_mesh"
+   ]
+  },
+  "security_light": {
+   "path": "props/security_light.glb",
+   "bytes": 155604,
+   "tris": 900,
+   "dims": [
+    0.32,
+    0.53,
+    0.41
+   ],
+   "source": "https://polyhaven.com/a/security_light",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "security_light_mesh"
+   ]
+  },
+  "flood_light": {
+   "path": "props/flood_light.glb",
+   "bytes": 249232,
+   "tris": 2796,
+   "dims": [
+    0.76,
+    1.56,
+    0.71
+   ],
+   "source": "https://polyhaven.com/a/flood_lights",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "flood_light_mesh"
+   ]
+  },
+  "fire_escape": {
+   "path": "props/fire_escape.glb",
+   "bytes": 211908,
+   "tris": 3500,
+   "dims": [
+    4.79,
+    4.01,
+    1.39
+   ],
+   "source": "https://polyhaven.com/a/modular_fire_escape",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "fire_escape_mesh"
+   ]
+  },
+  "old_tyre": {
+   "path": "props/old_tyre.glb",
+   "bytes": 101772,
+   "tris": 900,
+   "dims": [
+    0.6,
+    0.6,
+    0.17
+   ],
+   "source": "https://polyhaven.com/a/old_tyre",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "old_tyre_mesh"
+   ]
+  },
+  "tool_chest": {
+   "path": "props/tool_chest.glb",
+   "bytes": 115388,
+   "tris": 1800,
+   "dims": [
+    0.68,
+    0.65,
+    0.41
+   ],
+   "source": "https://polyhaven.com/a/metal_tool_chest",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "tool_chest_mesh"
+   ]
+  },
+  "tool_cart": {
+   "path": "props/tool_cart.glb",
+   "bytes": 363076,
+   "tris": 3499,
+   "dims": [
+    1.27,
+    0.97,
+    0.75
+   ],
+   "source": "https://polyhaven.com/a/tool_cart",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 1024,
+   "nodes": [
+    "tool_cart_mesh"
+   ]
+  },
+  "steel_shelves": {
+   "path": "props/steel_shelves.glb",
+   "bytes": 73540,
+   "tris": 1800,
+   "dims": [
+    1.1,
+    2.14,
+    0.5
+   ],
+   "source": "https://polyhaven.com/a/steel_frame_shelves_01",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "steel_shelves_mesh"
+   ]
+  },
+  "drill_press": {
+   "path": "props/drill_press.glb",
+   "bytes": 187060,
+   "tris": 3495,
+   "dims": [
+    0.29,
+    0.76,
+    0.6
+   ],
+   "source": "https://polyhaven.com/a/drill_press_01",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "drill_press_mesh"
+   ]
+  },
+  "generator": {
+   "path": "props/generator.glb",
+   "bytes": 272336,
+   "tris": 3494,
+   "dims": [
+    0.82,
+    0.58,
+    0.56
+   ],
+   "source": "https://polyhaven.com/a/portable_generator",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "generator_mesh"
+   ]
+  },
+  "hanging_lamp": {
+   "path": "props/hanging_lamp.glb",
+   "bytes": 157384,
+   "tris": 1500,
+   "dims": [
+    0.55,
+    1.36,
+    0.54
+   ],
+   "source": "https://polyhaven.com/a/hanging_industrial_lamp",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "hanging_lamp_mesh"
+   ]
+  },
+  "fluorescent_light": {
+   "path": "props/fluorescent_light.glb",
+   "bytes": 58320,
+   "tris": 500,
+   "dims": [
+    0.91,
+    0.03,
+    0.04
+   ],
+   "source": "https://polyhaven.com/a/mounted_fluorescent_lights",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "fluorescent_light_mesh"
+   ]
+  },
+  "wooden_crate": {
+   "path": "props/wooden_crate.glb",
+   "bytes": 100720,
+   "tris": 700,
+   "dims": [
+    0.82,
+    0.35,
+    0.41
+   ],
+   "source": "https://polyhaven.com/a/wooden_crate_01",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "wooden_crate_mesh"
+   ]
+  },
+  "barrel": {
+   "path": "props/barrel.glb",
+   "bytes": 104912,
+   "tris": 699,
+   "dims": [
+    0.56,
+    0.88,
+    0.56
+   ],
+   "source": "https://polyhaven.com/a/Barrel_01",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "barrel_mesh"
+   ]
+  },
+  "start_tree": {
+   "path": "props/start_tree.glb",
+   "bytes": 84080,
+   "tris": 1488,
+   "dims": [
+    0.55,
+    2.46,
+    0.42
+   ],
+   "source": "own work (tools/env/own_props.py)",
+   "licence": "CC0",
+   "meshopt": false,
+   "maxTexture": 512,
+   "nodes": [
+    "amber1_L",
+    "amber1_R",
+    "amber2_L",
+    "amber2_R",
+    "amber3_L",
+    "amber3_R",
+    "green_L",
+    "green_R",
+    "prestage_L",
+    "prestage_R",
+    "red_L",
+    "red_R",
+    "stage_L",
+    "stage_R",
+    "start_tree_body"
+   ],
+   "note": "14 bulb nodes <prestage|stage|amber1..3|green|red>_<L|R>, each with its own material; userData.color = lamp colour, set material.emissive to it to switch on. L = -X"
+  },
+  "finish_gantry": {
+   "path": "props/finish_gantry.glb",
+   "bytes": 94500,
+   "tris": 1224,
+   "dims": [
+    15.5,
+    6.7,
+    0.7
+   ],
+   "source": "own work (tools/env/own_props.py)",
+   "licence": "CC0",
+   "meshopt": false,
+   "maxTexture": 1024,
+   "nodes": [
+    "finish_gantry_body",
+    "screen_L",
+    "screen_R"
+   ],
+   "note": "span 14.8 m, clearance 4.1 m; screen_L/screen_R are 3.0 x 1.2 m quads with UV 0..1 (CanvasTexture with flipY=false as emissiveMap)"
+  },
+  "shipping_container": {
+   "path": "props/shipping_container.glb",
+   "bytes": 19468,
+   "tris": 1168,
+   "dims": [
+    12.27,
+    2.59,
+    2.46
+   ],
+   "source": "own work (tools/env/own_props.py)",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "shipping_container_mesh"
+   ],
+   "note": "40 ft, long side faces front, doors on +X; tint material ContainerPaint"
+  },
+  "parking_sign": {
+   "path": "props/parking_sign.glb",
+   "bytes": 14028,
+   "tris": 56,
+   "dims": [
+    0.7,
+    2.9,
+    0.08
+   ],
+   "source": "own work (tools/env/own_props.py)",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "parking_sign_mesh"
+   ],
+   "note": "blue P sign with blue-zone plate"
+  },
+  "crossing_sign": {
+   "path": "props/crossing_sign.glb",
+   "bytes": 11292,
+   "tris": 42,
+   "dims": [
+    0.8,
+    3.0,
+    0.08
+   ],
+   "source": "own work (tools/env/own_props.py)",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "crossing_sign_mesh"
+   ],
+   "note": "pedestrian crossing sign, yellow surround"
+  },
+  "tram_stop": {
+   "path": "props/tram_stop.glb",
+   "bytes": 35996,
+   "tris": 272,
+   "dims": [
+    5.21,
+    3.2,
+    1.75
+   ],
+   "source": "own work (tools/env/own_props.py)",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "tram_stop_mesh"
+   ],
+   "note": "open side faces front (+Z), stop flag on +X end"
+  },
+  "tram_pole": {
+   "path": "props/tram_pole.glb",
+   "bytes": 6564,
+   "tris": 188,
+   "dims": [
+    0.4,
+    7.6,
+    5.8
+   ],
+   "source": "own work (tools/env/own_props.py)",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "tram_pole_mesh"
+   ],
+   "note": "origin at pole base; cantilever points front (+Z), contact wire point at y=5.82 m, z=+5.3 m"
+  },
+  "traffic_light": {
+   "path": "props/traffic_light.glb",
+   "bytes": 18076,
+   "tris": 276,
+   "dims": [
+    0.3,
+    3.53,
+    0.35
+   ],
+   "source": "own work (tools/env/own_props.py)",
+   "licence": "CC0",
+   "meshopt": false,
+   "maxTexture": 512,
+   "nodes": [
+    "lamp_green",
+    "lamp_red",
+    "lamp_yellow",
+    "traffic_light_body"
+   ],
+   "note": "nodes lamp_red/lamp_yellow/lamp_green (userData.color), switch via material.emissive"
+  },
+  "recycling_container": {
+   "path": "props/recycling_container.glb",
+   "bytes": 21840,
+   "tris": 748,
+   "dims": [
+    2.52,
+    1.82,
+    1.2
+   ],
+   "source": "own work (tools/env/own_props.py)",
+   "licence": "CC0",
+   "meshopt": true,
+   "maxTexture": 512,
+   "nodes": [
+    "recycling_container_mesh"
+   ],
+   "note": "two Swiss collection bins"
+  }
+ },
+ "totalBytes": 21160558
+}

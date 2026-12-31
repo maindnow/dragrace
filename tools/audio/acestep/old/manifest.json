@@ -1,0 +1,105 @@
+{
+ "music": {
+  "menu": [
+   {
+    "file": "music/menu_synthwave.ogg",
+    "loopStart": 0.5,
+    "loopEnd": 77.3
+   }
+  ],
+  "garage": [
+   {
+    "file": "music/garage_lofi.ogg",
+    "loopStart": 0.5,
+    "loopEnd": 76.289479
+   }
+  ],
+  "race": [
+   {
+    "file": "music/race_dnb.ogg",
+    "loopStart": 0.5,
+    "loopEnd": 77.741375
+   },
+   {
+    "file": "music/race_industrial.ogg",
+    "loopStart": 0.5,
+    "loopEnd": 77.021729
+   },
+   {
+    "file": "music/race_phonk.ogg",
+    "loopStart": 0.5,
+    "loopEnd": 74.346146
+   }
+  ]
+ },
+ "sfx": {
+  "uiTap": [
+   "sfx/uiTap_0.ogg",
+   "sfx/uiTap_1.ogg"
+  ],
+  "uiBack": [
+   "sfx/uiBack_0.ogg"
+  ],
+  "uiBuy": [
+   "sfx/uiBuy_0.ogg"
+  ],
+  "uiDeny": [
+   "sfx/uiDeny_0.ogg"
+  ],
+  "treeAmber": [
+   "sfx/treeAmber_0.ogg"
+  ],
+  "treeGreen": [
+   "sfx/treeGreen_0.ogg"
+  ],
+  "treeRed": [
+   "sfx/treeRed_0.ogg"
+  ],
+  "shift": [
+   "sfx/shift_0.ogg",
+   "sfx/shift_1.ogg",
+   "sfx/shift_2.ogg"
+  ],
+  "shiftPerfect": [
+   "sfx/shiftPerfect_0.ogg",
+   "sfx/shiftPerfect_1.ogg"
+  ],
+  "shiftBad": [
+   "sfx/shiftBad_0.ogg"
+  ],
+  "blowoff": [
+   "sfx/blowoff_0.ogg",
+   "sfx/blowoff_1.ogg"
+  ],
+  "backfire": [
+   "sfx/backfire_0.ogg",
+   "sfx/backfire_1.ogg",
+   "sfx/backfire_2.ogg"
+  ],
+  "nitroStart": [
+   "sfx/nitroStart_0.ogg"
+  ],
+  "win": [
+   "sfx/win_0.ogg"
+  ],
+  "lose": [
+   "sfx/lose_0.ogg"
+  ],
+  "cash": [
+   "sfx/cash_0.ogg"
+  ],
+  "levelUp": [
+   "sfx/levelUp_0.ogg"
+  ],
+  "spray": [
+   "sfx/spray_0.ogg"
+  ],
+  "wrench": [
+   "sfx/wrench_0.ogg",
+   "sfx/wrench_1.ogg"
+  ],
+  "crowd": [
+   "sfx/crowd_0.ogg"
+  ]
+ }
+}

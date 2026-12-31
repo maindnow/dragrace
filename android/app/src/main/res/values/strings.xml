@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name" translatable="false">NEON 402</string>
+    <string name="webview_title">One quick update</string>
+    <string name="webview_message">NEON 402 needs Android System WebView %1$d or newer. Installed: %2$s. Update it (or Chrome) in the Play Store, then come back.</string>
+    <string name="webview_update">Open Play Store</string>
+    <string name="crash_title">The graphics engine stopped</string>
+    <string name="crash_message">Close other apps and try again. Your save game is safe.</string>
+    <string name="retry">Try again</string>
+    <string name="share_title">Share</string>
+</resources>

@@ -1,0 +1,156 @@
+/**
+ * NEON 402 – shared contract. Owned by the orchestrator.
+ * Every module (sim, render, audio, ui) depends on this file and never on each other.
+ * Units: SI (m, s, kg, W, Nm) unless the name says otherwise.
+ * World: +Y up, cars face -Z, the start line is z = 0, the finish is z = -402.336.
+ */
+export const QUARTER_MILE = 402.336;
+export const EIGHTH_MILE = 201.168;
+
+/** Asian tuner scene (civra, rz7, lanza, skyra, suprex, aventis) and American muscle (camaru, mustero, charrok, hellion) */
+export type CarId = 'civra' | 'rz7' | 'lanza' | 'skyra' | 'suprex' | 'aventis' | 'camaru' | 'mustero' | 'charrok' | 'hellion';
+export const CAR_IDS: CarId[] = ['civra', 'camaru', 'rz7', 'mustero', 'lanza', 'charrok', 'suprex', 'skyra', 'hellion', 'aventis'];
+export type CarScene = 'asia' | 'muscle';
+/** closed-off streets in Swiss cities, one per career district */
+export type TrackId = 'zurich' | 'basel' | 'bern' | 'geneva' | 'lausanne';
+export const TRACK_IDS: TrackId[] = ['zurich', 'basel', 'bern', 'geneva', 'lausanne'];
+export type Lang = 'de' | 'en';
+
+/* ───────────── visuals ───────────── */
+export type PaintFinish = 'gloss' | 'metallic' | 'pearl' | 'candy' | 'matte' | 'chrome';
+export type VinylId = 'none' | 'stripes' | 'sideblade' | 'tribal' | 'flames' | 'splash' | 'kanji' | 'circuit' | 'checker';
+export interface CarVisual {
+  carId: CarId;
+  paint: { color: string; finish: PaintFinish; secondary: string };
+  vinyl: { id: VinylId; color: string; color2: string };
+  rim: { id: number; color: string; size: number };      // id 0..7, size 0..3 (+0..3 inch)
+  /** index per slot, 0 = stock */
+  parts: { bumperF: number; bumperR: number; skirt: number; hood: number; spoiler: number; wide: number };
+  neon: string | null;                                    // underglow colour
+  tint: number;                                           // 0..1 window tint
+  rideHeight: number;                                     // 0 (stock) .. 1 (slammed)
+  camber: number;                                         // 0..1
+  caliper: string;
+  headlight: string;
+  plate: string;                                          // Swiss style, canton + digits, max 10 chars, e.g. 'ZH 402402'
+}
+export type PartSlot = keyof CarVisual['parts'];
+/** number of options per slot incl. stock – every car GLB ships all of them */
+export const PART_COUNTS: Record<PartSlot, number> = { bumperF: 3, bumperR: 2, skirt: 2, hood: 3, spoiler: 4, wide: 2 };
+export const RIM_COUNT = 8;
+
+/* ───────────── performance / tuning ───────────── */
+export type UpgradeId = 'engine' | 'turbo' | 'intake' | 'exhaust' | 'ecu' | 'gearbox' | 'nitro' | 'tires' | 'weight' | 'suspension';
+export const UPGRADE_IDS: UpgradeId[] = ['engine', 'turbo', 'intake', 'exhaust', 'ecu', 'gearbox', 'nitro', 'tires', 'weight', 'suspension'];
+export type Upgrades = Record<UpgradeId, number>;         // 0..5
+export interface FineTune {
+  finalDrive: number;      // multiplier 0.8..1.25
+  gears: number[];         // multiplier per gear 0.85..1.15
+  tirePressure: number;    // bar 0.9..2.4
+  nitroShot: number;       // 0..1 long+soft .. short+violent
+  boost: number;           // 0..1
+}
+export interface OwnedCar { carId: CarId; visual: CarVisual; upgrades: Upgrades; tune: FineTune; bestEt: number | null; topSpeedKmh: number; races: number; wins: number;
+  /** true once the player has changed the fine tune by hand; otherwise it is re-optimised after every upgrade */
+  tuneManual?: boolean }
+export interface CarSpec {
+  id: CarId; brand: string; model: string; year: number; tagline: Record<Lang, string>;
+  tier: 1 | 2 | 3 | 4 | 5; price: number; respect: number; // price in CHF, required respect level
+  scene: CarScene;
+  massKg: number; drivetrain: 'FWD' | 'RWD' | 'AWD';
+  engine: { label: string; cylinders: number; layout: 'I' | 'V' | 'R'; idle: number; redline: number; limiter: number;
+            /** normalised torque curve, [rpm, Nm] */ curve: [number, number][]; turbo: boolean };
+  gears: number[]; finalDrive: number; wheelRadius: number; cdA: number; wheelbase: number; cgHeight: number; frontWeight: number;
+}
+/** result of spec + upgrades + tune */
+export interface CarPerf { hp: number; nm: number; massKg: number; gripMu: number; et: number; trapKmh: number; zeroTo100: number; rating: number; curve: { rpm: number; nm: number; hp: number }[] }
+
+/* ───────────── race ───────────── */
+export type RacePhase = 'burnout' | 'stage' | 'countdown' | 'race' | 'finish';
+export type ShiftGrade = 'perfect' | 'good' | 'early' | 'late' | 'limiter';
+export type LaunchGrade = 'perfect' | 'good' | 'bog' | 'spin' | 'foul';
+export interface DriverInput {
+  throttle: number;        // 0..1 analog pedal
+  shiftUp: boolean;        // edge, consumed once per step
+  shiftDown: boolean;
+  nitro: boolean;          // held
+  launch: boolean;         // edge – drops the clutch
+}
+export interface CarState {
+  distance: number; speed: number; accel: number; rpm: number; gear: number; // gear 0 = N, 1..n
+  throttle: number; slip: number;        // 0 = full grip .. 1 = heavy wheelspin
+  nitroLeft: number; nitroActive: boolean; boost: number;   // 0..1
+  tireTemp: number;                      // 0..1 (optimum ≈ 0.75)
+  pitch: number;                         // rad, + = nose up (weight transfer / wheelie)
+  engineHealth: number;                  // 0..1
+  shifting: boolean; launched: boolean; finished: boolean;
+  /** green window on the tach for the next shift / launch, in rpm */
+  zone: { perfectLo: number; perfectHi: number; goodLo: number; goodHi: number } | null;
+}
+export type RaceEvent =
+  | { t: 'tree'; lane: 0 | 1 | 'both'; light: 'prestage' | 'stage' | 'amber1' | 'amber2' | 'amber3' | 'green' | 'red' }
+  | { t: 'launch'; lane: 0 | 1; grade: LaunchGrade; reaction: number }
+  | { t: 'shift'; lane: 0 | 1; grade: ShiftGrade; gear: number }
+  | { t: 'nitro'; lane: 0 | 1; on: boolean }
+  | { t: 'backfire'; lane: 0 | 1 } | { t: 'blowoff'; lane: 0 | 1 } | { t: 'limiter'; lane: 0 | 1 }
+  | { t: 'streak'; count: number } | { t: 'split'; lane: 0 | 1; mark: '60ft' | '1/8' | '1/4'; time: number; speed: number }
+  | { t: 'finish'; lane: 0 | 1; et: number; trap: number } | { t: 'phase'; phase: RacePhase };
+export interface RaceSnapshot { phase: RacePhase; time: number; raceTime: number; cars: [CarState, CarState | null] }
+export interface Bonus { id: 'win' | 'perfectLaunch' | 'perfectShifts' | 'streak' | 'photoFinish' | 'personalBest' | 'cleanRun' | 'underdog' | 'topSpeed' | 'bet' | 'firstWin' | 'wheelie'; label: Record<Lang, string>; cash: number; respect: number }
+export interface RaceResult {
+  win: boolean; foul: boolean; et: number; trapKmh: number; reaction: number; rivalEt: number | null; margin: number | null;
+  sixtyFt: number; eighth: number; perfectShifts: number; shifts: number; bonuses: Bonus[]; cash: number; respect: number;
+  carWon: CarId | null; levelUp: boolean; personalBest: boolean;
+}
+export interface Rival { id: string; name: string; crew: string; boss: boolean; car: OwnedCar; skill: number; taunt: Record<Lang, string>; defeat: Record<Lang, string>; color: string }
+export interface RaceSetup { mode: 'career' | 'quick' | 'timetrial' | 'daily'; track: TrackId; wet: boolean; rival: Rival | null; purse: number; bet: number; pinkSlip: boolean; stageId?: string }
+
+/* ───────────── settings / profile ───────────── */
+export type Quality = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
+export interface Settings { lang: Lang; quality: Quality; music: number; sfx: number; haptics: boolean; showFps: boolean; autoStage: boolean; motionBlur: boolean; assist: boolean; raceCam: PlayerCam }
+/** cameras the player can choose for the run */
+export type PlayerCam = 'chase' | 'low';
+export interface Profile {
+  version: 1; cash: number; respectXp: number; level: number; cars: OwnedCar[]; active: number;
+  careerDone: string[]; stats: { races: number; wins: number; perfectShifts: number; bestEt: number | null; earned: number };
+  daily: { lastClaim: string | null; streak: number; challengeDone: string | null }; tutorialDone: boolean; settings: Settings;
+}
+
+/* ───────────── render contract (src/render/index.ts exports `class View implements ViewApi`) ───────────── */
+export type GarageFocus = 'hero' | 'front' | 'rear' | 'wheel' | 'side' | 'hood' | 'engine' | 'title';
+export type RaceCam = 'chase' | 'low' | 'side' | 'hood' | 'cinematic' | 'title';
+export interface ViewStats { fps: number; drawCalls: number; triangles: number; scale: number; quality: Exclude<Quality, 'auto'> }
+export interface ViewApi {
+  init(onProgress: (p: number, label: string) => void): Promise<void>;
+  resize(): void;
+  setQuality(q: Quality): void;
+  setMotionBlur(on: boolean): void;
+  /** switches to the garage showing one car; repeated calls update it live */
+  showGarage(car: CarVisual, focus: GarageFocus): Promise<void>;
+  /** user orbit/zoom in garage, deltas in px */
+  orbit(dx: number, dy: number, zoom: number): void;
+  setupRace(track: TrackId, wet: boolean, player: CarVisual, rival: CarVisual | null): Promise<void>;
+  /** title screen: both cars at the start line in the rain; frame() then takes null */
+  showTitle(player: CarVisual, rival: CarVisual): Promise<void>;
+  setRaceCam(cam: RaceCam): void;
+  raceEvent(e: RaceEvent): void;
+  /** call once per frame. In the garage pass null. */
+  frame(dt: number, snap: RaceSnapshot | null): void;
+  /** freeze-frame PNG for share / result screen */
+  snapshot(): string;
+  stats(): ViewStats;
+}
+
+/* ───────────── audio contract (src/audio/index.ts exports `class GameAudio implements AudioApi`) ───────────── */
+export type Sfx = 'uiTap' | 'uiBack' | 'uiBuy' | 'uiDeny' | 'treeAmber' | 'treeGreen' | 'treeRed' | 'shift' | 'shiftPerfect' | 'shiftBad' | 'blowoff' | 'backfire' | 'nitroStart' | 'win' | 'lose' | 'cash' | 'levelUp' | 'spray' | 'wrench' | 'crowd';
+export interface EngineVoice { cylinders: number; layout: 'I' | 'V' | 'R'; turbo: boolean; idle: number; limiter: number; exhaust: number }
+export interface AudioApi {
+  unlock(): Promise<void>;                               // call from first user gesture
+  setVolumes(music: number, sfx: number): void;
+  playMusic(kind: 'menu' | 'garage' | 'race' | 'none'): void;
+  sfx(name: Sfx, gain?: number): void;
+  startEngine(lane: 0 | 1, voice: EngineVoice): void;
+  stopEngines(): void;
+  updateEngine(lane: 0 | 1, s: { rpm: number; throttle: number; slip: number; speed: number; nitro: boolean; boost: number; relDistance: number }): void;
+  suspend(): void; resume(): void;
+}

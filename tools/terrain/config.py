@@ -1,0 +1,29 @@
+"""Mountain ranges per city, in street space: x right, s forward, metres. All shapes are invented to recall the
+real skyline (which range stands where, roughly how high it looks); this is NOT survey data.
+crest = [(x, s, height)], w = half width of the range, sharp = share of ridged noise, scale = size of the noise forms."""
+# low hills close the horizon on the other sides (seen by the start and finish cameras that look back)
+def around(h=80, skip=()):
+    R = dict(left=[(-2300, 2000, h * .8), (-2380, 1100, h), (-2300, 200, h * 1.2), (-2200, -700, h * 1.3), (-1700, -1400, h * 1.5)],
+             back=[(-1700, -1400, h * 1.5), (-900, -1650, h * 2), (0, -1720, h * 1.7), (900, -1650, h * 1.9), (1700, -1400, h * 1.4)],
+             right=[(1700, -1400, h * 1.4), (2200, -700, h * 1.2), (2300, 200, h), (2380, 1100, h), (2300, 2000, h)])
+    return [dict(crest=c, w=380, sharp=.45, scale=700) for k, c in R.items() if k not in skip]
+CITY = {
+    # Uetliberg: long wooded ridge behind the Hardbrücke, steep and gullied (Molasse)
+    'zurich': dict(seed=21, snow=None, tree=400, rock=.95, moon=(-.80, .46, -.55), pin=[(760, 2140, 285, 90)], lights=(16, 5), ranges=[
+        dict(crest=[(-1700, 2350, 80), (-900, 2250, 130), (-300, 2200, 190), (120, 2150, 235), (430, 2120, 270), (760, 2140, 300), (1100, 2160, 265), (1600, 2250, 190), (2200, 2300, 120)], w=520, sharp=.45, scale=620), *around(75)]),
+    # Jura and Black Forest foothills: low and round
+    'basel': dict(seed=8, snow=None, tree=500, rock=1.2, moon=(.70, .42, -.60), lights=(14, 4), ranges=[
+        dict(crest=[(-2100, 2150, 150), (-1300, 2250, 190), (-600, 2300, 170), (0, 2350, 190), (600, 2250, 240), (1100, 2150, 215), (1700, 1950, 230), (2200, 1500, 180)], w=560, sharp=.38, scale=800), *around(95, ('right',))]),
+    # Gurten in front, Bernese Alps behind
+    'bern': dict(seed=6, snow=300, tree=230, rock=.8, moon=(-.72, .45, -.60), lights=(12, 3), ranges=[
+        dict(crest=[(-1700, 2200, 170), (-900, 2100, 250), (-300, 2100, 200), (300, 2150, 170), (1000, 2200, 190), (1700, 2200, 150)], w=430, sharp=.4, scale=600),
+        dict(crest=[(-1700, 2850, 420), (-700, 2800, 540), (0, 2820, 600), (500, 2780, 560), (1300, 2850, 430)], w=520, sharp=.75, scale=900), *around(80)]),
+    # Salève across the lake, Mont Blanc massif behind it on the left
+    'geneva': dict(seed=5, snow=285, tree=170, rock=.72, moon=(-.78, .42, -.50), lights=(26, 7), ranges=[
+        dict(crest=[(-2400, 1300, 90), (-2250, 1800, 130), (-1900, 2080, 175), (-1450, 2120, 190), (-1050, 2110, 260), (-700, 2130, 330), (-380, 2150, 315), (-90, 2200, 235), (250, 2300, 150), (900, 2350, 110), (1700, 2300, 90)], w=520, sharp=.74, scale=680),
+        dict(crest=[(-2450, 2500, 330), (-1950, 2680, 470), (-1520, 2740, 640), (-1180, 2790, 500), (-800, 2850, 400), (-200, 2900, 330)], w=560, sharp=.8, scale=820), *around(70, ('left',))]),
+    # Savoy Alps across the lake, seen above the Flon roofs and beside the cathedral hill
+    'lausanne': dict(seed=12, snow=330, tree=200, rock=.75, moon=(.74, .44, -.55), lights=(18, 5), ranges=[
+        dict(crest=[(-1900, 2150, 150), (-1100, 2150, 210), (-500, 2200, 230), (100, 2250, 200), (700, 2150, 190), (1400, 2050, 170), (2100, 1900, 130)], w=430, sharp=.5, scale=620),
+        dict(crest=[(-1900, 2850, 380), (-1000, 2780, 500), (-450, 2750, 610), (0, 2800, 520), (420, 2760, 640), (900, 2800, 540), (1500, 2750, 600), (2200, 2700, 420)], w=540, sharp=.8, scale=820), *around(80)]),
+}

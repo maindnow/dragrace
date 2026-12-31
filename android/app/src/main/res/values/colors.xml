@@ -1,0 +1,6 @@
+<resources>
+    <color name="neon_bg">#07090C</color>
+    <color name="neon_amber">#FFB02E</color>
+    <color name="neon_xenon">#DCEBFF</color>
+    <color name="neon_redline">#FF3B30</color>
+</resources>

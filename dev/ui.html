@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>NEON 402 – UI dev</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07090C; }
+  #backdrop { position: fixed; inset: 0; background: radial-gradient(55% 40% at 58% 62%, #2b3649, #10151e 55%, #07090C); }
+  #backdrop svg { position: absolute; left: 36%; top: 40%; width: 44%; opacity: .5; }
+</style>
+</head>
+<body>
+  <!-- stand-in for the WebGL canvas: a dark gradient with a car silhouette to judge panel placement -->
+  <div id="backdrop"><svg viewBox="0 0 400 140"><path fill="#3a475e" d="M14 104l6-34 62-12 52-36 108-4 62 40 74 14 10 30-20 10h-18a32 32 0 0 0-64 0H118a32 32 0 0 0-64 0H24z"/><circle cx="86" cy="108" r="27" fill="#141a25"/><circle cx="318" cy="108" r="27" fill="#141a25"/></svg></div>
+  <div id="root"></div>
+  <script type="module" src="../src/ui/dev/fake.ts"></script>
+</body>
+</html>
