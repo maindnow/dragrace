@@ -29,6 +29,8 @@ export class Game {
   private loadingRace = 0;
   private last = 0;
   private finishAt = -1;
+  /** longest gap between two frames of this race in ms, for the optional frame rate display */
+  private slowest = 0;
   private rumbleIn = 0;
   private thermalIn = 5;
   private hot = false;
@@ -75,6 +77,7 @@ export class Game {
     requestAnimationFrame(this.loop);
     if (this.hidden) return;
     const real = Math.min(MAX_DT, Math.max(0, (now - this.last) / 1000));
+    if (this.sim && !this.paused && !this.loadingRace) this.slowest = Math.max(this.slowest, now - this.last);
     this.last = now;
     this.tick(real);
   };
@@ -185,6 +188,7 @@ export class Game {
     if (r) this.audio.startEngine(1, voice(r.carId, r.upgrades.exhaust, r.upgrades.turbo));
     native.keepScreenOn(true);
     this.loadingRace = 0;
+    this.slowest = 0;
     this.ui.show('race');
     this.last = performance.now();
     if (this.hidden) this.ui.pause(); // the app went to the background while the track was loading
@@ -326,7 +330,7 @@ export class Game {
       haptic: k => { if (this.profile.settings.haptics) native.vibrate(k === 'success' ? 'medium' : k === 'error' ? 'heavy' : k); },
       share: text => { void native.share(this.shot, text); },
       exit: () => native.exit(),
-      stats: () => this.view.stats(),
+      stats: () => ({ ...this.view.stats(), slowest: this.slowest }),
     };
   }
 }

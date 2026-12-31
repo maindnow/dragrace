@@ -46,5 +46,5 @@ export interface UiHost {
   /** share the result (the host attaches the view snapshot) */
   share(text: string): void;
   exit(): void;
-  stats?(): ViewStats;
+  stats?(): ViewStats & { slowest?: number };
 }

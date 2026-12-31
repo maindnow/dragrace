@@ -282,7 +282,7 @@ export class UI {
       showFps: () => {
         const s = this.ctx.profile().settings;
         const st = s.showFps ? this.host.stats?.() : undefined;
-        return st ? `${Math.round(st.fps)} FPS · ${st.drawCalls} DC · ${st.quality}` : null;
+        return st ? `${Math.round(st.fps)} FPS · max ${Math.round(st.slowest ?? 0)} ms · ${st.quality}` : null;
       },
       haptic: k => this.host.haptic(k),
       onPause: () => this.pause(),
