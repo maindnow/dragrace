@@ -8,8 +8,8 @@ Rennspiel für Android: 402 Meter Beschleunigung, nachts, in Zürich, Basel, Ber
 
 ## Installieren
 
-1. Öffne diese Seite auf dem Handy im Browser und melde dich bei GitHub an. Das Repo ist privat, ohne Anmeldung geht der Download nicht.
-2. Tippe oben auf «App herunterladen» und öffne danach die Datei.
+1. Öffne diese Seite auf dem Handy im Browser und tippe oben auf «App herunterladen».
+2. Öffne danach die Datei.
 3. Erlaube deinem Browser beim ersten Mal, Apps zu installieren.
 
 Neue Versionen installierst du über die alte, der Spielstand bleibt erhalten.
