@@ -175,10 +175,10 @@ def ducktail(car, node, z0, z1, half, h, over=.020, n=41, mat="Paint", r=.10, si
     ze = z1(x) if callable(z1) else np.full(n, float(z1))
     k = np.clip((half - x) / r, 0, 1); e = np.sqrt(1 - (1 - k) ** 2)
     H = h * (side + (1 - side) * e) * np.where(k <= 0, 0, 1) ; H = h * np.maximum(e, 0) ** .8
-    rows = []
+    zm = float(ze.max()); rows = []
     for w in (0, .15, .32, .5, .68, .84, .95, 1.0):
         z = z0 + (ze - z0) * w
-        b = y(x, np.minimum(z, 2.262))
+        b = y(x, np.minimum(z, zm))
         rows.append(np.stack([x, b - .0015 + (H + .0015) * w ** 1.7, z + over * w ** 3 * e], 1))
     top = rows[-1]
     b = y(x, ze - .010)
@@ -234,7 +234,7 @@ class Flare:
     """bolt-on arch on its own polar grid: flat band standing out by A at the opening, sharp edge, slope down to a step at the rim.
     The skin below is only used smoothed, so door line, shelf and shut gaps run under the arch and do not print through"""
 
-    def __init__(s, car, zc, A, W=.150, low=.55, top=.022, band=.36, e=.006, r=.05, dr=-.004, ends=(-.32, -.32), n=97):
+    def __init__(s, car, zc, A, W=.150, low=.55, top=.008, band=.36, e=.006, r=.05, dr=-.004, ends=(-.32, -.32), n=97):
         """W width of the arch above, low: share of it near the ground, top: distance of the rim below the shoulder line,
         ends: where it stops at the front and at the rear (radians, negative = below the axle)"""
         S = car.S; s.car, s.zc, s.A = car, zc, A
@@ -245,6 +245,9 @@ class Flare:
         k = .03
         s.ro = np.maximum(-k * np.log(np.exp(-(S.RA + w) / k) + np.exp(-np.minimum(cap, 3) / k)), s.R0 + .035)
         s.q = np.array([0, .012, band - r * 1.6, band - r, band - r * .4, band + r * .4, band + r, band + r * 1.8, .60, .74, .88, .985, 1.0])
+        # the band must cover the tyre of a lowered car (body 75 mm down): near the top it takes a larger share of the arch
+        bt = np.clip((S.R + .079 * np.clip(sn, 0, 1) + .004 - s.R0) / (s.ro - s.R0) + r, band, .70)[:, None]
+        wq = np.where(s.q < band, s.q / band * bt, bt + (s.q - band) / (1 - band) * (1 - bt))
         from scipy.ndimage import gaussian_filter1d as gf, maximum_filter1d as mf
         Q = np.linspace(0, 1, 9)
         rr = s.R0 + (s.ro[:, None] - s.R0) * Q
@@ -252,11 +255,11 @@ class Flare:
         x = car.body.raw(*car.body.inv(zy.reshape(-1, 2), "side", tr=(-.0, 7.9)).T)[:, 0].reshape(n, 9)
         xs = gf(gf(x, 5, axis=0, mode="nearest"), .7, axis=1, mode="nearest")
         res = gf(mf(np.maximum(x - xs, 0).max(1), 9), 3)
-        g = lambda f: np.stack([np.interp(s.q, Q, v) for v in f])
+        g = lambda f: np.stack([np.interp(q_, Q, v) for q_, v in zip(wq, f)])
         am = 1 - softmax0(s.q - band, r) / (1 - band) - .10 * np.minimum(s.q, band)
         s.rim = e + res
         X = g(xs) + s.rim[:, None] + (A - e) * am
-        r_ = s.R0 + (s.ro[:, None] - s.R0) * s.q
+        r_ = s.R0 + (s.ro[:, None] - s.R0) * wq
         s.P = np.stack([X, S.R + r_ * np.sin(th)[:, None], zc + r_ * np.cos(th)[:, None]], 2)
         s.base = xs[:, -1]
 
@@ -284,7 +287,7 @@ class Flare:
         if bolts:
             i = np.linspace(7, n - 8, bolts).round().astype(int)
             t = unit(np.cross(P[i + 1, 10] - P[i - 1, 10], P[i, 11] - P[i, 9])); t *= np.sign(t[:, :1])
-            G.add(node, "Chrome", join([revolve([(.0085, -.004), (.0085, .0015), (.0060, .0035), (0, .0042)], 8, axis=tuple(b_), center=tuple(a_)) for a_, b_ in zip(P[i, 10], t)]))
+            G.add(node, "Chrome", join([revolve([(.0085, -.004), (.0085, .0015), (.0060, .0035), (0, .0042)], 7, axis=tuple(b_), center=tuple(a_), angle=180) for a_, b_ in zip(P[i, 10], t)]))
         return s
 
 

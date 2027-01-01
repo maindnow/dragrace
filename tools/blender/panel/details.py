@@ -63,12 +63,12 @@ def bars(segs, zf, w=.0028, depth=.010):
     s = np.sign(depth)
     V = [p(A - n, za), p(A + n, za), p(B + n, zb), p(B - n, zb), p(A - n, za + depth), p(A + n, za + depth), p(B + n, zb + depth), p(B - n, zb + depth)]
     k = len(A); i = np.arange(k)
-    ms = []
-    N3 = np.concatenate([n / (w / 2), 0 * i[:, None]], 1)
-    for q, nn in (((0, 1, 2, 3), np.tile([0, 0, -s], (k, 1))), ((0, 3, 7, 4), -N3), ((1, 5, 6, 2), N3)):
-        v = np.concatenate([V[j] for j in q])
-        ms.append(orient(Mesh(v, np.concatenate([np.stack([i, i + k, i + 2 * k], 1), np.stack([i, i + 2 * k, i + 3 * k], 1)]), np.concatenate([nn] * 4).astype(float))))
-    return join(ms)
+    # one smooth U profile instead of three flat faces: a third fewer vertices, same look at this size
+    N3 = np.concatenate([n / (w / 2), 0 * i[:, None]], 1); f_ = np.tile([0, 0, -s], (k, 1))
+    v = np.concatenate([V[4], V[0], V[1], V[5], V[7], V[3], V[2], V[6]])
+    nn = np.concatenate([-N3, unit(f_ - .45 * N3), unit(f_ + .45 * N3), N3] * 2)
+    q = lambda a_, b_, c_, d_: np.concatenate([np.stack([i + a_ * k, i + b_ * k, i + c_ * k], 1), np.stack([i + a_ * k, i + c_ * k, i + d_ * k], 1)])
+    return orient(Mesh(v, np.concatenate([q(0, 1, 5, 4), q(1, 2, 6, 5), q(2, 3, 7, 6)]), nn))
 
 
 def hexgrid(region, pitch, flat=1.35):

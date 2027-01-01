@@ -155,7 +155,14 @@ class Cutter:
         lim = 4 * np.maximum(np.abs(d1), np.abs(d2))[:, None] + 1e-9
         l = np.linalg.norm(x, axis=1)[:, None]
         x = x * np.minimum(1, lim / np.maximum(l, 1e-12))
-        out = loop + s.solve(Pu, Pt, x)
+        dq = s.solve(Pu, Pt, x)
+        # a step that lands far beyond its length (thin notch, folded parameters) is pulled back instead of shooting a spike into space
+        for _ in range(4):
+            r = np.linalg.norm(s.sh.raw(*(loop + dq).T) - P, axis=1); far = r > 2 * lim[:, 0] + .002
+            if not far.any():
+                break
+            dq[far] *= (.5 * lim[far, 0] / r[far])[:, None]
+        out = loop + dq
         # near a corner short edges can turn round: fold those vertices on to the corner
         hard = c < .75
         Q = s.sh.raw(out[:, 0], out[:, 1])

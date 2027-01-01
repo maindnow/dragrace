@@ -113,10 +113,10 @@ class Kit:
             L = cut.refine(np.array(g.exterior.coords)[:-1], .03)
             s.add(node, mat, cut.skin([L], depth=-lift), sym)
 
-    ERR = {"Paint": (1.0, .45), "Glass": (.8, .6), "GlassDark": (1.2, .15), "Gloss": (1.3, .15), "HeadlightGlass": (1.5, .12), "TailGlass": (1.5, .1), "Chrome": (1.2, .08), "TailEmit": (1.2, .1),
+    ERR = {"Paint": (1.0, .45), "Glass": (.35, .6), "GlassDark": (1.2, .15), "Gloss": (1.3, .15), "HeadlightGlass": (1.5, .12), "TailGlass": (1.5, .1), "Chrome": (1.2, .08), "TailEmit": (1.2, .1),
            "Interior": (4.0, .02), "InteriorAccent": (4.0, .02), "Underbody": (3.0, .02), "Grille": (2.0, .03), "Trim": (1.6, .06), "Carbon": (1.3, .15)}
 
-    def reduce(s, limit, e=.00008, tuned=1.35):
+    def reduce(s, limit, e=.00008, tuned=1.7):
         """quadric reduction with the exact normals as attributes until half + mirror fit the budget"""
         s.half.merged(); s.full.merged()
         src = [(A, k, {n: {q: l[0] for q, l in ms.items() if l} for n, ms in A.nodes.items()}) for A, k in ((s.half, 2), (s.full, 1))]
@@ -132,7 +132,7 @@ class Kit:
                         A.nodes[n][q] = [r]; tot += r.tris * k
             if tot <= limit:
                 break
-            e *= 1.15
+            e *= 1.04 if tot < limit * 1.08 else 1.12 if tot < limit * 1.25 else 1.3
         print(f"  reduced to {tot} tris, error {e*1000:.2f} mm")
 
     def asset(s):
@@ -157,7 +157,7 @@ def agree(A):
     for ms in A.nodes.values():
         for l in ms.values():
             for m in l:
-                m.v = np.round(m.v * 2 ** 14) / 2 ** 14       # same grid as the export: slivers can turn round there
+                m.v = np.round(m.v / A.grid) * A.grid       # same grid as the export: slivers can turn round there
                 x = np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]])
                 b = (x * m.n[m.f].sum(1)).sum(1) < 0
                 m.f[b] = m.f[b][:, ::-1]
@@ -170,7 +170,7 @@ def lod(A, base, limit=11900, share=.30):
     S.nodes = {n: ms for n, ms in A.nodes.items() if n not in tune}
     P = Asset(); P.nodes = {n: A.nodes[n] for n in tune if A.nodes[n]}
     P = base(P, int(limit * share)) if P.nodes else P
-    L = base(S, limit - P.tris())
+    L = base(S, limit - P.tris()); L.nq, L.grid = 64, 2.0 ** -12
     for n in tune:
         L.nodes[n] = P.nodes.get(n, {})
     return L

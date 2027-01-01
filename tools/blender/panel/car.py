@@ -164,6 +164,7 @@ class PanelCar:
 
     # ── cut lines of the body ───────────────────────────────────────────────
     def cut_lines(s, hood, lid, foot=None):
+        # hood["low"]: lower edge of the bonnet at the nose as [(u, t)] from the centre outwards, instead of the level t: lets it dip between lamps and grille
         """hood: dict(z0, rear(x), t, x=X2, xr, cowl)   z0 front end of the side line, rear(x) -> z of the rear edge, t lower edge at the nose
         lid:  dict(front(x), z1, t, x=X2, xr, drop=(x, y), shelf)   drop: the lid runs down between the lamps to t = 5 at that x
         foot: dict(ua, dlo_r, root)   u of the windscreen edge, z where the pillar root starts, root radius
@@ -202,7 +203,7 @@ class PanelCar:
         hs_ = Bc.inv(np.stack([XH(zf_), zf_], 1), "top", **W)
         xh = np.linspace(xr, 0, 24)
         hr = Bc.inv(np.stack([xh, ZH(xh)], 1), "top", **W); hr[-1, 0] = 0
-        s.HOOD = poly(np.concatenate([[[0, s.T_], [s.uh, s.T_], [s.uh, 7.5]], hs_, hr[1:]]))
+        s.HOOD = poly(np.concatenate([hood.get("low", [[0, s.T_]]), [[s.uh, s.T_], [s.uh, 7.5]], hs_, hr[1:]]))
         cw = np.concatenate([hr[::-1], Bc.inv(np.stack([xh, ZH(xh) + hood.get("cowl", .19)], 1), "top", tr=(7.9, 12.6), ur=(0, .85))]); cw[0, 0] = cw[-1, 0] = 0
         s.COWL = poly(cw)
         ls_ = Bc.inv(np.stack([XL(zr_), zr_], 1), "top", **V)
@@ -237,12 +238,13 @@ class PanelCar:
         s.EDGES, s.door_lines = E, lines
         s.DOORS = []
         w = np.linspace(0, 1, 9)[:, None]
-        for dF, dR in zip(E[:-1], E[1:]):
-            a, b = dF[dF[:, 1] > low + .9], dR[dR[:, 1] > low + .9]
-            la, lb = np.interp(low, dF[:, 1], dF[:, 0]), np.interp(low, dR[:, 1], dR[:, 0])
-            ca = (1 - w) ** 2 * a[0] + 2 * w * (1 - w) * np.array([la, low]) + w * w * np.array([la + corner, low])
-            cb = (1 - w) ** 2 * b[0] + 2 * w * (1 - w) * np.array([lb, low]) + w * w * np.array([lb - corner, low])
-            s.DOORS.append(poly(np.concatenate([ca, cb[::-1], b[1:], a[::-1][:-1]])).intersection(s.outer).difference(s.arches))
+        def edge(d, rnd, sg):
+            """shut line from the sill up; where two doors meet it stays square, two round corners would leave a hole above the sill"""
+            k, l = (.9 if rnd else 0), np.interp(low, d[:, 1], d[:, 0]); p = d[d[:, 1] > low + k + 1e-3]
+            return np.concatenate([((1 - w) ** 2 * p[0] + 2 * w * (1 - w) * np.array([l, low]) + w * w * np.array([l + sg * corner, low]))[:0:-1] if rnd else [[l, low]], p])
+        for i, (dF, dR) in enumerate(zip(E[:-1], E[1:])):
+            a, b = edge(dF, i == 0, 1), edge(dR, i == len(E) - 2, -1)
+            s.DOORS.append(poly(np.concatenate([b, a[::-1]])).intersection(s.outer).difference(s.arches))
         s.DOORS = [biggest(d) for d in s.DOORS]
 
     def side_panels(s, front=(), rear=(), sill=2.0):
@@ -322,7 +324,7 @@ class PanelCar:
         s.G.panel(node, skin.cut, b or a, mat, gap=0, bevel=0, flange=0, depth=.003)
 
     # ── openings ────────────────────────────────────────────────────────────
-    def honeycomb(s, node, skin, region, pitch=.052, w=.0034, back=.030, depth=.012, mat="Gloss", grow=0.0):
+    def honeycomb(s, node, skin, region, pitch=.062, w=.0038, back=.030, depth=.012, mat="Gloss", grow=0.0):
         s.G.add(node, mat, bars(hexgrid(skin.xy(region).buffer(grow), pitch), lambda q: skin.zf(q) + back, w, depth))
 
     def blades(s, node, skin, u1, t0, t1, at=(.22, .50, .78), back=.016, mat="Gloss", h=.007, depth=.030):
@@ -339,7 +341,20 @@ class PanelCar:
         s.G.add("body", "Grille", box((x / 2, (y0 + y1) / 2, z + .015), (x, y1 - y0 + .02, .030), 0))
         s.G.add("body", "Chrome", box((x + .022, (y0 + y1) / 2, z + .005), (.046, y1 - y0 + .025, .055), .010))
 
+    def splitter(s, node, skin, out=None, u1=None, mat="Trim", **k):
+        """blade under the nose (stock: size from the stance)"""
+        from .tuning import edge_blade
+        s.G.add(node, mat, edge_blade(skin, 0, u1 or s.uF - .42, out or s.S.st["splitter"], **k))
+
     # ── lamps ───────────────────────────────────────────────────────────────
+    def brow(s, node, skin, u0, u1, t_top, inner=None, outer=.35, mat="Gloss", t_len=.082):
+        """dark band over the lamps that gets thicker towards the grille: gives any lamp the scowl. u0, u1 ends, t_top(u) upper edge,
+        inner: thickness there in metres (stance), outer: share left at the outer end; t_len: metres per unit of t at the nose"""
+        u = np.linspace(u0, u1, 24); w = np.linspace(0, 1, 24)
+        th = (inner or s.S.st["brow"]) / t_len * (outer + (1 - outer) * (1 - w) ** 1.3)
+        t = np.array([t_top(q) for q in u]) if callable(t_top) else np.full(24, float(t_top))
+        skin.ribbon(node, np.stack([u, t], 1), np.stack([u, t - th], 1), .0035, mat)
+
     def projector(s, node, skin, x, y, r=.022, back=.040, bezel=1.0):
         c = np.array([x, y, float(skin.zf([[x, y]])[0]) + back])
         for k, l in projector(c, r, (.06, 0, -1)).items():
@@ -477,7 +492,7 @@ class PanelCar:
         return Skin(s, sh, c)
 
     # ── export ──────────────────────────────────────────────────────────────
-    def finish(s, raw=False, limit=87000, ao_floor=()):
+    def finish(s, raw=False, limit=84000, ao_floor=()):
         """raw: unreduced file for the previews. limit: triangles incl. all parts before the wheels"""
         from neon import finish
         from .kit import lod
@@ -492,7 +507,7 @@ class PanelCar:
             A.empty("wheel_" + w, (sx * S.TRACK[x], S.R, z), {"radius": S.R, "width": S.TYRE})
         A.extras.setdefault("part_wide_1", {"trackOffset": 0, "trackOffsetRear": 0, "tireScale": 1.0})
         print({n: A.tris(n) for n in A.nodes if A.tris(n)}, A.tris())
-        agree(A)
+        A.nq, A.grid = 16, 2.0 ** -13; agree(A)
         if raw:
             A.write(f"{os.environ['NEON_SCRATCH']}/raw/{s.id}.glb")
         else:
