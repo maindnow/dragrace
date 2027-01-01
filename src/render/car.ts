@@ -22,6 +22,7 @@ const MATERIAL_IDS: Record<string, number> = {
 const STOCK_RIM: Partial<Record<CarVisual['carId'], number>> = {
   hibana: 8, kagero: 8, yamori: 0, akatombo: 5, kumotori: 0, amagumo: 11, stormjaw: 10, gravelhorn: 10, duskrider: 11, vexhammer: 12,
   tsumuji: 3, oboro: 7, coldharrow: 9, slagrunner: 10,
+  gallowmane: 10, bramblefang: 10, nightrasp: 12, yoarashi: 3, tetsuarashi: 7,
 };
 const rimOf = (v: CarVisual): number => (v.rim.id === 0 ? STOCK_RIM[v.carId] ?? 0 : v.rim.id);
 type Bucket = 'paint' | 'opaque' | 'glass';

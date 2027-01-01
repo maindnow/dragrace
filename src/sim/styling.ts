@@ -96,6 +96,7 @@ const DEFAULT_PAINT: Record<CarId, [string, PaintFinish]> = {
   yamori: ['#b9c0c7', 'metallic'], gravelhorn: ['#0b0c10', 'gloss'], akatombo: ['#ff6a13', 'metallic'], kumotori: ['#1248c4', 'metallic'],
   vexhammer: ['#5b21b6', 'metallic'], amagumo: ['#c4101c', 'pearl'],
   tsumuji: ['#8fd8ff', 'gloss'], oboro: ['#00a3a1', 'metallic'], coldharrow: ['#4b535c', 'metallic'], slagrunner: ['#a9582b', 'metallic'],
+  bramblefang: ['#0a5c36', 'metallic'], gallowmane: ['#0d1b4c', 'metallic'], yoarashi: ['#f2f4f5', 'gloss'], nightrasp: ['#c4101c', 'metallic'], tetsuarashi: ['#b9c0c7', 'metallic'],
 };
 
 export function defaultVisual(carId: CarId): CarVisual {
