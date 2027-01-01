@@ -17,9 +17,6 @@ def build(parts="all"):
     c = PanelCar("kagero", S)
     B, BC = c.B, c.BC
     F, R = "part_bumperF_0", "part_bumperR_0"
-    z = np.linspace(-.35, .80, 40)                  # mesh lines along the crisp edge of the door scoop
-    for d in (.002, -.010, -.022):
-        B.cut.feats.append(B.shell.inv(np.stack([z, .600 - .085 * np.clip(.75 - z, 0, 1.5) + d], 1), "side"))
     front = lambda x: 1.575 - .09 * x * x
     c.cut_lines(hood=dict(z0=-1.778, rear=lambda x: -.800 + .18 * x * x, t=5.0, low=[(0, 5.0)], xr=.680, cowl=.17), lid=dict(front=front, z1=1.915, t=6.60, xr=.602, shelf=.20), foot=dict(dlo_r=.98))
     c.doors(lambda y: -.610 + .05 * (y - .5), lambda y: .480 + .14 * (y - .5) - .03 * np.sin(np.clip((y - .25) / .6, 0, 1) * np.pi))

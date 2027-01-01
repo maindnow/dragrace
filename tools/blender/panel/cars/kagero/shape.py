@@ -4,19 +4,8 @@ from panel.surf import Line as L, K, Top, smooth
 from panel.form import Form
 
 
-class Bubble(Form):
-    """adds a shallow scoop along the sill that opens towards the rear wheel"""
-    def deform(s, P, u, t, inn):
-        P = super().deform(P, u, t, inn)
-        y, z = P[:, 1], P[:, 2]
-        e = .600 - .085 * np.clip(.75 - z, 0, 1.5) - y                     # crisp upper edge, drops to the front
-        k = smooth(z, -.70, .45) * (1 - smooth(z, .55, .86)) * smooth(e, -.002, .022) * (1 - smooth(e, .05, .30))
-        d = .034 * k * (t < 6.9)
-        return P + np.stack([inn[:, 0] * d, 0 * d, inn[:, 1] * d], 1)
-
-
 XP = L([(-2.25, .720), (-1.80, .800), (-1.25, .842), (-.70, .822), (-.1, .800), (.5, .812), (1.20, .852), (1.65, .830), (2.10, .735)])
-S = Bubble(wb=2.43, R=.320, RA=.349, tyre=.252, XP=XP, zn=(-1.76, 1.72),
+S = Form(wb=2.43, R=.320, RA=.349, tyre=.252, XP=XP, zn=(-1.76, 1.72),
            bow=L([(0, 0), (.22, .012), (.48, .066), (.70, .160), (.88, .270), (1.0, .36)]), bowr=L([(0, 0), (.28, .006), (.52, .036), (.74, .105), (.90, .200), (1.0, .27)]),
            drop=.040, rake=1.14, wedge=.9, crest=(.050, .080), crest_len=(.54, .62, .80, .56), shelf=(.008, .030), rise=.020, haunch=.016, tuck=(.016, .050), kick=.050, flare=(.014, .018), splitter=.040, brow=.016)
 
@@ -36,9 +25,8 @@ S.creases = [(X1, .012, -1.90, -.86), (X1B, .016, -1.90, -.86)]
 S.X2, S.YSH = X2, Y0
 
 y3 = S.yl(.330, [(-1.76, .345), (-.9, .345), (.9, .385), (1.72, .420)], .430)
-y4, y5, LINE = S.belt(.445, .580, (.500, .560, .590, .585))
-y6 = S.yl(.500, [(-1.76, .590), (-1.22, .742), (-.65, .716), (.4, .735), (1.22, .780), (1.72, .762)], .752)
-LINE = 0.0                                                     # no line on the flank, the scoop is the character
+y4, y5, LINE = S.belt(.445, .580, (.462, .452, .560, .585))
+y6 = S.yl(.500, [(-1.76, .590), (-1.22, .742), (-.65, .716), (.4, .735), (1.22, .780), (1.72, .762)], .752)                  # low line that climbs from the sill to the rear wheel
 BULGE = .018
 r = dict(hf=.19, hr=.16)
 rings = [
