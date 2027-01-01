@@ -20,6 +20,7 @@ export const PAINTS: PaintColor[] = [
   paint('acid', '#b6ff00', 'Giftgrün', 'Acid Green'),
   paint('racing', '#0a5c36', 'Renngrün', 'Racing Green'),
   paint('teal', '#00a3a1', 'Petrol', 'Teal'),
+  paint('turquoise', '#4fb3ad', 'Türkis', 'Turquoise'),
   paint('ice', '#8fd8ff', 'Gletscher', 'Glacier'),
   paint('cyan', '#00c8ff', 'Neon Cyan', 'Neon Cyan'),
   paint('bayside', '#1248c4', 'Hafenblau', 'Harbour Blue'),
@@ -28,6 +29,7 @@ export const PAINTS: PaintColor[] = [
   paint('grape', '#3a1150', 'Aubergine', 'Aubergine'),
   paint('magenta', '#e0128a', 'Magenta', 'Magenta'),
   paint('rose', '#ff8fb8', 'Kirschblüte', 'Cherry Blossom'),
+  paint('cream', '#efe3c8', 'Rahm', 'Cream'),
   paint('sand', '#c9b38c', 'Wüstensand', 'Desert Sand'),
   paint('olive', '#5d6236', 'Armeegrün', 'Army Olive'),
   paint('brown', '#3d2314', 'Espresso', 'Espresso'),
@@ -72,6 +74,16 @@ export const PARTS: Record<PartSlot, (Named & { price: number })[]> = {
   wide: [part('Serie', 'Stock', 0), part('Breitbau', 'Wide Body', 6500)],
 };
 
+/** what fits a car, where that is less than usual. The classics come as they were built: raise a number once the model has the part. */
+const NO_PARTS: Record<PartSlot, number> = { bumperF: 1, bumperR: 1, skirt: 1, hood: 1, spoiler: 1, wide: 1 };
+const PART_LIMITS: Partial<Record<CarId, Partial<Record<PartSlot, number>>>> = {
+  minazuki: NO_PARTS, cindercrow: NO_PARTS, velvetthorn: NO_PARTS, finnegale: NO_PARTS, gratvogel: NO_PARTS, silberfluh: NO_PARTS,
+};
+/** how many versions of a part there are for this car, the stock one included */
+export const partCount = (carId: CarId, slot: PartSlot): number => PART_LIMITS[carId]?.[slot] ?? PART_COUNTS[slot];
+/** extra inches the wheel arches have room for */
+export const maxRimSize = (carId: CarId): number => (PART_LIMITS[carId] ? 1 : 3);
+
 export const STYLE_PRICES = {
   paint: 400, secondary: 200, vinylColor: 100, rimColor: 250, neon: 1200, tint: 200, rideHeight: 350, camber: 250,
   caliper: 200, headlight: 300, plate: 100,
@@ -95,17 +107,23 @@ const DEFAULT_PAINT: Record<CarId, [string, PaintFinish]> = {
   hibana: ['#f2f4f5', 'gloss'], stormjaw: ['#c4101c', 'gloss'], kagero: ['#ffc400', 'gloss'], duskrider: ['#1248c4', 'metallic'],
   yamori: ['#b9c0c7', 'metallic'], gravelhorn: ['#0b0c10', 'gloss'], akatombo: ['#ff6a13', 'metallic'], kumotori: ['#1248c4', 'metallic'],
   vexhammer: ['#5b21b6', 'metallic'], amagumo: ['#c4101c', 'pearl'],
+  minazuki: ['#f2f4f5', 'gloss'], cindercrow: ['#0b0c10', 'matte'], velvetthorn: ['#3a1150', 'gloss'], finnegale: ['#4fb3ad', 'gloss'], gratvogel: ['#6d0a18', 'gloss'], silberfluh: ['#b9c0c7', 'metallic'],
   tsumuji: ['#8fd8ff', 'gloss'], oboro: ['#00a3a1', 'metallic'], coldharrow: ['#4b535c', 'metallic'], slagrunner: ['#a9582b', 'metallic'],
   bramblefang: ['#0a5c36', 'metallic'], gallowmane: ['#0d1b4c', 'metallic'], yoarashi: ['#f2f4f5', 'gloss'], nightrasp: ['#c4101c', 'metallic'], tetsuarashi: ['#b9c0c7', 'metallic'],
+};
+
+/** second colour and wheel colour where they belong to the car: cream roof, red wheels */
+const DEFAULT_TRIM: Partial<Record<CarId, { secondary?: string; rim?: string }>> = {
+  cindercrow: { rim: '#c4101c' }, velvetthorn: { secondary: '#3a1150' }, finnegale: { secondary: '#efe3c8', rim: '#4fb3ad' }, silberfluh: { secondary: '#b9c0c7' }, gratvogel: { secondary: '#6d0a18' },
 };
 
 export function defaultVisual(carId: CarId): CarVisual {
   const [color, finish] = DEFAULT_PAINT[carId] ?? DEFAULT_PAINT.hibana;
   return {
     carId,
-    paint: { color, finish, secondary: '#0b0c10' },
+    paint: { color, finish, secondary: DEFAULT_TRIM[carId]?.secondary ?? '#0b0c10' },
     vinyl: { id: 'none', color: '#0b0c10', color2: '#f2f4f5' },
-    rim: { id: 0, color: '#b9c0c7', size: 0 },
+    rim: { id: 0, color: DEFAULT_TRIM[carId]?.rim ?? '#b9c0c7', size: 0 },
     parts: { bumperF: 0, bumperR: 0, skirt: 0, hood: 0, spoiler: 0, wide: 0 },
     neon: null, tint: 0.2, rideHeight: 0, camber: 0, caliper: '#15161a', headlight: '#f4f8ff', plate: 'ZH 402402', rust: 0,
   };

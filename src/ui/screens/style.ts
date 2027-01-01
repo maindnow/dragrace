@@ -1,6 +1,6 @@
 import { PART_COUNTS } from '../../core/types';
 import type { CarVisual, GarageFocus, PartSlot } from '../../core/types';
-import { CALIPER_COLORS, FINISHES, HEADLIGHT_COLORS, NEON_COLORS, PAINTS, PARTS, RIMS, RIM_SIZE_PRICE, STYLE_PRICES, VINYLS, formatChf, visualCost } from '../../sim';
+import { CALIPER_COLORS, FINISHES, HEADLIGHT_COLORS, NEON_COLORS, PAINTS, PARTS, RIMS, RIM_SIZE_PRICE, STYLE_PRICES, VINYLS, formatChf, maxRimSize, partCount, visualCost } from '../../sim';
 import { h, setText } from '../dom';
 import { icon } from '../icons';
 import { t, tr, type Key } from '../i18n';
@@ -19,7 +19,9 @@ export const style: ScreenFactory = ctx => {
   const car = ctx.car();
   if (ctx.mem.draft?.carId !== car.carId) ctx.mem.draft = structuredClone(car.visual);
   const v: CarVisual = ctx.mem.draft!;
-  const tab = (TABS.find(x => x === ctx.mem.styleTab) ?? 'paint') as Tab;
+  // no empty shelf: only what there is for this car
+  const slots = (Object.keys(PART_COUNTS) as PartSlot[]).filter(s => partCount(car.carId, s) > 1), shelves = TABS.filter(x => x !== 'parts' || slots.length);
+  const tab = (shelves.find(x => x === ctx.mem.styleTab) ?? 'paint') as Tab;
   const focus: GarageFocus = tab === 'parts' && ctx.mem.slot ? SLOT_FOCUS[ctx.mem.slot as PartSlot]
     : tab === 'detail' && ctx.mem.slot === 'caliper' ? 'wheel' : FOCUS[tab];
   ctx.view(structuredClone(v), focus);
@@ -95,14 +97,14 @@ export const style: ScreenFactory = ctx => {
         head('style.design'),
         h('div', { class: 'chips' }, RIMS.map(r => chip(tr(r.name), v.rim.id === r.id, () => set(() => { v.rim.id = r.id; }), r.price))),
         head('style.size', RIM_SIZE_PRICE),
-        h('div', { class: 'chips' }, [0, 1, 2, 3].map(n => chip(n ? t('style.inch', { n }) : t('c.stock'), v.rim.size === n, () => set(() => { v.rim.size = n; })))),
+        h('div', { class: 'chips' }, [0, 1, 2, 3].filter(n => n <= maxRimSize(car.carId)).map(n => chip(n ? t('style.inch', { n }) : t('c.stock'), v.rim.size === n, () => set(() => { v.rim.size = n; })))),
         head('style.color', STYLE_PRICES.rimColor),
         swatches(PAINTS.filter(c => RIM_COLORS.includes(c.id)), v.rim.color, hex => set(() => { v.rim.color = hex; })),
         custom('rim', v.rim.color, hex => { v.rim.color = hex; }),
       ];
-      case 'parts': return (Object.keys(PART_COUNTS) as PartSlot[]).flatMap(slot => [
+      case 'parts': return slots.flatMap(slot => [
         head(`part.${slot}` as Key),
-        h('div', { class: 'chips' }, PARTS[slot].map((part, i) => chip(tr(part.name), v.parts[slot] === i, () => set(() => { v.parts[slot] = i; }, slot), part.price))),
+        h('div', { class: 'chips' }, PARTS[slot].slice(0, partCount(car.carId, slot)).map((part, i) => chip(tr(part.name), v.parts[slot] === i, () => set(() => { v.parts[slot] = i; }, slot), part.price))),
       ]);
       case 'neon': return [
         head('style.color', STYLE_PRICES.neon),
@@ -141,7 +143,7 @@ export const style: ScreenFactory = ctx => {
   const el = screen('style',
     topbar(ctx, t('style.title'), () => ctx.show('home')),
     h('aside', { class: 'panel-left' },
-      h('div', { class: 'cats' }, TABS.map(x => h('button', { class: 'cat', 'aria-pressed': x === tab ? 'true' : 'false', onclick: () => { ctx.mem.styleTab = x; ctx.mem.custom = undefined; ctx.mem.slot = undefined; ctx.rerender(); } },
+      h('div', { class: 'cats' }, shelves.map(x => h('button', { class: 'cat', 'aria-pressed': x === tab ? 'true' : 'false', onclick: () => { ctx.mem.styleTab = x; ctx.mem.custom = undefined; ctx.mem.slot = undefined; ctx.rerender(); } },
         icon(ICON[x], 22), h('span', null, t(`style.${x}` as Key))))),
       h('div', { class: 'scroll', 'data-scroll': `style-${tab}` }, h('div', { class: 'col' }, body()))),
     h('footer', { class: 'strip slim' },

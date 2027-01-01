@@ -71,7 +71,7 @@ def manifest(change):
     m = json.loads(f.read_text())
     change(m)
     t = f.with_suffix(".part")
-    t.write_text(json.dumps(m, indent=1, ensure_ascii=False) + "\n")
+    t.write_text(json.dumps(m, indent=2, ensure_ascii=False))
     t.rename(f)
 
 

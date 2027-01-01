@@ -2,19 +2,22 @@
  * Measures how far the tyres stand out past the fender lip, for all cars, front and rear, stock and wide body, with the least camber.
  * top: upper 70° of the arch, max/min: whole 130° (towards the ends the bumper curves inwards). All in mm, positive = stands out.
  * Fails if the tyre stands out at the top, more than 8 mm near the ends of the arch, or sits deeper than 60 mm.
- * usage: node tests/render/poke.mjs <baseUrl of a build>
+ * Classics (tools/blender/classics.json) have no wide body and may sit deeper under their wings; open wheels have no arch to stand out of.
+ * usage: node tests/render/poke.mjs <baseUrl of a build> [carId,carId…]
  */
-import { createRequire } from 'module';
+import { createRequire } from 'module'; import { readFileSync } from 'fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 320, height: 144 } }); p.setDefaultTimeout(120000);
 await p.goto(process.argv[2] ?? 'http://127.0.0.1:4173/');
 await p.waitForFunction(() => window.neon402?.ui?.current === 'title' && !window.neon402.ui.loader, null, { polling: 200 });
 await p.evaluate(() => { const g = window.neon402; g.profile = { ...g.profile, tutorialDone: true, cash: 9e6, level: 40, respectXp: 9e6 }; g.ui.host.updateSettings({ quality: 'low' }); g.hidden = true; });
+const CL = JSON.parse(readFileSync(new URL('../../tools/blender/classics.json', import.meta.url), 'utf8'));
 let bad = 0;
-for (const id of 'amagumo stormjaw gravelhorn hibana vexhammer yamori duskrider kagero kumotori akatombo tsumuji oboro coldharrow slagrunner gallowmane bramblefang nightrasp yoarashi tetsuarashi'.split(' ')) for (const wide of [0, 1]) {
+for (const id of process.argv[3]?.split(',') ?? 'amagumo stormjaw gravelhorn hibana vexhammer yamori duskrider kagero kumotori akatombo tsumuji oboro coldharrow slagrunner gallowmane bramblefang nightrasp yoarashi tetsuarashi minazuki cindercrow velvetthorn finnegale gratvogel silberfluh'.split(' ')) for (const wide of CL.cars[id] ? [0] : [0, 1]) {
+  if (CL.cars[id]?.open) { console.log('ok  ', id.padEnd(8), 'open wheels'); continue; }
   const r = await p.evaluate(async ([id, wide]) => {
-    const g = window.neon402, v = structuredClone(g.profile.cars[0]?.visual ?? (g.ui.host.buyCar(id), g.profile.cars[0].visual));
+    const g = window.neon402, v = structuredClone(g.profile.cars[0]?.visual ?? (g.ui.host.buyCar('hibana'), g.profile.cars[0].visual));
     v.carId = id; v.camber = 0; v.rideHeight = 0; v.parts = { bumperF: 0, bumperR: 0, skirt: 0, hood: 0, spoiler: 0, wide };
     // other parts first: the wheels must not wander when parts are swapped
     await g.view.showGarage({ ...v, parts: { ...v.parts, wide: 1, spoiler: 1 } }, 'hero'); await g.view.showGarage({ ...v, parts: { ...v.parts, wide: 1, spoiler: 2 } }, 'hero');
@@ -33,7 +36,7 @@ for (const id of 'amagumo stormjaw gravelhorn hibana vexhammer yamori duskrider 
       return { top: Math.max(...d.slice(3, -3)), max: Math.max(...d), min: Math.min(...d), n: d.length, x: +w.pos.x.toFixed(3) };
     });
   }, [id, wide]);
-  const ok = r.every(q => q.top <= 0 && q.max <= 8 && q.max >= -60 && q.n > 10); if (!ok) bad++;
+  const ok = r.every(q => q.top <= 0 && q.max <= 8 && q.max >= -(CL.cars[id] ? CL.deepest : 60) && q.n > 10); if (!ok) bad++;
   console.log(ok ? 'ok  ' : 'FAIL', id.padEnd(8), wide ? 'wide ' : 'stock', 'front', JSON.stringify(r[0]), 'rear', JSON.stringify(r[1]));
 }
 await b.close(); process.exit(bad ? 1 : 0);

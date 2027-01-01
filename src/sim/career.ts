@@ -2,13 +2,13 @@
  * The night league: official races on closed-off streets in five Swiss cities,
  * plus quick races, the daily race and time trials. All people and crews are fictional.
  */
-import { CAR_IDS, UPGRADE_IDS } from '../core/types';
+import { UPGRADE_IDS } from '../core/types';
 import type { CarId, CarVisual, HabitId, Lang, OwnedCar, Profile, RaceFormat, RaceSetup, Rival, TrackId, UpgradeId, Upgrades, Weather } from '../core/types';
-import { CAR_SPECS } from './cars';
+import { CAR_SPECS, DEALER_CARS } from './cars';
 import { applyUpgrades, autoTune, carPerf, defaultTune, formatEt, makeOwnedCar, noUpgrades } from './tuning';
-import { defaultVisual } from './styling';
+import { defaultVisual, maxRimSize, partCount } from './styling';
 import { dayNumber } from './profile';
-import { isWet, openFormats, pickFormat, pickTrack, pickWeather, unlocked } from './formats';
+import { isWet, openFormats, openTracks, pickFormat, pickTrack, pickWeather, unlocked } from './formats';
 import { clamp, hashString, makeRng } from './rng';
 
 type L = Record<Lang, string>;
@@ -48,14 +48,14 @@ function rivalCar(carId: CarId, points: number, visual: Partial<CarVisual>): Own
 
 interface Look { paint: string; finish?: CarVisual['paint']['finish']; vinyl?: CarVisual['vinyl']['id']; rim?: number; neon?: string | null }
 function styled(carId: CarId, look: Look, district: number, n: number): Partial<CarVisual> {
-  const base = defaultVisual(carId);
+  const base = defaultVisual(carId), fit = (slot: keyof CarVisual['parts'], v: number) => Math.min(v, partCount(carId, slot) - 1);
   return {
     paint: { color: look.paint, finish: look.finish ?? 'metallic', secondary: '#0b0c10' },
     vinyl: { id: look.vinyl ?? 'none', color: '#0b0c10', color2: '#f2f4f5' },
-    rim: { ...base.rim, id: look.rim ?? (district + n) % 8, size: Math.min(3, district - 1) },
+    rim: { ...base.rim, id: look.rim ?? (CAR_SPECS[carId].barnOnly ? 0 : (district + n) % 8), size: Math.min(maxRimSize(carId), district - 1) },
     parts: {
-      bumperF: district >= 3 ? 2 : district - 1, bumperR: district >= 3 ? 1 : 0, skirt: district >= 2 ? 1 : 0,
-      hood: (district + n) % 3, spoiler: Math.min(3, district - 1), wide: district >= 4 ? 1 : 0,
+      bumperF: fit('bumperF', district >= 3 ? 2 : district - 1), bumperR: fit('bumperR', district >= 3 ? 1 : 0), skirt: fit('skirt', district >= 2 ? 1 : 0),
+      hood: fit('hood', (district + n) % 3), spoiler: fit('spoiler', Math.min(3, district - 1)), wide: fit('wide', district >= 4 ? 1 : 0),
     },
     neon: look.neon ?? null, rideHeight: Math.min(1, district * 0.18), tint: 0.2 + district * 0.12,
     plate: `${DISTRICTS[district - 1].canton} ${10000 + ((district * 7919 + n * 3571) % 89999)}`,
@@ -71,7 +71,7 @@ type Row = [string, CarId, number, number, string, Look, string, string, string,
 const ROWS: Row[][] = [
   [
     ['Nina «Nitro» Keller', 'hibana', 0, 0, '#39ff14', { paint: '#b6ff00' }, 'Erstes Mal hier? Ich warte im Ziel.', 'First time here? I will wait at the finish.', 'Okay, du kannst was.', 'Okay, you can drive.'],
-    ['Sandro «Schraube» Frei', 'stormjaw', 5, 0.5, '#ffae00', { paint: '#5d6236', finish: 'matte' }, 'Mein V8 ist älter als du. Und fitter.', 'My V8 is older than you. And fitter.', 'Er hatte heute Rückenweh.', 'He had a bad back today.'],
+    ['Sandro «Schraube» Frei', 'cindercrow', 0, 0.5, '#ffae00', { paint: '#5d6236', finish: 'matte' }, 'Mein V8 ist älter als du. Und fitter.', 'My V8 is older than you. And fitter.', 'Er hatte heute Rückenweh.', 'He had a bad back today.'],
     ['Jules «Pixel» Ammann', 'hibana', 11, 0.3, '#00e5ff', { paint: '#00c8ff', vinyl: 'circuit' }, 'Ich habe jeden Meter berechnet.', 'I calculated every metre.', 'Da war wohl ein Rundungsfehler.', 'Must have been a rounding error.'],
     ['Lea «Kupfer» Baumann', 'stormjaw', 11, 0.4, '#ff6a13', { paint: '#a9582b', vinyl: 'stripes' }, 'Importe? Niedlich.', 'Imports? Cute.', 'Niedlich war das nicht.', 'That was not cute.'],
     ['Big Reto', 'stormjaw', 14, 0.45, '#ff2030', { paint: '#c4101c', finish: 'candy', vinyl: 'stripes', neon: '#ff2030' }, 'Die Langstrasse gehört dem Big Block. Setz dein Auto drauf, wenn du dich traust.', 'Langstrasse belongs to the big block. Bet your car if you dare.', 'Zürich ist deins. Basel wird dich fressen.', 'Zurich is yours. Basel will eat you.'],
@@ -139,6 +139,10 @@ export const CAREER: CareerRace[] = ROWS.flatMap((rows, d) => rows.map((row, i):
     },
   };
 }));
+
+/** up to 1.4.0 Sandro drove a Stormjaw; a tournament that was running at the update goes on with it */
+export const CAREER_140: CareerRace[] = CAREER.map(r => r.id !== 'd1r2' ? r
+  : { ...r, rival: { ...r.rival, car: rivalCar('stormjaw', 5, styled('stormjaw', { paint: '#5d6236', finish: 'matte' }, 1, 2)) } });
 
 /** pink slips are only offered against district bosses */
 export function careerSetup(id: string, opts: { pinkSlip?: boolean } = {}, races = CAREER): RaceSetup {
@@ -248,7 +252,7 @@ export function generateRival(rng: () => number, targetEt: number, skill: number
   const { miss, build } = builder(targetEt, format, wet, builds);
   const scene = CAR_SPECS[playerCar].scene;
   const wantOther = rng() < 0.65;
-  const free = CAR_IDS.filter(id => !taken.includes(id));
+  const free = DEALER_CARS.filter(id => !taken.includes(id));
   const closest = Math.min(...free.map(miss));
   let pool = free.filter(id => miss(id) <= closest + 0.05);
   const rivals = pool.filter(id => (CAR_SPECS[id].scene !== scene) === wantOther);
@@ -270,6 +274,23 @@ export function generateRival(rng: () => number, targetEt: number, skill: number
   };
 }
 
+/** somebody from the league who now and then takes over an offer, in a classic, so that the player sees one before finding one */
+const GUEST = {
+  who: 'guest1', name: 'Elsbeth «Zündung» Notter', color: '#ffae00', habit: 'slowpoke' as HabitId, cars: ['gratvogel', 'minazuki'] as CarId[],
+  taunt: { de: 'Ich habe den Wagen neu gekauft. Du warst noch nicht geplant.', en: 'I bought this car new. You were not planned yet.' },
+  defeat: { de: 'Nächstes Mal löse ich die Handbremse.', en: 'Next time I will release the handbrake.' },
+};
+const GUEST_SHARE = 0.2;
+/** the same strength as the rival she replaces; null if none of her cars can be built to it */
+function guest(rival: Rival, target: number, format: RaceFormat, wet: boolean): Rival | null {
+  const { cars, ...person } = GUEST;
+  for (const id of cars) {
+    const car = rebuildCar(makeOwnedCar(id, undefined, { ...defaultVisual(id), plate: 'AG 1962' }), target, format, wet);
+    if (car) return { ...rival, ...person, id: `quick-${person.who}`, car };
+  }
+  return null;
+}
+
 const activeCar = (p: Profile): OwnedCar => p.cars[p.active] ?? makeOwnedCar('hibana');
 
 /** what the player asked for in the quick race; whatever is missing is drawn, the format stays classic */
@@ -279,19 +300,24 @@ const RAIN = { quick: 0.15, daily: 0.25 };
 
 export function quickRaces(profile: Profile, seed: number, pick: QuickPick = {}): QuickOffer[] {
   const car = activeCar(profile), perf = carPerf(car), format = pick.format ?? 'quarter';
-  const taken: CarId[] = [];
+  const taken: CarId[] = [], tracks = openTracks(profile);
   const names: Difficulty[] = ['easy', 'medium', 'hard'];
   const found = names.map((difficulty, i) => {
     const rng = makeRng((seed >>> 0) * 31 + i);
-    const drawn = pickTrack(rng()), track = pick.track ?? drawn, u = rng();
+    const drawn = pickTrack(rng(), tracks), track = pick.track ?? drawn, u = rng();
     const weather = pick.weather ?? pickWeather(rng(), rng(), RAIN.quick);
     // the cars are compared on a dry road unless the player asks for rain: a shower is part of the game
     const wet = pick.weather === 'rain';
     const target = rivalTarget(formatEt(car, format, wet), DIFFICULTY[difficulty].offset, format, u);
     const rival = generateRival(rng, target, DIFFICULTY[difficulty].skill, car.carId, districtOf(track, seed + i), { taken, format, wet });
     taken.push(rival.car.carId);
-    return { rival, track, weather, et: formatEt(rival.car, format, wet) };
+    return { rival, track, weather, target, et: formatEt(rival.car, format, wet) };
   });
+  const visit = makeRng((seed >>> 0) * 131 + 7), wetAsked = pick.weather === 'rain';
+  if (visit() < GUEST_SHARE) {
+    const f = found[Math.floor(visit() * 3)], g = guest(f.rival, f.target, format, wetAsked);
+    if (g) { f.rival = g; f.et = formatEt(g.car, format, wetAsked); }
+  }
   // the slowest car is always the easy offer, the quickest the hard one; in a handicap race the driver decides
   if (format !== 'handicap') found.sort((a, b) => b.et - a.et);
   return names.map((difficulty, i) => {
@@ -313,7 +339,7 @@ export const dailySeed = (date: string): number => hashString('neon402:' + date)
 /** same track, weather and rival type for everyone on one day; strength follows the player's car */
 export function dailyRace(profile: Profile, date: string): { setup: RaceSetup; done: boolean; seed: number } {
   const seed = dailySeed(date), rng = makeRng(seed), car = activeCar(profile), perf = carPerf(car);
-  const track = pickTrack(rng()), drawn = pickWeather(rng(), rng(), RAIN.daily);
+  const track = pickTrack(rng(), openTracks(profile)), drawn = pickWeather(rng(), rng(), RAIN.daily);
   const weather = isWet(drawn) || unlocked(profile, 'setup') ? drawn : 'clear', wet = isWet(weather);
   const format = pickFormat(rng(), rng(), openFormats(profile), wet ? 0 : 0.45);
   const target = rivalTarget(formatEt(car, format), rng() * 0.6 - 0.1, format, rng());

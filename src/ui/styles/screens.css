@@ -116,6 +116,9 @@
 .nui .city.geneva .cname { left: 50%; }
 .nui .city.lausanne .cname { left: 100%; top: 50%; transform: translate(2px, -50%); }
 .nui .city.basel .cname { left: 0; top: 50%; transform: translate(calc(-100% - 2px), -50%); }
+/* beside the marker: below it the footer of the challenges would cover the name on small phones */
+.nui .city.airfield .cname { left: 100%; top: 50%; transform: translate(2px, -50%); }
+.nui .city.tunnel .cname { left: 100%; top: 72%; transform: translate(-2px, -50%); }
 .nui .city.sel .cname { color: var(--amber); }
 .nui .city .dare { position: absolute; right: -4px; top: -4px; width: 20px; height: 20px; border-radius: 50%; background: var(--nitro); color: #07090C; font: italic 800 16px/20px var(--num); text-align: center; animation: n-dare .5s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes n-dare { from { transform: scale(0) } }
@@ -273,6 +276,16 @@
 .nui .slip .meta.kind { padding-top: 0; font-weight: 600; color: #15171B; }
 
 /* barn */
+.nui .silhouette { width: 66px; height: 22px; flex: none; fill: #33404f; }
+.nui .silhouette .gap { fill: #0b0f14; }
+.nui .item:not(.locked) > .silhouette { fill: var(--amber); }
+.nui .item.locked .nm { font-size: 16px; }
+.nui .barn .panel-left > .item { flex: none; min-height: 48px; border-bottom: 0; border-top: 1px solid var(--line); }
+.nui .barn .counter { padding: 6px 2px 4px; }
+.nui .barn .telling { justify-content: space-between; gap: 12px; }
+.nui .barn .story { text-wrap: pretty; max-width: 62ch; }
+.nui .unknown { position: absolute; z-index: 1; left: calc(var(--lw) + var(--sal)); right: 0; top: 16%; bottom: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.nui .unknown .silhouette { width: min(62%, 560px); height: auto; fill: #1d2733; }
 .nui .item.step { min-height: 40px; font: 600 17px/1 var(--num); }
 .nui .item.step .price { font-size: 17px; }
 .nui .item.step.open { color: var(--dim); }

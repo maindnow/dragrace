@@ -58,6 +58,9 @@ export const G = {
   /** fog weather: glow of head lamps and tail lamps in the air, mean free path in m, on */
   uGlow: { value: v4(0, 0, 40, 0) },
   uGrain: { value: BLACK as THREE.Texture },              // the shared tileable noise (rg normal, ba two fbm), set by noiseTexture()
+  /** car surfaces: x fine detail (beads and lamp cells from medium, single flakes from high), 0 on low. y speed in m/s. z offset of the right row of lamps. w gain of neon and windows in the lacquer */ uSurf: { value: v4(1, 0, 0, 1) },
+  /** rows of street lamps: distance from the middle, height, spacing, z of one of them */ uRow: { value: v4(8, 9, 30, 0) },
+  /** way the drops on roof and bonnet have been blown back so far: beads in cells, streaks in noise tiles. Summed up per frame, so a change of speed never makes them jump */ uWind: { value: new THREE.Vector2() },
   uFill: { value: 1 },                                    // camera side fill light on the cars
   /** eight nearest street lamps for specular highlights (xyz + power, colour) */
   uLs: { value: Array.from({ length: 8 }, () => v4(0, 9, 0, 0)) }, uLc: { value: Array.from({ length: 8 }, () => v3()) },

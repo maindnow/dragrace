@@ -563,6 +563,56 @@
           "colorSpace": "linear"
         }
       }
+    },
+    "rock": {
+      "tile_m": 9.0,
+      "maps": {
+        "color": {
+          "path": "textures/rock_color.ktx2",
+          "bytes": 224180,
+          "dims": [
+            1024,
+            1024
+          ],
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "path": "textures/rock_normal.ktx2",
+          "bytes": 335523,
+          "dims": [
+            512,
+            512
+          ],
+          "colorSpace": "linear"
+        }
+      },
+      "source": "own work (tools/env/ground.py)",
+      "licence": "CC0"
+    },
+    "grass": {
+      "tile_m": 2.4,
+      "maps": {
+        "color": {
+          "path": "textures/grass_color.ktx2",
+          "bytes": 61182,
+          "dims": [
+            512,
+            512
+          ],
+          "colorSpace": "srgb"
+        },
+        "normal": {
+          "path": "textures/grass_normal.ktx2",
+          "bytes": 324555,
+          "dims": [
+            512,
+            512
+          ],
+          "colorSpace": "linear"
+        }
+      },
+      "source": "own work (tools/env/ground.py)",
+      "licence": "CC0"
     }
   },
   "windows": {
@@ -1509,5 +1559,5 @@
       "note": "two Swiss collection bins"
     }
   },
-  "totalBytes": 21160558
+  "totalBytes": 50801309
 }

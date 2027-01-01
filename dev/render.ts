@@ -7,8 +7,7 @@
  *  rust=0..1 (barn find; the steps of the restoration are 1, 1, .9, .45, 0, 0)
  *  paint, finish, vinyl, vc1, vc2, rim, rimsize, neon, tint, ride, camber, parts=bumperF:1,spoiler:2   gap=<m rival is ahead>  nos=<s, nitro start>
  */
-import type { SceneId } from '../src/render/drafts';
-import { QUARTER_MILE, ROLL_LEAD, ROLL_SPEED, type Weather } from '../src/core/types';
+import { QUARTER_MILE, ROLL_LEAD, ROLL_SPEED, type Weather, type TrackId } from '../src/core/types';
 import type { CarId, CarState, CarVisual, GarageFocus, Quality, RaceCam, RaceEvent, RaceSnapshot } from '../src/core/types';
 import { OFF } from '../src/render/features';
 import { View } from '../src/render';
@@ -62,7 +61,7 @@ const w = window as unknown as Record<string, unknown>;
   // seeded random → identical particles in every run
   let s = 7; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   if (scene === 'garage') { await view.showGarage(me, g('focus', 'hero') as GarageFocus); for (let i = 0; i < 90; i++) view.step(1 / 30, null); view.step(1 / 60, null); view.draw(); }
-  else { view.setRaceCam(g('cam', 'chase') as RaceCam); await view.setupRace(g('track', 'zurich') as SceneId, weather, me, rival, DIST); if (g('bench', '0') === '1') bench(); if (g('live', '0') !== '1') still(T, n('pre', 2.5)); }
+  else { view.setRaceCam(g('cam', 'chase') as RaceCam); await view.setupRace(g('track', 'zurich') as TrackId, weather, me, rival, DIST); if (g('bench', '0') === '1') bench(); if (g('live', '0') !== '1') still(T, n('pre', 2.5)); }
   const st = view.stats(); out.textContent = g('hud', '0') === '1' ? JSON.stringify(st) : ''; w.__stats = { ...st, load: Math.round(performance.now() - t0), textures: view.renderer.info.memory, programs: view.renderer.info.programs?.length, missing: view.assets.missing }; w.__view = view; w.__ready = true;
   /** further pictures of the same scene without loading it again: distance (or t=…) and camera */
   w.__at = (d: number | null, t: number, cam: RaceCam) => { view.setRaceCam(cam); ev({ t: 'phase', phase: 'stage' }); view.restage(); still(d === null ? t : timeAt(d), 1.2); return view.stats(); };

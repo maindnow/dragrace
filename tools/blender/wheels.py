@@ -1,9 +1,9 @@
-"""wheels.glb – 8 rims, tyre, brake disc and caliper. Axis X, outside +X, tyre radius 1.0, width 0.7, rim radius 0.70"""
+"""wheels.glb – rims 0–7 for sale, 8–12 stock wheels, 13–18 old cars, tyre, brake disc and caliper. Axis X, outside +X, tyre radius 1.0, width 0.7, rim radius 0.70"""
 import numpy as np
 from neon import finish
 from neon.glb import Asset
 from neon.mesh import Mesh, join, unit
-from neon.prims import revolve, grid, loft, extrude, disc_fan, box
+from neon.prims import revolve, grid, loft, extrude, disc_fan, box, tube
 
 A = Asset()
 pi = np.pi
@@ -155,6 +155,53 @@ put(11, barrel(0.23, lipmat="RimDark"), hub(0.178, 0.15, 5, face="RimDark"))
 # 12 – wide concave five spoke, modern muscle
 put(12, barrel(0.22), {"Rim": [spoke(5, R, [0.17, 0.165, 0.160, 0.165, 0.185, 0.225, 0.29], lerp(0.120, 0.245, 1.3), 0.09, conc=0.022, edge=0.014)]}, hub(0.140, 0.16, 5, face="RimDark"))
 
+# ── wheels of the old cars (13 and up; tall tyres, whitewalls and drums come from `extras.era` of the car, see src/render/car.ts) ──
+def slots(n, r, x, w, h, out=.0015, k=10, a0=0.0):
+    """dark oval windows lying on a disc: r, x centre, w along the circle, h radial, x may be a function of r"""
+    L = []
+    for i in range(n):
+        a = a0 + 2 * pi * i / n; q = np.linspace(0, 2 * pi, k, endpoint=False)
+        rr = r + h * np.sin(q); m_ = disc_fan(pol(rr, a + w * np.cos(q) / r, (x(rr) if callable(x) else x) + out), False)
+        L.append(m_ if m_.n[:, 0].sum() > 0 else m_.flip())
+    return L
+
+
+prof_x = lambda P: (lambda r: np.interp(r, [q[0] for q in P[::-1]], [q[1] for q in P[::-1]]))
+# 13 – hot rod: enamelled steel, narrow bright ring, small cap with a step
+D13 = [(0.645, 0.118), (0.615, 0.104), (0.575, 0.104), (0.520, 0.130), (0.465, 0.162), (0.425, 0.168), (0.385, 0.160), (0.345, 0.150), (0.300, 0.146)]
+put(13, barrel(0.12, lipmat="Chrome", lipw=0.0, dish="Rim"), {"Rim": [ring(D13, 64)], "RimDark": slots(16, 0.548, prof_x(D13), 0.034, 0.014),
+    "Chrome": [ring([(0.335, 0.140), (0.340, 0.168), (0.334, 0.184), (0.318, 0.194), (0.290, 0.198), (0.272, 0.198), (0.262, 0.206), (0.235, 0.222), (0.170, 0.243), (0.090, 0.254), (0, 0.257)], 48)]})
+# 14 – custom: spun full disc with one deep groove and a three-armed spinner
+put(14, barrel(0.16, lipmat="Chrome"), {"Chrome": [ring([(0.664, 0.235), (0.662, 0.262), (0.650, 0.274), (0.600, 0.276), (0.520, 0.262), (0.455, 0.238), (0.440, 0.226), (0.428, 0.226), (0.418, 0.240), (0.360, 0.268), (0.260, 0.296), (0.140, 0.312), (0.115, 0.313)], 64),
+    ring([(0.115, 0.305), (0.112, 0.345), (0.095, 0.366), (0.050, 0.380), (0, 0.384)], 30),
+    spoke(3, np.array([0.06, 0.13, 0.22, 0.30, 0.355, 0.375]), [0.11, 0.095, 0.072, 0.052, 0.034, 0.012], [0.362, 0.356, 0.342, 0.322, 0.305, 0.296], 0.03, conc=-0.014, edge=0.02)],
+    "Rim": [ring([(0.668, 0.232), (0.664, 0.240), (0.655, 0.238)], 48)]})
+# 15 – fifties cruiser: bright cap with thirty fins round an enamel field and a pointed centre
+q = {"Chrome": [ring([(0.664, 0.225), (0.664, 0.262), (0.650, 0.274), (0.622, 0.272), (0.606, 0.250)], 64), ring([(0.606, 0.236), (0.380, 0.262), (0.372, 0.276), (0.345, 0.286), (0.325, 0.280), (0.318, 0.262)], 60),
+    spoke(30, np.array([0.380, 0.45, 0.53, 0.606]), [0.020, 0.022, 0.026, 0.030], [0.282, 0.280, 0.274, 0.264], 0.03, conc=-0.004, edge=0.008, back=.9),
+    ring([(0.150, 0.262), (0.146, 0.290), (0.120, 0.318), (0.070, 0.352), (0.030, 0.376), (0, 0.384)], 30)], "Rim": [ring([(0.322, 0.262), (0.240, 0.276), (0.148, 0.284)], 48)]}
+put(15, barrel(0.16, lipmat="Chrome"), q)
+# 16 – wire wheel: two crossed fans of spokes, knock-off nut with two ears
+wires = []
+for rows, r0, x0, x1, sp, n in ((0, 0.105, 0.225, 0.095, 0.30, 24), (1, 0.118, 0.040, 0.075, 0.42, 24)):
+    for i in range(n):
+        for sgn in (-1, 1):
+            a = 2 * pi * (i + .25 * sgn + .5 * rows) / n
+            wires.append(tube([pol(r0, a, x0)[()], pol(0.630, a + sgn * sp, x1)[()]], 0.0088, 5, cap=False))
+ears = spoke(2, np.array([0.02, 0.07, 0.12, 0.155, 0.170]), [0.070, 0.062, 0.060, 0.050, 0.020], [0.322, 0.328, 0.338, 0.345, 0.345], 0.022, a0=.5, conc=-0.006, edge=0.01)
+put(16, {"Chrome": [ring([(0.695, 0.262), (0.715, 0.288), (0.720, 0.310), (0.712, 0.318), (0.697, 0.319), (0.684, 0.312), (0.676, 0.285), (0.668, 0.240), (0.650, 0.190), (0.640, 0.130), (0.632, 0.085), (0.632, 0.0)], 64), *wires,
+    ring([(0.125, -0.02), (0.125, 0.05), (0.096, 0.07), (0.092, 0.19), (0.112, 0.215), (0.114, 0.240), (0.100, 0.262), (0.075, 0.270)], 32), ring([(0.085, 0.262), (0.082, 0.300), (0.060, 0.326), (0.030, 0.336), (0, 0.338)], 8, 25), ears],
+    "Rim": [ring([(0.632, 0.0), (0.632, -0.24), (0.66, -0.29), (0.70, -0.31), (0.705, -0.325), (0.695, -0.33), (0.64, -0.30)], 40)]})
+# 17 – streamline: closed, gently domed enamel disc with three fine ridges and a small bright boss
+put(17, barrel(0.18, lipmat="Chrome"), {"Rim": [ring([(0.662, 0.240), (0.655, 0.262), (0.630, 0.272), (0.585, 0.279), (0.580, 0.286), (0.572, 0.286), (0.567, 0.282), (0.505, 0.291), (0.500, 0.298), (0.492, 0.298), (0.487, 0.294), (0.425, 0.301), (0.420, 0.308), (0.412, 0.308), (0.407, 0.304), (0.300, 0.314), (0.180, 0.321), (0.130, 0.322)], 64)],
+    "Chrome": [ring([(0.150, 0.315), (0.147, 0.334), (0.130, 0.344), (0.080, 0.354), (0, 0.358)], 36)]})
+# 18 – small steel wheel of the sixties: ten round holes, flat cap
+D18 = [(0.645, 0.150), (0.610, 0.140), (0.560, 0.150), (0.500, 0.176), (0.430, 0.196), (0.360, 0.196), (0.300, 0.180), (0.250, 0.176)]
+put(18, barrel(0.15, lipmat="Rim", dish="Rim"), {"Rim": [ring(D18, 64)], "RimDark": slots(10, 0.478, prof_x(D18), 0.046, 0.040, k=14),
+    "Chrome": [ring([(0.262, 0.170), (0.262, 0.196), (0.250, 0.210), (0.200, 0.220), (0.185, 0.214), (0.120, 0.224), (0, 0.232)], 40)]})
+# drum brake with fins and back plate, in place of disc and caliper
+A.add("drum", "RimDark", ring([(0.0, 0.085), (0.20, 0.085), (0.30, 0.060), (0.50, 0.050), (0.525, 0.035)] + [(r, x) for k in range(6) for r, x in ((0.525, .030 - k * .028), (0.545, .028 - k * .028), (0.545, .018 - k * .028), (0.525, .016 - k * .028))] + [(0.530, -0.150), (0.515, -0.165), (0.30, -0.175), (0.12, -0.200), (0.0, -0.205)], 48))
+
 # ── tyre ─────────────────────────────────────────────────────────────────────
 half = []
 half += [(0.700, 0.268), (0.712, 0.300), (0.730, 0.322), (0.748, 0.330), (0.752, 0.338), (0.768, 0.341), (0.772, 0.336), (0.820, 0.3475), (0.850, 0.350), (0.854, 0.3455), (0.880, 0.344),
@@ -244,7 +291,7 @@ if __name__ == "__main__":
     from neon.finish import make_scene, ao_for
     get = lambda n: [l[0] for l in A.nodes[n].values()]
     for n in list(A.nodes):
-        others = get("tire") + (get(n) if n != "tire" else get("rim_5")) + (get("disc") if n.startswith("rim") else [])
+        others = get("tire") + (get(n) if n != "tire" else get("rim_5")) + (get("drum" if n.startswith("rim") and int(n[4:]) >= 13 else "disc") if n.startswith("rim") else [])
         sc = make_scene(others)
         for l in A.nodes[n].values():
             l[0].ao = ao_for(l[0], sc, 48, dmax=0.6)

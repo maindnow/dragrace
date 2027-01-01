@@ -123,7 +123,7 @@ const measure = async () => {
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]));
   return { heapMB: +(m.JSHeapUsedSize / 1e6).toFixed(1), nodes: m.Nodes, listeners: m.JSEventListeners, ...await p.evaluate(() => { const i = window.neon402.view.renderer.info; return { geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs?.length }; }) };
 };
-const TRACKS = ['zurich', 'basel', 'bern', 'geneva', 'lausanne'], marks = [];
+const TRACKS = ['zurich', 'basel', 'bern', 'geneva', 'lausanne', 'tunnel', 'airfield'], marks = [];
 for (let i = 1; i <= RACES; i++) {
   await start(p, { track: TRACKS[i % TRACKS.length], wet: i % 3 === 0, weather: i % 3 === 0 ? 'rain' : 'clear' });
   await run(p, 'false', [1 / 120, 1 / 60, 1 / 30][i % 3]);

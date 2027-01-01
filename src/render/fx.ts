@@ -69,12 +69,13 @@ export class Sparks {
 /** rain: vertex shader only, wraps in a box in front of the camera, streaks follow the relative speed */
 export class Rain {
   mesh: THREE.Mesh; vel = new THREE.Vector3(); private g: THREE.InstancedBufferGeometry;
-  constructor(n: number) {
+  /** roof: no drops behind this z (tunnel) */
+  constructor(n: number, roof = 1e9) {
     const { g, arr } = quadInst([['iA', 4]], n); this.g = g; const a = arr[0].array as Float32Array; for (let i = 0; i < a.length; i++) a[i] = Math.random(); g.instanceCount = n;
-    this.mesh = new THREE.Mesh(g, mat({ name: 'rain', blend: 'add', u: { uVel: { value: this.vel } }, vs: `attribute vec4 iA; uniform vec3 uVel; uniform float uTime; uniform sampler2D uLightTex; uniform vec4 uLightXf; varying vec3 vL; varying vec2 vQ;
+    this.mesh = new THREE.Mesh(g, mat({ name: 'rain', blend: 'add', u: { uVel: { value: this.vel }, uRoof: { value: roof } }, vs: `attribute vec4 iA; uniform vec3 uVel; uniform float uRoof; uniform float uTime; uniform sampler2D uLightTex; uniform vec4 uLightXf; varying vec3 vL; varying vec2 vQ;
       void main(){ vec3 B=vec3(22.,11.,26.); vec3 v=vec3(.6,-9.5,.4); vec3 p=iA.xyz*B+v*uTime*(.8+.4*iA.w); vec3 c=cameraPosition+vec3(0.,1.5,0.); p=c+mod(p-c,B)-B*.5; vec3 rel=v-uVel; 
       vec4 a=viewMatrix*vec4(p,1.),b=viewMatrix*vec4(p-rel*.028,1.); vec4 m=mix(b,a,position.x*.5+.5); vec2 d=normalize(a.xy-b.xy+vec2(1e-4)); m.xy+=vec2(-d.y,d.x)*position.y*(.0022+.0011*-m.z*.5);
-      vL=textureLod(uLightTex,vec2((p.x-uLightXf.x)*uLightXf.z,(uLightXf.y-p.z)*uLightXf.w),0.).rgb*.05+vec3(.010,.012,.016); vL*=smoothstep(.3,1.5,-a.z)*step(0.,p.y); vQ=position.xy; gl_Position=projectionMatrix*m; }`,
+      vL=textureLod(uLightTex,vec2((p.x-uLightXf.x)*uLightXf.z,(uLightXf.y-p.z)*uLightXf.w),0.).rgb*.05+vec3(.010,.012,.016); vL*=smoothstep(.3,1.5,-a.z)*step(0.,p.y)*step(p.z,uRoof); vQ=position.xy; gl_Position=projectionMatrix*m; }`,
       fs: `varying vec3 vL; varying vec2 vQ; void main(){ gl_FragColor=vec4(vL*(1.-abs(vQ.y))*(1.-vQ.x*vQ.x),1.); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 25;
   }

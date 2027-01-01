@@ -1,9 +1,9 @@
 /** Player profile: persistence, economy reducers, level curve. All reducers are pure. */
 import { CAR_IDS, RACE_FORMATS, RESTORE_STEPS, TRACK_IDS, UPGRADE_IDS, WEATHERS } from '../core/types';
 import type { Bests, CarId, CarVisual, Challenge, Cup, RaceFormat, Weather, ChallengeKind, FineTune, OwnedCar, Profile, RaceResult, RaceSetup, Settings, Lang, TrackId, UpgradeId } from '../core/types';
-import { CAR_SPECS } from './cars';
+import { CAR_SPECS, CLASSICS } from './cars';
 import { autoTune, cleanUpgrades, clampTune, defaultTune, knownAutoTune, makeOwnedCar, upgradePrice } from './tuning';
-import { defaultVisual, visualCost } from './styling';
+import { defaultVisual, maxRimSize, partCount, visualCost } from './styling';
 import { CHALLENGE_KINDS, MAX_CHALLENGES, SERIES, advanceSeason, stillOpen, updateChallenges } from './league';
 import { barnPrice, buyFind, finishStep, nextStep, stepPrice, stepReady, updateBarn, withRestoration } from './barn';
 import { cupOffer, cupOpen, enterCup, updateCup } from './cup';
@@ -39,7 +39,7 @@ export function newProfile(lang: Lang = 'de'): Profile {
     version: 1, cash: START_CASH, respectXp: 0, level: 1, cars: [], active: 0, careerDone: [], season: { n: 1, et: 0, wet: 0, purse: 0 }, challenges: [],
     stats: { races: 0, wins: 0, perfectShifts: 0, bestEt: null, earned: 0 },
     daily: { lastClaim: null, streak: 0, challengeDone: null }, tutorialDone: false,
-    cup: null, cups: { entered: 0, won: 0 }, barn: null, barnAt: 0, seen: [], met: [],
+    cup: null, cups: { entered: 0, won: 0 }, barn: null, barnAt: 0, finds: 0, found: [], seen: [], met: [],
     settings: defaultSettings(lang),
   };
 }
@@ -58,10 +58,10 @@ function cleanVisual(raw: unknown, carId: CarId): CarVisual {
     carId,
     paint: { color: str(paint.color, d.paint.color), finish: str(paint.finish, d.paint.finish) as CarVisual['paint']['finish'], secondary: str(paint.secondary, d.paint.secondary) },
     vinyl: { id: str(vinyl.id, 'none') as CarVisual['vinyl']['id'], color: str(vinyl.color, d.vinyl.color), color2: str(vinyl.color2, d.vinyl.color2) },
-    rim: { id: int(rim.id, 0, 0, 7), color: str(rim.color, d.rim.color), size: int(rim.size, 0, 0, 3) },
+    rim: { id: int(rim.id, 0, 0, 7), color: str(rim.color, d.rim.color), size: int(rim.size, 0, 0, maxRimSize(carId)) },
     parts: {
-      bumperF: int(parts.bumperF, 0, 0, 2), bumperR: int(parts.bumperR, 0, 0, 1), skirt: int(parts.skirt, 0, 0, 1),
-      hood: int(parts.hood, 0, 0, 2), spoiler: int(parts.spoiler, 0, 0, 3), wide: int(parts.wide, 0, 0, 1),
+      bumperF: int(parts.bumperF, 0, 0, partCount(carId, 'bumperF') - 1), bumperR: int(parts.bumperR, 0, 0, partCount(carId, 'bumperR') - 1), skirt: int(parts.skirt, 0, 0, partCount(carId, 'skirt') - 1),
+      hood: int(parts.hood, 0, 0, partCount(carId, 'hood') - 1), spoiler: int(parts.spoiler, 0, 0, partCount(carId, 'spoiler') - 1), wide: int(parts.wide, 0, 0, partCount(carId, 'wide') - 1),
     },
     neon: str(v.neon, null), tint: num(v.tint, d.tint, 0, 1), rideHeight: num(v.rideHeight, 0, 0, 1), camber: num(v.camber, 0, 0, 1),
     caliper: str(v.caliper, d.caliper), headlight: str(v.headlight, d.headlight), plate: str(v.plate, d.plate).slice(0, 10), rust: num(v.rust, 0, 0, 1),
@@ -111,7 +111,7 @@ function cleanCup(raw: unknown): Cup | null {
   return {
     seed: int(c.seed, 1, 0, 2 ** 31), track, weather: weather(c.weather) ?? 'clear', format: format(c.format) ?? 'quarter', purse: int(c.purse, 500, 0, 1e6), fee: int(c.fee, 0, 0, 1e6),
     car, et: num(c.et, 12, 4, 40), round: int(c.round, 0, 0, 2),
-    state: c.state === 'lost' || c.state === 'won' ? c.state : 'open',
+    state: c.state === 'lost' || c.state === 'won' ? c.state : 'open', ...(c.v === 2 ? { v: 2 as const } : {}),
   };
 }
 
@@ -144,13 +144,14 @@ export function migrateProfile(raw: unknown): Profile | null {
     version: 1, cash: int(r.cash, d.cash), respectXp, level: levelForXp(respectXp), cars,
     active: int(r.active, 0, 0, Math.max(0, cars.length - 1)),
     careerDone,
-    season: n > 1 ? { n, et: num(season.et, 9, 6, 20), wet: num(season.wet, 10, 6, 25), purse: int(season.purse, 5000, 0, 1e6), ...cleanBests(season.by, 'by') } : d.season,
+    season: n > 1 ? { n, et: num(season.et, 9, 6, 20), wet: num(season.wet, 10, 6, 25), purse: int(season.purse, 5000, 0, 1e6), ...cleanBests(season.by, 'by'), ...(season.away === true ? { away: true as const } : {}) } : d.season,
     challenges: cleanChallenges(r.challenges),
     stats: { races: int(stats.races, 0), wins: int(stats.wins, 0), perfectShifts: int(stats.perfectShifts, 0), bestEt: etOrNull(stats.bestEt), earned: int(stats.earned, 0), ...cleanBests(stats.bests) },
     daily: { lastClaim: str(daily.lastClaim, null), streak: int(daily.streak, 0, 0, 7), challengeDone: str(daily.challengeDone, null) },
     tutorialDone: bool(r.tutorialDone, false),
     cup: cleanCup(r.cup), cups: { entered: int(cups.entered, 0), won: int(cups.won, 0) },
-    barn: find ? { carId: find, price: barnPrice(find), seed: int(barn.seed, 1) } : null, barnAt: int(r.barnAt, 0), seen: strings(r.seen),
+    barn: find ? { carId: find, price: barnPrice(find), seed: int(barn.seed, 1) } : null, barnAt: int(r.barnAt, 0),
+    finds: int(r.finds, 0), found: CLASSICS.filter(id => strings(r.found).includes(id) || cars.some(c => c.carId === id)), seen: strings(r.seen),
     // saves from before the habits: whoever was beaten has been met
     met: [...new Set([...strings(r.met), ...careerDone.map(baseRace)])],
     settings: {
@@ -239,7 +240,7 @@ const withCar = (p: Profile, idx: number, car: OwnedCar, cost = 0): Profile =>
 
 export function buyCar(p: Profile, carId: CarId): Outcome {
   const spec = CAR_SPECS[carId];
-  if (!spec) return fail(p, 'invalid');
+  if (!spec || spec.barnOnly) return fail(p, 'invalid');
   if (p.cars.some(c => c.carId === carId)) return fail(p, 'owned', spec.price);
   if (p.cash < spec.price) return fail(p, 'cash', spec.price);
   return done({ ...p, cash: p.cash - spec.price, cars: [...p.cars, makeOwnedCar(carId)], active: p.cars.length }, spec.price);
@@ -267,7 +268,7 @@ export function sellCar(p: Profile, idx: number): Outcome {
 /** hands in the active car for another one; works with a single car too, so nobody is stuck with the first one */
 export function tradeCar(p: Profile, carId: CarId): Outcome {
   const spec = CAR_SPECS[carId], old = p.cars[p.active];
-  if (!spec || !old) return fail(p, 'invalid');
+  if (!spec || spec.barnOnly || !old) return fail(p, 'invalid');
   if (p.cars.some(c => c.carId === carId)) return fail(p, 'owned', spec.price);
   const cost = spec.price - sellValue(old);
   if (p.cash < cost) return fail(p, 'cash', cost);

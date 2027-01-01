@@ -8,7 +8,7 @@ type Seg = { dur: number; rpm: [number, number]; throttle: number; boost?: numbe
 /** Full production path: GameAudio graph, worklet, assets – rendered into an OfflineAudioContext. */
 async function render(opts: {
   seconds: number; voice?: EngineVoice; rival?: EngineVoice; segs: Seg[]; music?: 'menu' | 'garage' | 'race';
-  sfx?: [number, Sfx][]; musicVol?: number; sfxVol?: number; master?: boolean;
+  sfx?: [number, Sfx][]; musicVol?: number; sfxVol?: number; master?: boolean; echo?: number;
 }) {
   const ctx = new OfflineAudioContext(2, Math.round(opts.seconds * SR), SR);
   const audio = new GameAudio({ context: ctx, baseUrl: 'assets/audio/' });
@@ -20,6 +20,7 @@ async function render(opts: {
   audio.setVolumes(opts.musicVol ?? 1, opts.sfxVol ?? 1);
   if (opts.music) audio.playMusic(opts.music);
   await audio.unlock();
+  if (opts.echo) audio.setEcho(opts.echo);
   if (opts.music) await new Promise((r) => setTimeout(r, 900)); // music decode
   if (opts.voice) audio.startEngine(0, opts.voice);
   if (opts.rival) audio.startEngine(1, opts.rival);

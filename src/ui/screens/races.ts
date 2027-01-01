@@ -1,8 +1,8 @@
 /** quick race, daily race, time trial and the versus screen before the start */
-import { TRACK_IDS, WEATHERS } from '../../core/types';
+import { WEATHERS } from '../../core/types';
 import type { MissionId, RaceFormat, RaceSetup, TrackId, Weather } from '../../core/types';
 import {
-  CAR_SPECS, DAILY_REWARDS, MISSIONS, activeHabit, bestOf, carPerf, claimDaily, dailyRace, formatChf, formatEt, missionOffers, openFormats, quickRaces, raceCar,
+  CAR_SPECS, DAILY_REWARDS, MISSIONS, activeHabit, bestOf, carPerf, claimDaily, dailyRace, formatChf, formatEt, missionOffers, openFormats, openTracks, quickRaces, raceCar,
   timeTrialSetup, unlocked, withBet, sellValue,
 } from '../../sim';
 import { h } from '../dom';
@@ -17,9 +17,9 @@ const carName = (setup: RaceSetup): string => {
 const fmtEt = (v: number | null) => (v === null ? t('c.none') : `${v.toFixed(2)} s`);
 
 /** format, weather and track; nothing chosen = drawn, as it always was */
-function pickers(ctx: Ctx, formats: RaceFormat[]): HTMLElement {
+function pickers(ctx: Ctx, formats: RaceFormat[], open: TrackId[]): HTMLElement {
   const pick = ctx.mem.pick, set = (p: typeof pick) => { ctx.mem.pick = { ...pick, ...p }; ctx.rerender(); };
-  const weathers: (Weather | undefined)[] = [undefined, ...WEATHERS], tracks: (TrackId | undefined)[] = [undefined, ...TRACK_IDS];
+  const weathers: (Weather | undefined)[] = [undefined, ...WEATHERS], tracks: (TrackId | undefined)[] = [undefined, ...open];
   return h('div', { class: 'pickers' },
     stepper('pick.format', t(`fmt.${pick.format ?? 'quarter'}` as Key), d => set({ format: turn(formats, pick.format ?? 'quarter', d) })),
     stepper('pick.weather', pick.weather ? t(`wx.${pick.weather}` as Key) : t('pick.any'), d => set({ weather: turn(weathers, pick.weather, d) })),
@@ -30,7 +30,7 @@ export const quick: ScreenFactory = ctx => {
   const p = ctx.profile();
   ctx.view(ctx.car().visual, 'hero');
   const open = unlocked(p, 'setup'), formats = openFormats(p);
-  if (ctx.mem.pick.format && !formats.includes(ctx.mem.pick.format)) ctx.mem.pick = {};
+  if ((ctx.mem.pick.format && !formats.includes(ctx.mem.pick.format)) || (ctx.mem.pick.track && !openTracks(p).includes(ctx.mem.pick.track))) ctx.mem.pick = {};
   const offers = quickRaces(p, p.stats.races + 1, open ? ctx.mem.pick : {});
   const i = Math.min(ctx.mem.quick ?? 1, offers.length - 1);
   const offer = offers[i];
@@ -45,7 +45,7 @@ export const quick: ScreenFactory = ctx => {
         end: h('span', { class: 'col end' }, h('span', { class: `tag ${k === 2 ? 'red' : k === 1 ? 'amber' : 'blue'}` }, t(`diff.${o.difficulty}` as Key)), h('b', { class: 'num price' }, formatChf(o.setup.purse))),
         onClick: () => { ctx.mem.quick = k; ctx.rerender(); },
       })),
-      open ? pickers(ctx, formats) : h('div', { class: 'small dim' }, `${t('st.et')}: ${raceTime(ctx.car(), s)} s (${t('c.you')})`))),
+      open ? pickers(ctx, formats, openTracks(p)) : h('div', { class: 'small dim' }, `${t('st.et')}: ${raceTime(ctx.car(), s)} s (${t('c.you')})`))),
     h('footer', { class: 'strip' },
       h('div', { class: 'col grow' },
         h('p', { class: 'tagline' }, t('c.quote', { s: tr(s.rival!.taunt) })),
@@ -95,7 +95,7 @@ export const timetrial: ScreenFactory = ctx => {
   const car = ctx.car();
   const spec = CAR_SPECS[car.carId];
   ctx.view(car.visual, 'side');
-  const sel = TRACK_IDS.find(x => x === ctx.mem.city) ?? TRACK_IDS[0];
+  const tracks = openTracks(p), sel = tracks.find(x => x === ctx.mem.city) ?? tracks[0];
   // a head start against nobody makes no sense
   const formats = openFormats(p).filter(f => f !== 'handicap'), format = formats.find(f => f === ctx.mem.pick.format) ?? 'quarter';
   const setup = timeTrialSetup(p, sel, 'clear', format);
@@ -103,7 +103,7 @@ export const timetrial: ScreenFactory = ctx => {
     topbar(ctx, t('tt.title'), () => ctx.show('home')),
     h('aside', { class: 'panel-left' },
       formats.length > 1 ? stepper('pick.format', t(`fmt.${format}` as Key), d => { ctx.mem.pick = { ...ctx.mem.pick, format: turn(formats, format, d) }; ctx.rerender(); }) : h('div', { class: 'cap' }, t('tt.sub')),
-      h('div', { class: 'scroll', 'data-scroll': 'tt' }, TRACK_IDS.map(id => item({
+      h('div', { class: 'scroll', 'data-scroll': 'tt' }, tracks.map(id => item({
         icon: 'flag', name: trackName(id), selected: id === sel, onClick: () => { ctx.mem.city = id; ctx.rerender(); },
       })))),
     h('footer', { class: 'strip' },
@@ -150,6 +150,14 @@ export const versus: ScreenFactory = (ctx: Ctx) => {
   const info = `info:${setup.format}`;
   const explain = () => ctx.dialog(t(`fmt.${setup.format}` as Key), t(`info.${setup.format}` as Key), [{ label: t('c.ok'), kind: 'primary' }]);
   if (setup.format !== 'quarter' && !p.seen.includes(info)) { ctx.host.markSeen(info); explain(); }
+  // the first time outside the cities: what is different there. The rules of an unknown format come first
+  const place = `info:${setup.track}`;
+  if (setup.track === 'tunnel' || setup.track === 'airfield') {
+    if (!p.seen.includes(place) && (setup.format === 'quarter' || p.seen.includes(info))) {
+      ctx.host.markSeen(place);
+      ctx.dialog(trackName(setup.track), t(`info.${setup.track}`), [{ label: t('c.ok'), kind: 'primary' }]);
+    }
+  }
   const el = screen('versus',
     h('button', { class: 'btn icon vsback', 'aria-label': t('c.back'), 'data-sfx': 'uiBack', onclick: () => ctx.show(ctx.mem.returnTo) }, icon('back')),
     h('header', { class: 'vs-head' },

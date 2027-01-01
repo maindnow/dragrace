@@ -2,7 +2,7 @@ import { CAR_SPECS, STARTER_CARS, carPerf, careerUnlocked, cupOpen, defaultVisua
 import type { CarId } from '../../core/types';
 import { h } from '../dom';
 import { icon } from '../icons';
-import { t, tr, trackName, type Key } from '../i18n';
+import { inTrack, t, tr, trackName, type Key } from '../i18n';
 import { btn, item, screen, specStats, todayIso, wallet, type Ctx, type ScreenFactory } from './common';
 
 const logo = (cls: string) => h('div', { class: `logo num ${cls}` }, 'NEON ', h('em', null, '402'));
@@ -71,12 +71,12 @@ export const home: ScreenFactory = ctx => {
   // a wreck in the workshop gets no parts and no paint before it is finished
   const wreck = workshopCar(car);
   const go = (to: 'upgrades' | 'finetune' | 'style' | 'dealer') => {
-    if (wreck && (to === 'upgrades' || to === 'style')) { ctx.toast(t('err.restore')); ctx.mem.dealerTab = 'barn'; to = 'dealer'; }
+    if (wreck && (to === 'upgrades' || to === 'style')) { ctx.toast(t('err.restore')); ctx.mem.dealerTab = 'barn'; ctx.mem.barnCar = undefined; to = 'dealer'; }
     ctx.show(to);
   };
   const barn = !!p.barn || p.cars.some(c => workshopCar(c) && stepReady(p, c));
   const tile = (ic: string, label: Key, screenName: 'upgrades' | 'finetune' | 'style' | 'dealer', dot = false) =>
-    h('button', { class: 'btn tile', onclick: () => { if (dot) ctx.mem.dealerTab = 'barn'; go(screenName); } }, icon(ic, 26), h('span', null, t(label)), dot ? h('span', { class: 'dot', 'aria-label': t('barn.find') }) : null);
+    h('button', { class: 'btn tile', onclick: () => { if (dot) { ctx.mem.dealerTab = 'barn'; ctx.mem.barnCar = undefined; } go(screenName); } }, icon(ic, 26), h('span', null, t(label)), dot ? h('span', { class: 'dot', 'aria-label': t('barn.find') }) : null);
   const cup = unlocked(p, 'cup'), fresh = cup && !p.seen.includes('info:cup');
   const daily = (cls = '') => menu('calendar', 'home.daily', () => ctx.show('daily'), bonus ? t('home.bonusReady') : undefined, `${cls}${bonus ? ' hasbonus' : ''}`);
   const trial = (cls = '') => menu('clock', 'home.tt', () => ctx.show('timetrial'), undefined, cls);
@@ -88,7 +88,7 @@ export const home: ScreenFactory = ctx => {
     h('header', { class: 'topbar' }, logo('sm'), h('span', { class: 'grow' }), wallet(ctx),
       h('button', { class: 'btn icon', 'aria-label': t('home.settings'), onclick: () => ctx.show('settings') }, icon('gear', 24))),
     h('nav', { class: 'mainmenu' },
-      menu('map', 'home.career', () => ctx.show('career'), [hasNext ? t('home.next', { city: trackName(next.track) }) : t('home.allDone'), p.challenges.length ? t(p.challenges.length > 1 ? 'home.dares' : 'home.dare', { n: p.challenges.length }) : ''].filter(Boolean).join(' · '), 'primary'),
+      menu('map', 'home.career', () => ctx.show('career'), [hasNext ? t('home.next', { city: trackName(next.track), in: inTrack(next.track) }) : t('home.allDone'), p.challenges.length ? t(p.challenges.length > 1 ? 'home.dares' : 'home.dare', { n: p.challenges.length }) : ''].filter(Boolean).join(' · '), 'primary'),
       menu('flag', 'home.quick', () => ctx.show('quick')),
       ...(cup ? [
         menu('star', 'cup.title', () => ctx.show('cup'), cupOpen(p) ? t('cup.go', { round: t(`cup.r${p.cup!.round}` as Key) }) : fresh ? t('new.tag') : undefined, fresh || cupOpen(p) ? 'hasbonus' : ''),

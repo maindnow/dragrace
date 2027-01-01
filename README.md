@@ -2,7 +2,7 @@
 
 Rennspiel für Android: 402 Meter Beschleunigung, nachts, in Zürich, Basel, Bern, Genf und Lausanne. Du startest, schaltest im richtigen Moment und kaufst mit dem Preisgeld bessere Teile und Autos.
 
-[![App herunterladen, Version 1.4.0, 70 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.4.0.apk)
+[![App herunterladen, Version 1.5.0, 76 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.5.0.apk)
 
 ![Zwei Autos an der Startlinie in Genf, dahinter beleuchtete Berge](docs/img/start.jpg)
 
@@ -34,14 +34,15 @@ Die Fahrschule im Spiel zeigt dir das in einer Minute.
 ## Inhalt
 
 - **Karriere ohne Ende:** 25 Rennen pro Saison in fünf Städten. Die Gegner der nächsten Saison richten sich nach deinem schnellsten Auto.
+- **Zwei Strecken ausserhalb der Städte:** Flugplatz Hochmoos und Nebelfluh-Tunnel, beide erfunden. Sie öffnen nach 10 und 12 Rennen.
 - **Herausforderungen:** Nach deinen Rennen melden sich Gegner auf der Karte, zum Beispiel für ein Regenrennen, eine Serie über drei Rennen oder Auto gegen Auto.
 - **Turnier:** Acht Fahrer, drei Runden. Wer verliert, scheidet aus.
 - **Rennarten:** 402 Meter, 201 Meter, 1000 Meter, rollender Start und Rennen mit Vorsprung
 - **Aufträge:** Zusatzziele im Rennen erhöhen das Preisgeld.
-- **Scheunenfunde:** Rostige Autos restaurierst du in fünf Schritten.
+- **Scheunenfunde:** Rostige Autos restaurierst du in fünf Schritten. Sechs Oldtimer gibt es nur hier, kein Händler verkauft sie.
 - **Wetter:** trocken, Regen, Nebel und Morgengrauen
 - **Weitere Rennen:** schnelle Rennen, Tagesrennen und Zeitfahren
-- **19 Autos:**
+- **25 Autos:** 19 beim Händler und sechs Oldtimer
 
 | Asiatische Tuningszene | Muscle Cars |
 |---|---|
@@ -56,8 +57,17 @@ Die Fahrschule im Spiel zeigt dir das in einer Minute.
 | Tenrai Yoarashi | Dunmarrow Nightrasp |
 | Tenrai Tetsuarashi | |
 
+| Oldtimer, nur als Scheunenfund | Baujahr |
+|---|---|
+| Ironvale Cindercrow | 1932 |
+| Firnhart Silberfluh | 1938 |
+| Dunmarrow Velvetthorn | 1950 |
+| Ironvale Finnegale | 1957 |
+| Firnhart Gratvogel | 1962 |
+| Shirokaze Minazuki | 1967 |
+
 - **Tuning:** Leistungsteile und Feinabstimmung
-- **Styling:** Lack, Folien, Felgen, Anbauteile, Neonlicht und Kennzeichen
+- **Styling:** Lack, Folien, Felgen, Anbauteile, Neonlicht und Kennzeichen. Oldtimer behalten ihre originale Karosserie.
 - **Sprachen:** Deutsch und Englisch
 
 ![Tenrai Tetsuarashi mit Breitbau und Neonlicht in der Garage](docs/img/garage.jpg)
@@ -84,4 +94,4 @@ tools/android/build.sh
 
 Dafür braucht es das Android SDK und einen eigenen Signaturschlüssel (`tools/android/keystore.sh`). Schlüssel und Passwörter gehören nicht ins Repo.
 
-Prüfsumme der App-Datei 1.4.0 (SHA-256): `f2f5b1853f9b33a5072b41d3c3f274f433c02fe37f69686903924c29491971cf`
+Prüfsumme der App-Datei 1.5.0 (SHA-256): `7e1eae017a8304614acb7e4b4753c90d4b57055863639f3bd38b6974a47e51c7`

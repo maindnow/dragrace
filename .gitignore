@@ -13,5 +13,5 @@ test-results
 
 # Android shell
 release/*
-!release/neon402-1.4.0.apk
+!release/neon402-1.5.0.apk
 android/keystore.properties

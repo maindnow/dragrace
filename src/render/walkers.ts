@@ -28,7 +28,7 @@ export class Walkers {
   private walk: Walk[] = []; private step: Step[] = []; private M = new THREE.Matrix4(); private P = new THREE.Vector3(); private Q = new THREE.Quaternion(); private S = new THREE.Vector3(); private Y = new THREE.Vector3(0, 1, 0); private t = 0;
   constructor(private im: THREE.InstancedMesh) {
     const L: Person[] = [], e = new THREE.Euler(), at = (i: number) => { im.getMatrixAt(i, this.M); this.M.decompose(this.P, this.Q, this.S); e.setFromQuaternion(this.Q, 'YXZ'); return { i, x: this.P.x, y: this.P.y, z: this.P.z, yaw: e.y, s: this.S.x }; };
-    for (let i = 0; i < im.count; i++) { const p = at(i); L.push(p); } const { walk, step } = plan(L);
+    for (let i = 0; i < im.count; i++) { const p = at(i); if (p.y < 0.5) L.push(p); } const { walk, step } = plan(L);
     for (const w of walk) { const p = at(w.i); this.walk.push({ ...p, x: w.side * LINE, yaw: -w.side * Math.PI / 2, z0: w.z0, z1: w.z1, pos: (w.z0 + w.z1) / 2, dir: w.i & 1 ? 1 : -1, wait: 0, heading: 0, ph: w.i }); }
     for (const w of step) { const p = at(w.i); this.step.push({ ...p, to: w.side * (EDGE + (w.i % 5) * 0.02), k: 0, delay: (w.i % 7) * 0.22 }); }
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.reset();

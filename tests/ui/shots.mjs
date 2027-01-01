@@ -16,7 +16,7 @@ const filter = process.argv[2] ?? '';
 const SIZES = (process.env.SIZES ?? '952x427,800x360,1280x720,1440x900').split(',').map(s => s.split('x').map(Number));
 const LANGS = (process.env.LANGS ?? 'de,en').split(',');
 
-const server = await createServer({ root, logLevel: 'error', server: { host: '127.0.0.1', port: 5391, strictPort: false, hmr: false, watch: null }, optimizeDeps: { entries: ['dev/ui.html'] } });
+const server = await createServer({ root, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.PORT ?? 5391), strictPort: false, hmr: false, watch: null }, optimizeDeps: { entries: ['dev/ui.html'] } });
 await server.listen();
 const base = `${server.resolvedUrls.local[0]}dev/ui.html`;
 const browser = await playwright.chromium.launch();
@@ -115,6 +115,12 @@ const SCENES = [
   ['64-cup-won', 'veteran', seq(cup(2, 'won'), wait(300))],
   ['70-barn-find', 'veteran', seq(show('home'), tap('.tile', 3), wait(300))],
   ['71-barn-steps', 'veteran', seq(show('home'), tap('.tile', 3), wait(300), tap('.strip .btn.primary'), wait(300), tap('.strip .btn.primary'), wait(400))],
+  ['72-classics-unknown', 'veteran', seq(show('home'), tap('.tile', 3), wait(300), tap('.panel-left > .item'), wait(300), tap('[data-scroll] .item', 4), wait(300))],
+  ['73-classics-found', 'veteran', seq(show('home'), tap('.tile', 3), wait(300), tap('.panel-left > .item'), wait(300), tap('[data-scroll] .item', 2), wait(300))],
+  ['74-classics-sold', 'veteran', seq(show('home'), tap('.tile', 3), wait(300), tap('.panel-left > .item'), wait(300), tap('[data-scroll] .item', 3), wait(300))],
+  ['75-classic-story', 'veteran', seq(dev2(() => window.__dev.almostDone('silberfluh')), show('home'), tap('.tile', 3), wait(300), tap('.strip .btn.primary'), wait(500))],
+  ['76-classic-rival', 'veteran', seq(dev2(() => window.__dev.guest()), wait(300))],
+  ['77-classic-style', 'veteran', seq(dev2(() => { const d = window.__dev, p = d.profile(); d.setProfile({ ...p, active: p.cars.findIndex(c => c.carId === 'cindercrow') }); }), show('style'), wait(300))],
   ['36-credits', 'rich', seq(show('settings'), tap('.setactions .btn', 1))],
 ];
 

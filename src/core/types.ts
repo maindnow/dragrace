@@ -9,13 +9,20 @@ export const EIGHTH_MILE = 201.168;
 
 /** Asian tuner scene (hibana, kagero, yamori, kumotori, akatombo, amagumo) and American muscle (stormjaw, duskrider, gravelhorn, vexhammer) */
 export type CarId = 'hibana' | 'kagero' | 'yamori' | 'kumotori' | 'akatombo' | 'amagumo' | 'stormjaw' | 'duskrider' | 'gravelhorn' | 'vexhammer' | 'tsumuji' | 'oboro' | 'coldharrow' | 'slagrunner'
-  | 'gallowmane' | 'bramblefang' | 'nightrasp' | 'yoarashi' | 'tetsuarashi';
+  | 'gallowmane' | 'bramblefang' | 'nightrasp' | 'yoarashi' | 'tetsuarashi'
+  | 'cindercrow' | 'velvetthorn' | 'finnegale' | 'silberfluh' | 'gratvogel' | 'minazuki';
 export const CAR_IDS: CarId[] = ['hibana', 'stormjaw', 'tsumuji', 'kagero', 'coldharrow', 'duskrider', 'yamori', 'gravelhorn', 'oboro', 'akatombo', 'slagrunner', 'kumotori', 'vexhammer', 'amagumo',
-  'bramblefang', 'gallowmane', 'yoarashi', 'nightrasp', 'tetsuarashi'];
-export type CarScene = 'asia' | 'muscle';
+  'bramblefang', 'gallowmane', 'yoarashi', 'nightrasp', 'tetsuarashi',
+  'minazuki', 'cindercrow', 'velvetthorn', 'finnegale', 'gratvogel', 'silberfluh'];
+/** classic = the old cars that only turn up in barns */
+export type CarScene = 'asia' | 'muscle' | 'classic';
 /** closed-off streets in Swiss cities, one per career district */
-export type TrackId = 'zurich' | 'basel' | 'bern' | 'geneva' | 'lausanne';
-export const TRACK_IDS: TrackId[] = ['zurich', 'basel', 'bern', 'geneva', 'lausanne'];
+export type CityId = 'zurich' | 'basel' | 'bern' | 'geneva' | 'lausanne';
+/** tracks outside the cities, built in code for any distance (render/sites.ts); they open up after some races */
+export type SiteId = 'tunnel' | 'airfield';
+export type TrackId = CityId | SiteId;
+export const CITY_IDS: CityId[] = ['zurich', 'basel', 'bern', 'geneva', 'lausanne'], SITE_IDS: SiteId[] = ['tunnel', 'airfield'];
+export const TRACK_IDS: TrackId[] = [...CITY_IDS, ...SITE_IDS];
 /** rain = wet road; fog = damp road that still grips like a dry one; dawn = just before sunrise, dry */
 export type Weather = 'clear' | 'rain' | 'fog' | 'dawn';
 export const WEATHERS: Weather[] = ['clear', 'rain', 'fog', 'dawn'];
@@ -79,6 +86,10 @@ export interface CarSpec {
   id: CarId; brand: string; model: string; year: number; tagline: Record<Lang, string>;
   tier: 1 | 2 | 3 | 4 | 5; price: number; respect: number; // price in CHF, required respect level
   scene: CarScene;
+  /** never sold by the dealer and never staked; the price is only the base for restoration and sale */
+  barnOnly?: true;
+  /** two sentences shown when the restoration is done */
+  story?: Record<Lang, string>;
   massKg: number; drivetrain: 'FWD' | 'RWD' | 'AWD';
   engine: { label: string; cylinders: number; layout: 'I' | 'V' | 'R'; idle: number; redline: number; limiter: number;
             /** normalised torque curve, [rpm, Nm] */ curve: [number, number][]; turbo: boolean };
@@ -158,17 +169,20 @@ export interface Cup {
   /** the car as it was entered; et = its ideal time in these conditions */
   car: OwnedCar; et: number; fee: number; purse: number;
   round: number; state: 'open' | 'lost' | 'won';
+  /** 2 = entered since 1.5.0; older ones keep the cars their rivals had */
+  v?: 2;
 }
 export interface BarnFind { carId: CarId; price: number; seed: number }
 export interface Profile {
   version: 1; cash: number; respectXp: number; level: number; cars: OwnedCar[]; active: number;
   careerDone: string[];
   /** season 1 is the written career; later ones are measured against the best car at their start */
-  season: { n: number; et: number; wet: number; purse: number; /** ideal times over the other formats, missing in seasons begun before 1.4 */ by?: Bests }; challenges: Challenge[];
+  season: { n: number; et: number; wet: number; purse: number; /** ideal times over the other formats, missing in seasons begun before 1.4 */ by?: Bests; /** begun after the two tracks outside the cities were open: two races are driven there */ away?: true }; challenges: Challenge[];
   stats: { races: number; wins: number; perfectShifts: number; bestEt: number | null; earned: number; bests?: Bests };
   daily: { lastClaim: string | null; streak: number; challengeDone: string | null }; tutorialDone: boolean; settings: Settings;
   cup: Cup | null; cups: { entered: number; won: number };
   barn: BarnFind | null; /** race count when the last barn find turned up */ barnAt: number;
+  /** how many finds have turned up so far, and the classics taken home at least once (also if sold since) */ finds: number; found: CarId[];
   /** explanations already shown, and named rivals already met */
   seen: string[]; met: string[];
 }
@@ -210,5 +224,7 @@ export interface AudioApi {
   startEngine(lane: 0 | 1, voice: EngineVoice): void;
   stopEngines(): void;
   updateEngine(lane: 0 | 1, s: { rpm: number; throttle: number; slip: number; speed: number; nitro: boolean; boost: number; relDistance: number }): void;
+  /** reverb of a tunnel on engines and effects, 0 = open air .. 1 */
+  setEcho(k: number): void;
   suspend(): void; resume(): void;
 }

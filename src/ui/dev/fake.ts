@@ -3,12 +3,12 @@
  * URL: ?state=fresh|rich|veteran  &lang=de|en  &safe=40 (camera-hole inset on the left)
  */
 import { UI, type ActionResult, type UiHost } from '../index';
-import {
+import { CAR_SPECS, workshopCar,
   RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, makeOwnedCar, newProfile, selectCar, sellCar, setTune, tradeCar,
   buyBarn, joinCup, markSeen, raceCar, restoreCar, skipBarn,
   CAREER, careerSetup, declineChallenge, makeChallenge, quickRaces, xpForLevel,
 } from '../../sim';
-import type { MissionId, Profile, RaceFormat, RaceSetup, Weather } from '../../core/types';
+import type { CarId, MissionId, Profile, RaceFormat, RaceSetup, Weather } from '../../core/types';
 
 const q = new URLSearchParams(location.search);
 const lang = q.get('lang') === 'en' ? 'en' : 'de';
@@ -29,6 +29,8 @@ function richProfile(): Profile {
     rich.seen = ['info:cup'];
     rich.barn = { carId: 'oboro', price: 5200, seed: 24 };
     rich.barnAt = 24;
+    rich.finds = 3; rich.found = ['cindercrow', 'velvetthorn'];
+    rich.cars.push(makeOwnedCar('cindercrow', { engine: 1 }));
   } else rich.stats.races = 5;
   for (let i = 0; i < 3; i++) rich.challenges = [...rich.challenges, makeChallenge(rich, 20 + i)];
   return rich;
@@ -137,6 +139,15 @@ const api = {
     }
   },
   formatRace: (format: RaceFormat, weather: Weather = 'clear', mission?: MissionId, offer = 1) => host.startRace({ ...quickRaces(profile, 4, { format, weather })[offer].setup, ...(mission ? { mission } : {}) }),
+  /** the versus screen with somebody who drives a classic */
+  guest: () => {
+    for (let i = 0; i < 200; i++) for (const r of quickRaces(profile, i)) if (CAR_SPECS[r.setup.rival!.car.carId].barnOnly) return (ui as unknown as { ctx: { toVersus(s: RaceSetup, from: string): void } }).ctx.toVersus(r.setup, 'quick');
+  },
+  /** a classic from the barn with four of five steps done */
+  almostDone: (carId: CarId) => {
+    profile = buyBarn({ ...profile, cash: 1e6, cars: profile.cars.filter(c => !c.restore || !workshopCar(c)), barn: { carId, price: 1000, seed: 1 } }).profile;
+    for (let i = 0; i < 4; i++) { profile = restoreCar(profile, profile.cars.length - 1).profile; profile = { ...profile, stats: { ...profile.stats, races: profile.stats.races + 1 } }; }
+  },
   careerRace: (id: string, pinkSlip = false) => host.startRace(careerSetup(id, { pinkSlip })),
 };
 export type DevApi = typeof api;

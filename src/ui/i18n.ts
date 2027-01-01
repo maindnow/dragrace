@@ -12,6 +12,10 @@ const S = {
   'city.bern': ['Bern', 'Bern'],
   'city.geneva': ['Genf', 'Geneva'],
   'city.lausanne': ['Lausanne', 'Lausanne'],
+  'city.tunnel': ['Nebelfluh-Tunnel', 'Nebelfluh Tunnel'],
+  'at.tunnel': ['im', 'in the'],
+  'at.airfield': ['auf dem', 'at'],
+  'city.airfield': ['Flugplatz Hochmoos', 'Hochmoos Airfield'],
 
   'fmt.quarter': ['402 Meter', '402 metres'],
   'fmt.sprint': ['Sprint 201 m', 'Sprint 201 m'],
@@ -22,6 +26,8 @@ const S = {
   'info.roll': ['Kein Aufwärmen, kein Start aus dem Stand. Beide rollen mit 80 km/h zur Linie. Gang wählen, bis die Nadel im Grünen steht. Bei Grün Gas geben, nicht vorher.', 'No warm-up, no standing start. Both roll to the line at 80 km/h. Pick the gear that puts the needle in the green. Press the gas on green, not before.'],
   'info.handicap': ['Das langsamere Auto startet früher, genau um den Unterschied der Autos. Jede Spur hat ihre eigene Ampel. Wer besser fährt, gewinnt.', 'The slower car leaves earlier, by exactly the difference between the cars. Each lane has its own lights. The better driver wins.'],
   'info.kilometre': ['Mehr als doppelt so weit, mit längerer Übersetzung. Leistung zählt mehr als der Start. Teil dir das Nitro ein.', 'More than twice as far, with longer gearing. Power counts more than the launch. Save some nitro.'],
+  'info.tunnel': ['Start im Berg, Ziel kurz nach dem Portal. Regen und Nebel gibt es nur draussen. Bei Regen ist die Fahrbahn aber auch drinnen nass.', 'Start inside the mountain, finish just past the portal. Rain and fog stay outside. In the rain the road is wet inside, too.'],
+  'info.airfield': ['Die Piste in den Bergen gehört heute Nacht euch. Flutlicht, Hangars, viel Platz.', 'The runway in the mountains is yours tonight. Floodlights, hangars, lots of room.'],
   'wx.clear': ['Trocken', 'Dry'],
   'wx.rain': ['Regen', 'Rain'],
   'wx.fog': ['Nebel', 'Fog'],
@@ -71,6 +77,18 @@ const S = {
   'barn.skip': ['Stehen lassen', 'Leave it'],
   'barn.skipAsk': ['Das Auto ist dann weg. Irgendwann taucht ein anderes auf.', 'The car will be gone. Another one turns up some day.'],
   'barn.total': ['Alles zusammen {cash}, beim Händler {price}', '{cash} in total, {price} at the dealer'],
+  'barn.totalRare': ['Alles zusammen {cash}. Kein Händler hat so einen.', '{cash} in total. No dealer has one.'],
+  'barn.rare': ['Seltener Fund', 'Rare find'],
+  'barn.count': ['Scheunenfunde {n}/{all}', 'Barn finds {n}/{all}'],
+  'barn.unknown': ['Unentdeckt', 'Undiscovered'],
+  'barn.decade': ['{y}er-Jahre', '{y}s'],
+  'barn.gone': ['weg', 'gone'],
+  'barn.story': ['Geschichte', 'Story'],
+  'barn.newFind': ['Neuer Fund', 'New find'],
+  'barn.shop': ['In der Werkstatt', 'In the workshop'],
+  'barn.hint': ['Steht noch in irgendeiner Scheune.', 'Still in a barn somewhere.'],
+  'barn.hint2': ['Solche Autos hat kein Händler. Nach genug Rennen kommt ein Hinweis.', 'No dealer has cars like this. After enough races somebody gives you a hint.'],
+  'barn.sellAsk': ['{car} für {price} verkaufen? Kein Händler hat so einen. Erst wenn alle sechs gefunden sind, kann wieder einer auftauchen.', 'Sell {car} for {price}? No dealer has one. Only when all six have been found may another one turn up.'],
   'barn.engine': ['Motor', 'Engine'],
   'barn.chassis': ['Bremsen und Reifen', 'Brakes and tyres'],
   'barn.body': ['Karosserie', 'Body'],
@@ -133,9 +151,10 @@ const S = {
   'drive.AWD': ['Allrad', 'AWD'],
 
   'starter.title': ['Wähle dein erstes Auto', 'Pick your first car'],
-  'starter.hint': ['Du kannst später jedes Auto kaufen.', 'You can buy any car later.'],
+  'starter.hint': ['Die anderen kannst du später auch kaufen.', 'You can buy the others later.'],
   'starter.take': ['Dieses Auto nehmen', 'Take this car'],
   'scene.asia': ['Tuner aus Asien', 'Asian tuners'],
+  'scene.classic': ['Oldtimer', 'Classics'],
   'scene.muscle': ['Muscle Cars', 'Muscle cars'],
 
   'home.career': ['Karriere', 'Career'],
@@ -147,7 +166,7 @@ const S = {
   'home.finetune': ['Feintuning', 'Fine tuning'],
   'home.style': ['Styling', 'Styling'],
   'home.settings': ['Einstellungen', 'Settings'],
-  'home.next': ['Weiter in {city}', 'Next up: {city}'],
+  'home.next': ['Weiter {in}', 'Next up: {city}'],
   'home.allDone': ['Alle Strecken gewonnen', 'All races won'],
   'home.dare': ['1 fordert dich', '1 challenge'],
   'home.dares': ['{n} fordern dich', '{n} challenges'],
@@ -368,12 +387,12 @@ const S = {
   'res.behind': ['Rückstand {s} s', 'Lost by {s} s'],
   'res.total': ['Verdient', 'Earned'],
   'res.season': ['Titel geholt · Saison {n} beginnt', 'Title won · season {n} begins'],
-  'res.dare': ['Neue Herausforderung in {city}', 'New challenge in {city}'],
+  'res.dare': ['Neue Herausforderung {in}', 'New challenge {in}'],
   'res.respect': ['Ansehen', 'Respect'],
   'res.retry': ['Nochmal', 'Retry'],
   'res.share': ['Teilen', 'Share'],
-  'res.shareText': ['NEON 402: {et} s auf {m} m in {city} mit dem {car}.', 'NEON 402: {et} s over {m} m in {city} with the {car}.'],
-  'res.shareRoll': ['NEON 402: {et} s auf {m} m aus 80 km/h in {city} mit dem {car}.', 'NEON 402: {et} s over {m} m from 80 km/h in {city} with the {car}.'],
+  'res.shareText': ['NEON 402: {et} s auf {m} m {in} mit dem {car}.', 'NEON 402: {et} s over {m} m {in} with the {car}.'],
+  'res.shareRoll': ['NEON 402: {et} s auf {m} m aus 80 km/h {in} mit dem {car}.', 'NEON 402: {et} s over {m} m from 80 km/h {in} with the {car}.'],
   'pink.title': ['Fahrzeugausweis', 'Vehicle title'],
   'pink.won': ['Gewonnen!', 'You won it!'],
   'pink.text': ['Der {car} gehört jetzt dir.', 'The {car} is now yours.'],
@@ -445,6 +464,12 @@ export function t(key: Key, params?: Record<string, string | number>): string {
 export function trackName(id: string): string {
   const e = STRINGS[`city.${id}` as Key];
   return e ? e[lang === 'de' ? 0 : 1] : id.charAt(0).toUpperCase() + id.slice(1);
+}
+
+/** «in Zürich», «im Nebelfluh-Tunnel» */
+export function inTrack(id: string): string {
+  const e = STRINGS[`at.${id}` as Key], at = e ? e[lang === 'de' ? 0 : 1] : 'in';
+  return `${at} ${trackName(id)}`;
 }
 
 /** pick the current language from content objects that come from the sim */

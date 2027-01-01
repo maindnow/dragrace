@@ -3,7 +3,7 @@ import type { RaceResult, RaceSetup } from '../../core/types';
 import { CAR_SPECS, MISSIONS, UNLOCKS, careerRaces, formatChf, metres, raceCar } from '../../sim';
 import { h, setText } from '../dom';
 import { icon } from '../icons';
-import { t, tr, trackName, type Key } from '../i18n';
+import { inTrack, t, tr, trackName, type Key } from '../i18n';
 import { btn, raceLine, screen, todayIso, wallet, type Ctx, type ScreenFactory } from './common';
 
 const num = (v: number | null, digits: number, min = 0.001) => (v === null || !Number.isFinite(v) || Math.abs(v) < min ? '–' : v.toFixed(digits));
@@ -76,7 +76,7 @@ export const result: ScreenFactory = ctx => {
   const retry = () => { ctx.host.leaveRace(); ctx.startRace(setup); };
   const share = () => {
     const spec = car ? CAR_SPECS[car.carId] : null;
-    ctx.host.share(t(setup.format === 'roll' ? 'res.shareRoll' : 'res.shareText', { et: r.et.toFixed(3), m: metres(setup.format), city: trackName(setup.track), car: spec ? `${spec.brand} ${spec.model}` : '' }));
+    ctx.host.share(t(setup.format === 'roll' ? 'res.shareRoll' : 'res.shareText', { et: r.et.toFixed(3), m: metres(setup.format), in: inTrack(setup.track), car: spec ? `${spec.brand} ${spec.model}` : '' }));
   };
   // a lost pink slip or a finished daily race cannot simply be repeated
   const canRetry = !setup.pinkSlip && setup.mode !== 'cup' && !(setup.mode === 'challenge' && r.win) && !newSeason && !(setup.mode === 'daily' && r.win) && !!car && setup.bet <= ctx.profile().cash;
@@ -91,7 +91,7 @@ export const result: ScreenFactory = ctx => {
         r.personalBest ? h('span', { class: 'tag amber' }, t('res.pb')) : null,
         r.levelUp ? h('span', { class: 'tag blue' }, t('res.levelUp')) : null,
         newSeason ? h('span', { class: 'tag amber' }, t('res.season', { n: p.season.n })) : null,
-        fresh ? h('span', { class: 'tag blue' }, t('res.dare', { city: trackName(fresh.track) })) : null,
+        fresh ? h('span', { class: 'tag blue' }, t('res.dare', { in: inTrack(fresh.track) })) : null,
         find ? h('span', { class: 'tag blue' }, t('new.barn')) : null,
         news ? h('span', { class: 'tag blue' }, t(`new.${news}` as Key)) : null)),
     wallet(ctx),

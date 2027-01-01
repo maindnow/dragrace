@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CarId, Profile, RaceResult, RaceSetup } from '../../src/core/types';
 import {
   CAREER, CAR_SPECS, CHALLENGE_KINDS, MAX_CHALLENGES, RaceSim, advanceSeason, applyResult, autoTune, careerRaces, careerSetup, carPerf,
-  challengeBlocked, challengeSetup, buyCar, declineChallenge, fullUpgrades, makeChallenge, makeOwnedCar, migrateProfile, newProfile, newestSave, nextCareerRace, packSave, quickPurse, sellValue, settleStake,
+  challengeBlocked, challengeSetup, buyCar, declineChallenge, fullUpgrades, makeChallenge, makeOwnedCar, DEALER_CARS, migrateProfile, newProfile, newestSave, nextCareerRace, packSave, quickPurse, sellValue, settleStake,
 } from '../../src/sim';
 import { AVERAGE, maxed, winRate } from './people';
 import { input } from './helpers';
@@ -50,6 +50,22 @@ describe('seasons', () => {
       expect(races[24].purse).toBeGreaterThan(races[0].purse);
       p = { ...p, careerDone: [...p.careerDone, ...races.slice(0, 24).map(r => r.id)] };
     }
+  });
+  it('a season begun with both tracks open goes to the tunnel and the airfield once each; a running season stays where it is', () => {
+    const away = (p: Profile) => careerRaces(p).filter(r => r.track === 'tunnel' || r.track === 'airfield');
+    const few = champion('kumotori'), many = { ...few, stats: { ...few.stats, races: 30 } };
+    expect(away(advanceSeason({ ...few, stats: { ...few.stats, races: 3 } }))).toHaveLength(0);
+    let p = advanceSeason(many);
+    for (let n = 2; n <= 12; n++) {
+      const l = away(p);
+      expect(l.map(r => r.track).sort(), `season ${n}`).toEqual(['airfield', 'tunnel']);
+      expect(l.every(r => !r.boss)).toBe(true);
+      expect(careerRaces(migrateProfile(JSON.parse(JSON.stringify(p)))!).map(r => r.track)).toEqual(careerRaces(p).map(r => r.track));
+      p = advanceSeason({ ...p, careerDone: [...p.careerDone, ...careerRaces(p).map(r => r.id)] });
+    }
+    const { away: _, ...old } = p.season, before = careerRaces(p), kept = careerRaces({ ...p, season: old });
+    expect(away({ ...p, season: old })).toHaveLength(0);
+    kept.forEach((r, i) => { expect(r).toMatchObject({ id: before[i].id, format: before[i].format, weather: before[i].weather, purse: before[i].purse }); });
   });
   it('a fully tuned player still meets many different cars, race builds stay with their owners', () => {
     const p = advanceSeason(champion('kumotori')), races = careerRaces(p);
@@ -192,7 +208,7 @@ describe('challenges', () => {
 });
 
 it('every car can be bought from the first level on, the price is the only limit', () => {
-  for (const id of Object.keys(CAR_SPECS) as CarId[]) {
+  for (const id of DEALER_CARS) {
     const p = { ...newProfile(), cash: CAR_SPECS[id].price };
     expect(buyCar(p, id).ok).toBe(true);
   }

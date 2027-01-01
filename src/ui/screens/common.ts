@@ -14,6 +14,8 @@ export interface Memory {
   result?: { result: RaceResult; setup: RaceSetup };
   rival: { reaction: number | null; sixty: number | null; eighth: number | null; quarter: number | null; trap: number | null /* km/h */ };
   dealerTab?: 'asia' | 'muscle' | 'barn';
+  /** barn tab: the car picked in the collection; empty = the car that stands in the barn or the workshop right now */
+  barnCar?: string;
   dealerCar?: string;
   starter?: string;
   upgrade?: string;

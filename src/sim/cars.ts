@@ -1,3 +1,4 @@
+import { CAR_IDS } from '../core/types';
 import type { CarId, CarSpec } from '../core/types';
 
 /** Fictional cars loosely based on real archetypes. Torque curves are full-boost values. */
@@ -154,6 +155,82 @@ export const CAR_SPECS: Record<CarId, CarSpec> = {
       curve: [[850, 310], [2200, 590], [3200, 735], [4200, 768], [5200, 752], [6000, 706], [6700, 632], [7300, 548]] },
     gears: [3.4, 2.28, 1.74, 1.41, 1.18, 1.0], finalDrive: 4.3, wheelRadius: 0.35, cdA: 0.68, wheelbase: 2.78, cgHeight: 0.47, frontWeight: 0.53,
   },
+  /* ── classics: only as barn finds. Four speeds and an overdrive, so that there are as many shifts as in the others ── */
+  minazuki: {
+    id: 'minazuki', brand: 'Shirokaze', model: 'Minazuki', year: 1967, tier: 1, price: 11500, respect: 1, scene: 'classic', barnOnly: true,
+    tagline: { de: '720 Kilo. Der Beifahrer zählt doppelt.', en: '720 kilos. The passenger counts twice.' },
+    story: {
+      de: 'Eine Lehrerin aus Chur fuhr damit jeden Tag zur Schule, auch im Februar. Als das Schulhaus schloss, schob sie ihn in den Heustall und behielt den Schlüssel 31 Jahre lang.',
+      en: 'A teacher from Chur drove it to school every day, February included. When the school closed she pushed it into the hay barn and kept the key for 31 years.',
+    },
+    massKg: 720, drivetrain: 'RWD',
+    engine: { label: '1.6 L Twin-Carburettor I4', cylinders: 4, layout: 'I', idle: 950, redline: 7600, limiter: 7900, turbo: false,
+      curve: [[950, 92], [2000, 125], [3000, 141], [4000, 152], [5000, 159], [5800, 160], [6600, 153], [7300, 141], [7900, 121]] },
+    gears: [3.3, 2.05, 1.5, 1.2, 1.0], finalDrive: 5.1, wheelRadius: 0.30, cdA: 0.56, wheelbase: 2.18, cgHeight: 0.46, frontWeight: 0.53,
+  },
+  cindercrow: {
+    id: 'cindercrow', brand: 'Ironvale', model: 'Cindercrow', year: 1932, tier: 1, price: 15000, respect: 2, scene: 'classic', barnOnly: true,
+    tagline: { de: 'Kotflügel? Haben wir weggelassen.', en: 'Mudguards? We left them out.' },
+    story: {
+      de: 'Zwei Brüder aus Olten sägten 1958 das Dach ab und schweissten es acht Zentimeter tiefer wieder an. Dann stritten sie sich um die Farbe, und der Wagen blieb in der Grundierung stehen.',
+      en: 'In 1958 two brothers from Olten cut the roof off and welded it back on eight centimetres lower. Then they argued about the colour, and the car stayed in primer.',
+    },
+    massKg: 1020, drivetrain: 'RWD',
+    engine: { label: '4.3 L Side-Valve V8', cylinders: 8, layout: 'V', idle: 700, redline: 5200, limiter: 5600, turbo: false,
+      curve: [[700, 235], [1500, 311], [2200, 347], [3000, 354], [3800, 333], [4500, 297], [5100, 253], [5600, 207]] },
+    gears: [3.1, 2.15, 1.6, 1.24, 1.0], finalDrive: 4.3, wheelRadius: 0.36, cdA: 0.94, wheelbase: 2.69, cgHeight: 0.55, frontWeight: 0.5,
+  },
+  velvetthorn: {
+    id: 'velvetthorn', brand: 'Dunmarrow', model: 'Velvetthorn', year: 1950, tier: 2, price: 22000, respect: 3, scene: 'classic', barnOnly: true,
+    tagline: { de: 'Liegt tief, flüstert, beisst.', en: 'Sits low, whispers, bites.' },
+    story: {
+      de: 'Ein Kinobesitzer aus Biel holte damit jeden Freitag die Filmrollen vom Bahnhof. Im Kofferraum lag noch das Programm der letzten Vorstellung.',
+      en: 'A cinema owner from Biel used it to fetch the film reels from the station every Friday. The programme of the last show was still in the boot.',
+    },
+    massKg: 1620, drivetrain: 'RWD',
+    engine: { label: '5.4 L Supercharged V8', cylinders: 8, layout: 'V', idle: 700, redline: 5400, limiter: 5800, turbo: false,
+      curve: [[700, 396], [1500, 514], [2300, 578], [3000, 596], [3800, 574], [4500, 523], [5200, 451], [5800, 366]] },
+    gears: [3.15, 2.2, 1.64, 1.27, 1.0], finalDrive: 4.1, wheelRadius: 0.35, cdA: 0.86, wheelbase: 2.9, cgHeight: 0.53, frontWeight: 0.56,
+  },
+  finnegale: {
+    id: 'finnegale', brand: 'Ironvale', model: 'Finnegale', year: 1957, tier: 3, price: 33000, respect: 4, scene: 'classic', barnOnly: true,
+    tagline: { de: 'Die Heckflossen kommen eine Minute nach dir an.', en: 'The tail fins arrive a minute after you.' },
+    story: {
+      de: 'Ein Hotelier aus Locarno liess darin seine Stammgäste vom Schiffsteg abholen. Nach dem Umbau der Hotelgarage passte er nicht mehr hinein, es fehlten elf Zentimeter.',
+      en: 'A hotel owner from Locarno had his regulars picked up from the pier in it. After the hotel garage was rebuilt it no longer fitted, by eleven centimetres.',
+    },
+    massKg: 1880, drivetrain: 'RWD',
+    engine: { label: '6.4 L Twin Four-Barrel V8', cylinders: 8, layout: 'V', idle: 700, redline: 5600, limiter: 6000, turbo: false,
+      curve: [[700, 452], [1600, 614], [2400, 688], [3200, 712], [4000, 688], [4800, 630], [5400, 562], [6000, 467]] },
+    gears: [3.1, 2.15, 1.6, 1.25, 1.0], finalDrive: 4.0, wheelRadius: 0.36, cdA: 0.92, wheelbase: 3.05, cgHeight: 0.55, frontWeight: 0.55,
+  },
+  gratvogel: {
+    id: 'gratvogel', brand: 'Firnhart', model: 'Gratvogel', year: 1962, tier: 3, price: 47000, respect: 5, scene: 'classic', barnOnly: true,
+    tagline: { de: 'Ein Schweizer GT. Pünktlich bei 6000 Touren.', en: 'A Swiss GT. Punctual at 6000 rpm.' },
+    story: {
+      de: 'Firnhart baute davon neun Stück, acht stehen im Werksbuch. Dieser ist der neunte, und niemand wollte sagen, warum.',
+      en: 'Firnhart built nine of them, eight are in the factory ledger. This is the ninth, and nobody would say why.',
+    },
+    massKg: 1120, drivetrain: 'RWD',
+    engine: { label: '4.0 L Triple-Carburettor I6', cylinders: 6, layout: 'I', idle: 850, redline: 6800, limiter: 7100, turbo: false,
+      curve: [[850, 265], [2000, 365], [3000, 418], [4000, 446], [4800, 446], [5600, 422], [6400, 378], [7100, 320]] },
+    gears: [3.1, 2.1, 1.55, 1.22, 1.0], finalDrive: 4.3, wheelRadius: 0.33, cdA: 0.62, wheelbase: 2.45, cgHeight: 0.47, frontWeight: 0.51,
+  },
+  silberfluh: {
+    id: 'silberfluh', brand: 'Firnhart', model: 'Silberfluh', year: 1938, tier: 4, price: 72000, respect: 7, scene: 'classic', barnOnly: true,
+    tagline: { de: 'Acht Zylinder in einer Reihe. Anstehen können sie.', en: 'Eight cylinders in a row. They know how to queue.' },
+    story: {
+      de: 'Der Wagen sollte 1938 einen Rekord am Klausenpass fahren, doch am Morgen lag Schnee. Er kam in eine Scheune im Schächental, und dort vergass ihn sogar das Werk.',
+      en: 'In 1938 it was meant to set a record on the Klausen Pass, but there was snow that morning. It went into a barn in the Schächental, and even the factory forgot it there.',
+    },
+    massKg: 1340, drivetrain: 'RWD',
+    engine: { label: '4.5 L Supercharged I8', cylinders: 8, layout: 'I', idle: 750, redline: 5800, limiter: 6100, turbo: false,
+      curve: [[750, 420], [1800, 620], [2600, 712], [3400, 748], [4200, 728], [4900, 680], [5500, 615], [6100, 520]] },
+    gears: [3.0, 2.0, 1.48, 1.18, 1.0], finalDrive: 3.9, wheelRadius: 0.36, cdA: 0.64, wheelbase: 2.95, cgHeight: 0.51, frontWeight: 0.52,
+  },
 };
 
+/** what the dealer has, and what is left for the barns */
+export const DEALER_CARS: CarId[] = CAR_IDS.filter(id => !CAR_SPECS[id].barnOnly);
+export const CLASSICS: CarId[] = CAR_IDS.filter(id => CAR_SPECS[id].barnOnly);
 export const STARTER_CARS: CarId[] = ['hibana', 'stormjaw'];

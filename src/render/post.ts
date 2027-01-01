@@ -51,8 +51,9 @@ export class Post {
         vec3 N=normalize(cross(abs(a.z)<abs(b.z)?a:b, abs(c.z)<abs(d.z)?c:d));
         // one spiral of 32 samples shared by 2x2 pixels, 8 each; the four taps in the composite average exactly such a block, nothing of the pattern is left
         float ph=mod(g.x,2.)+2.*mod(g.y,2.), R=.55, o=0.; vec2 sc=R/(uProj.xy*-P.z)*.5;
+        // .30: what rises less than 17 degrees above the surface does not count. A hollow panel would shade itself and a thin number plate would be printed 32 times around its place
         for(int i=0;i<8;i++){ float n=float(i)*4.+ph, r=(n+.5)/32., t=n*2.39996; vec2 u=q+vec2(cos(t),sin(t))*sc*r; vec3 v=vp(u)-P; float l2=dot(v,v);
-          o+=max(dot(v,N)-.012-.0016*-P.z,0.)/(l2+.012)*max(0.,1.-l2/(R*R)); }
+          o+=max(dot(v,N)-.012-.0016*-P.z-.30*sqrt(l2),0.)/(l2+.018)*max(0.,1.-l2/(R*R)); }
         float k=clamp(1.-o*.42*R*1.6,0.,1.); gl_FragColor=vec4(mix(k,1.,smoothstep(25.,45.,-P.z))); }`, this.uAO, {}, 'ssao');
     const down = /* glsl */`
       uniform sampler2D t; uniform vec2 uPx; varying vec2 vU;

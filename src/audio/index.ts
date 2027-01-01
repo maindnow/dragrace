@@ -54,6 +54,9 @@ export class GameAudio implements AudioApi {
 
   private musicVol!: GainNode;
   private sfxVol!: GainNode;
+  private pre!: GainNode;
+  private echo: GainNode | null = null;
+  private echoLevel = 0;
   private duck!: GainNode;
   private musicLevel = 0.7;
   private sfxLevel = 1;
@@ -91,6 +94,34 @@ export class GameAudio implements AudioApi {
       this.ready = this.load();
     }
     return this.ready;
+  }
+
+  /** one convolver for all effects together; it is built when a tunnel race is loaded and sleeps while nothing is sent */
+  setEcho(k: number): void {
+    this.echoLevel = k;
+    const c = this.ctx;
+    if (!c || !this.pre || (!k && !this.echo)) return;
+    if (!this.echo) {
+      const rate = c.sampleRate, n = Math.floor(rate * 1.1), ir = c.createBuffer(2, n, rate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch);
+        let low = 0, seed = 7 + ch * 31;
+        for (let i = 0; i < n; i++) {
+          seed = (seed * 16807) % 2147483647;
+          const t = i / n, damp = 0.5 - 0.38 * t; // tiles swallow the highs first
+          low += ((seed / 1073741823.5 - 1) - low) * damp;
+          d[i] = low * Math.exp(-5.2 * t) * Math.min(1, i / (rate * 0.012));
+        }
+        // the first echoes of walls and vault
+        for (const [ms, g] of [[23, 1.6], [37, -1.2], [52, 0.9], [71, -0.7]]) { const at = Math.floor((ms + ch * 3) * rate / 1000); for (let i = 0; i < 24; i++) d[at + i] += g * Math.sin((Math.PI * i) / 24); }
+      }
+      const conv = c.createConvolver();
+      conv.buffer = ir;
+      this.echo = c.createGain();
+      this.echo.gain.value = 0;
+      this.sfxVol.connect(this.echo).connect(conv).connect(this.pre);
+    }
+    this.echo.gain.setTargetAtTime(1.1 * k, c.currentTime, 0.08);
   }
 
   suspend(): void {
@@ -140,6 +171,8 @@ export class GameAudio implements AudioApi {
     this.duck = c.createGain();
     this.duck.connect(this.musicVol).connect(pre);
     this.sfxVol.connect(pre);
+    this.pre = pre;
+    if (this.echoLevel > 0) this.setEcho(this.echoLevel);
     this.musicVol.gain.value = this.curve(this.musicLevel);
     this.sfxVol.gain.value = this.curve(this.sfxLevel);
   }

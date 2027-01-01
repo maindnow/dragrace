@@ -90,6 +90,14 @@ export function smokeTexture(): THREE.Texture {
   return tex(d, n, n, false);
 }
 
+/** raised lettering of the tyre side wall, one third of the circumference */
+let tyreTx: THREE.Texture | null = null;
+export function tyreTexture(): THREE.Texture {
+  if (tyreTx) return tyreTx; const { c, x } = canvas2d(1024, 64); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 64); x.fillStyle = '#fff'; x.textBaseline = 'middle';
+  x.font = 'italic 900 58px "Arial Narrow",Roboto,Arial,sans-serif'; x.fillText('NEON 402', 40, 35); x.font = '700 30px Roboto,Arial,sans-serif'; x.fillText('245/40 ZR18  97Y', 470, 22); x.font = '700 20px Roboto,Arial,sans-serif'; x.fillText('SEMI SLICK · MADE IN ZÜRICH', 470, 50);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return (tyreTx = t);
+}
+
 /* ───────────────────────── vinyls ───────────────────────── */
 export const VINYL_L = 4.8, VINYL_H = 1.5, VINYL_W = 2.0;     // metres covered by the side / top fields
 export function canvas2d(w: number, h: number, read = false): { c: HTMLCanvasElement; x: CanvasRenderingContext2D } {

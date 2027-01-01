@@ -79,7 +79,7 @@ def city_bvh(name):
     return BVHTree.FromPolygons(np.concatenate(P).tolist(), np.concatenate(F).tolist())
 def visible(P, H, bvh, eyes=EYES):
     """per vertex: seen from at least one eye, past the terrain and past the buildings"""
-    from mathutils import Vector
+    if bvh is not None: from mathutils import Vector
     ok = np.zeros(len(P), bool); T = 1 - np.linspace(1, 0, 90)[:-1] ** 1.3; T = T[T > .3]
     for e in eyes:
         e = np.array(e, float); idx = np.nonzero(~ok)[0]; idx = idx[P[idx, 1] > -.4]; clear = np.ones(len(idx), bool); d = P[idx] - e
@@ -112,7 +112,7 @@ def villages(c, H, flow, R, bvh):
     L = np.array(L); y = sample(H, L[:, 0], L[:, 1]) + 5; P = np.stack([L[:, 0], y, L[:, 1]], 1); ok = visible(P, H, bvh, EYES[::3]) & (y > 6) & (P[:, 2] < 3100); return P[ok], L[ok, 2], L[ok, 3].astype(int)
 
 def main(name):
-    t = time.time(); c = CITY[name]; H, flow = heightfield(c, name); print(name, 'height %.0f..%.0f m' % (H.min(), H.max()), '%.0fs' % (time.time() - t)); bvh = city_bvh(name); m = np.array(c['moon']); m = m / np.linalg.norm(m)
+    t = time.time(); c = CITY[name]; H, flow = heightfield(c, name); print(name, 'height %.0f..%.0f m' % (H.min(), H.max()), '%.0fs' % (time.time() - t)); bvh = None if c.get('open') else city_bvh(name); m = np.array(c['moon']); m = m / np.linalg.norm(m)
     ao = E.ambient(H, CELL); parts = []; allV = []; allT = []; off = 0; seen = None
     for lod, rings in (('hi', RINGS), ('lo', LOW)):
         V, T = clipmap(H, rings); full = len(T); b_ = bvh if lod == 'hi' else None; Ho = minimum_filter(H, 5 if lod == 'hi' else 17)     # a coarse mesh cuts the crests off: test against the lowest it can be, or gaps open behind saddles

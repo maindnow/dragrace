@@ -1,7 +1,6 @@
 /** NEON 402 renderer. `View` implements the shared contract in core/types.ts. */
 import * as THREE from 'three';
-import type { SceneId } from './drafts';
-import { QUARTER_MILE, type CarState, type CarVisual, type GarageFocus, type Quality, type RaceCam, type RaceEvent, type RacePhase, type RaceSnapshot, type ViewApi, type ViewStats, type Weather } from '../core/types';
+import { QUARTER_MILE, type CarState, type CarVisual, type GarageFocus, type Quality, type RaceCam, type RaceEvent, type RacePhase, type RaceSnapshot, type ViewApi, type ViewStats, type Weather, type TrackId } from '../core/types';
 import { Assets } from './assets';
 import { KeyShadow, PlanarReflection } from './bakes';
 import { GarageCam, RaceCams } from './cameras';
@@ -28,7 +27,7 @@ export class View implements ViewApi {
   private cars: [CarRig | null, CarRig | null] = [null, null]; private fx: [CarFx | null, CarFx | null] = [null, null];
   private gcam = new GarageCam(); private rcam = new RaceCams(); private smoke!: Smoke; private sparks!: Sparks; private rain: Rain | null = null; private glares!: Glares; private extras!: Extras;
   private pmrem!: THREE.PMREMGenerator; private envRT: THREE.WebGLRenderTarget | null = null; private baseRT: THREE.WebGLRenderTarget | null = null;
-  private mb = true; private busy = 0; private lost = false; private seq = 0; private last: { g?: [CarVisual, GarageFocus]; r?: [SceneId, Weather, CarVisual, CarVisual | null, number] } = {};
+  private mb = true; private busy = 0; private lost = false; private seq = 0; private last: { g?: [CarVisual, GarageFocus]; r?: [TrackId, Weather, CarVisual, CarVisual | null, number] } = {};
   private phase: RacePhase = 'stage'; private prevVP = new THREE.Matrix4(); private vp = new THREE.Matrix4(); private prevCar = [new THREE.Vector3(), new THREE.Vector3()]; private hasPrev = false; private flash = 0; private fade = 1;
   private smokeAcc = [0, 0]; private tmp = new THREE.Vector3(); private center = new THREE.Vector3(); private camVel = new THREE.Vector3(); private camPrev = new THREE.Vector3(); private info = { calls: 0, tris: 0 }; private cssW = 0; private cssH = 0; private dt = 1 / 60; private garageKey = '';
 
@@ -57,7 +56,7 @@ export class View implements ViewApi {
     this.refl?.dispose(); this.refl = p.reflection > 0 && on('reflection') ? new PlanarReflection(this.renderer, iw * p.reflection, ih * p.reflection, !!this.renderer.getContext().getExtension('EXT_color_buffer_float')) : null; this.hasPrev = false;
   }
   private applyPreset() {
-    this.preset = PRESETS[this.ad.level]; this.shadow?.dispose(); this.shadow = new KeyShadow(this.renderer, this.preset.shadow); this.shadow.render(this.scene, this.center.set(0, -99, 0), 1); G.uShP.value.z = on('shadow') ? 1 : 0; this.cssW = 0; this.ensureSize();
+    this.preset = PRESETS[this.ad.level]; G.uSurf.value.x = this.ad.level === 'low' ? 0 : this.ad.level === 'medium' ? 0.7 : 1; this.shadow?.dispose(); this.shadow = new KeyShadow(this.renderer, this.preset.shadow); this.shadow.render(this.scene, this.center.set(0, -99, 0), 1); G.uShP.value.z = on('shadow') ? 1 : 0; this.cssW = 0; this.ensureSize();
   }
   setQuality(q: Quality): void {
     const old = this.ad.level; this.ad.set(q); if (!this.tex) return; if (this.ad.level !== old) { this.applyPreset(); void this.restore(); } else { this.cssW = 0; this.ensureSize(); }
@@ -99,20 +98,20 @@ export class View implements ViewApi {
     } finally { this.busy--; }
   }
   private look(l: Garage['look']) { return on('grade') ? l : { ...l, contrast: 1, saturation: 1, lift: new THREE.Vector3(), gain: new THREE.Vector3(1, 1, 1), shadowTint: new THREE.Vector3(), highTint: new THREE.Vector3(1, 1, 1), vignette: 0, grain: 0 }; }
-  private poseGarage() { const c = this.cars[0]; if (!c) return; c.group.position.set(0, 0, 0); c.headOn = 0.35; c.setDriver(false); c.update(0, null, 0); c.lights(0, false, 0); c.publish(); }
+  private poseGarage() { const c = this.cars[0]; if (!c) return; c.group.position.set(0, 0, 0); c.headOn = 0.35; c.cool(); c.setDriver(false); c.update(0, null, 0); c.lights(0, false, 0); c.publish(); }
   /** area covered by menus in CSS px */
   setInsets(left: number, bottom: number): void { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.gcam.insets(Math.min(0.6, left / w), Math.min(0.5, bottom / h)); this.rcam.insets(Math.min(0.6, left / w)); }
   orbit(dx: number, dy: number, zoom: number): void { this.gcam.orbit(dx, dy, zoom); }
 
-  setupRace(track: SceneId, weather: Weather, player: CarVisual, rival: CarVisual | null, distance: number): Promise<void> { this.last = { r: [track, weather, player, rival, distance] }; return this.turn(() => this.buildRace(track, weather, player, rival, distance)); }
-  private async buildRace(track: SceneId, weather: Weather, player: CarVisual, rival: CarVisual | null, distance: number): Promise<void> {
+  setupRace(track: TrackId, weather: Weather, player: CarVisual, rival: CarVisual | null, distance: number): Promise<void> { this.last = { r: [track, weather, player, rival, distance] }; return this.turn(() => this.buildRace(track, weather, player, rival, distance)); }
+  private async buildRace(track: TrackId, weather: Weather, player: CarVisual, rival: CarVisual | null, distance: number): Promise<void> {
     this.busy++;
     try {
       if (this.ad.commit()) this.stale = true; const same = !this.stale && this.mode === 'race' && this.track?.id === track && this.track.weather === weather && this.track.distance === distance;
       if (!same) {
         await this.clearStage((p) => /fx\/|textures\/road|signs\//.test(p)); const t = new Track(this.assets, this.renderer, track, weather, this.preset, this.tex.noise, distance); this.track = t; this.scene.add(t.group);
         await Promise.all([t.build(() => undefined), this.car(0, player), this.car(1, rival)]); this.camera.far = t.far; this.scene.updateMatrixWorld(true); t.bake(this.scene); await this.rebuildEnv(track, new THREE.Vector3(0, 1.4, t.probeZ), t.far); G.uEnvP.value.y = t.mood.spec ?? 1; G.uEnvP.value.z = t.mood.fill ?? 1; t.reveal();
-        if (t.wet && on('particles')) { this.rain = new Rain(this.preset.rain); this.scene.add(this.rain.mesh); } await this.extras.enter(this.scene, t, this.preset, this.camera);
+        if (t.wet && on('particles')) { this.rain = new Rain(this.preset.rain, t.roof); this.scene.add(this.rain.mesh); } await this.extras.enter(this.scene, t, this.preset, this.camera);
       } else { await Promise.all([this.car(0, player), this.car(1, rival)]); this.track!.gantry.reset(); this.track!.tree.reset(); }
       this.assets.releaseCars([player.carId, ...(rival ? [rival.carId] : [])]); this.post.applyLook(this.look(this.track!.look)); this.rcam.finish = distance; this.rcam.reset(); G.uFill.value = 1; this.extras.reset(); this.smoke.clear(); this.sparks.clear(); this.phase = 'stage'; this.hasPrev = false; this.track!.cheer = 0.45;
       for (const c of this.cars) if (c) { c.headOn = 1; c.setDriver(true); } this.mode = 'race'; if (!same) await this.warm();
@@ -130,7 +129,7 @@ export class View implements ViewApi {
   }
 
   /** the cars jump back to the start line: no motion blur across the jump, no old smoke */
-  restage(): void { this.hasPrev = false; this.smoke.clear(); this.sparks.clear(); this.extras.reset(); this.flash = 0; }
+  restage(): void { this.hasPrev = false; this.smoke.clear(); this.sparks.clear(); this.extras.reset(); this.flash = 0; G.uWind.value.set(0, 0); for (const c of this.cars) c?.cool(); }
 
   /* ───────── race input ───────── */
   setRaceCam(cam: RaceCam): void { this.rcam.set(cam); }
@@ -160,7 +159,7 @@ export class View implements ViewApi {
   step(dt: number, snap: RaceSnapshot | null): void {
     this.dt = Math.max(dt, 1e-4); G.uTime.value = (G.uTime.value + dt) % 3600; this.post.u.uTime.value = G.uTime.value % 64; const cam = this.camera, U = this.post.u; this.glares.begin();
     if (this.mode === 'garage') {
-      G.uFill.value = 1;
+      G.uFill.value = 1; G.uSurf.value.y = 0;
       const c = this.cars[0]; if (c) { c.update(dt, null, 0); c.lights(0, false, 0); c.publish(); this.fx[0]?.update(dt, false, G.uHead.value[0], 0); this.gcam.update(dt, cam, c.dim); }
       U.uAOI.value = 0.8; U.uMB.value = 0; U.uCA.value = 0; U.uFlash.value.set(0, 0, 0); U.uHeat.value.w = 0;
     } else if (this.mode === 'race' && snap && this.track) {
@@ -173,7 +172,7 @@ export class View implements ViewApi {
         c.setWheelLod(Math.abs(c.group.position.z - cam.position.z) > 13);
         this.emit(c, s, i, snap.phase, dt); this.glare(c, braking);
       }
-      this.rcam.update(dt, cam, this.shift(me), S[1] && this.cars[1] ? this.shift2(S[1]) : null, snap.phase, this.cars[0]!.dim); const z = this.cars[0]!.group.position.z; T.updateKey(-LANE_X, z); T.updateLamps(cam.position.z); T.cullReflection(cam.position.z); T.update(dt, green); this.extras.update(dt, this.cars, S, snap.phase, cam.position.z);
+      G.uSurf.value.y = me.speed; G.uWind.value.x += dt * Math.min(me.speed * 0.1, 3); G.uWind.value.y = (G.uWind.value.y + dt * 0.02 * Math.min(me.speed * 0.6, 24)) % 1; this.rcam.update(dt, cam, this.shift(me), S[1] && this.cars[1] ? this.shift2(S[1]) : null, snap.phase, this.cars[0]!.dim); const z = this.cars[0]!.group.position.z; T.updateKey(-LANE_X, z); T.updateLamps(cam.position.z); T.cullReflection(cam.position.z); T.cullOutside(cam); T.update(dt, green); this.extras.update(dt, this.cars, S, snap.phase, cam.position.z);
       const hero = this.rcam.heroCam; G.uFill.value += ((hero ? 4.5 : 1) - G.uFill.value) * Math.min(1, dt * 6); for (const c of this.cars) if (c) c.headOn += ((hero ? 0.3 : 1) - c.headOn) * Math.min(1, dt * 6);
       const nit = this.rcam.nitroPush; this.flash *= Math.exp(-dt * 6); U.uCA.value = nit * 0.016 + Math.min(1, me.speed / 90) * 0.004; U.uFlash.value.set(0.03, 0.07, 0.20).multiplyScalar(nit * 0.12 + this.flash * 0.3); U.uHeat.value.w = 0;
       const c0 = this.cars[0]!; if (me.throttle > 0.3 || me.nitroActive) { const n = c0.nodes.exhaust_R; this.tmp.set(c0.group.position.x + (n.x + c0.nodes.exhaust_L.x) / 2, 0.55, c0.group.position.z + n.z + 0.4).project(cam); if (this.tmp.z < 1) U.uHeat.value.set(this.tmp.x * 0.5 + 0.5, this.tmp.y * 0.5 + 0.5, 0.16, 0.7 + nit); }

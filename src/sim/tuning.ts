@@ -81,6 +81,8 @@ const CAR_GRIP: Record<CarId, [number, number]> = {
   gravelhorn: [1.45, 1.02], akatombo: [1.52, 1.04], kumotori: [1.06, 1.056], vexhammer: [1.74, 1.335], amagumo: [1.62, 1.0],
   tsumuji: [1.06, 1.0], coldharrow: [1.14, 1.01], oboro: [1.02, 1.02], slagrunner: [1.42, 1.05],
   bramblefang: [1.12, 1.03], gallowmane: [1.363, 1.03], yoarashi: [1.04, 1.03], nightrasp: [1.5, 1.2], tetsuarashi: [1.45, 1.04],
+  // narrow cross-ply tyres, but little weight to move
+  minazuki: [1.05, 1.04], cindercrow: [1.0, 1.02], velvetthorn: [1.14, 1.05], finnegale: [1.34, 1.06], gratvogel: [1.3, 1.05], silberfluh: [1.5, 1.2],
 };
 const NITRO_TORQUE = [0, 0.1, 0.15, 0.2, 0.26, 0.32];
 const NITRO_SECONDS = [0, 2.5, 3, 3.5, 4, 4.5];

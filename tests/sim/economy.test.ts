@@ -1,10 +1,10 @@
 /** Three kinds of player from the first race on: when they change cars, what they earn, and whether the extras break the economy. */
 import { describe, expect, it, vi } from 'vitest';
 import {
-  CAR_SPECS, applyResult, autoTune, buyBarn, buyCar, buyUpgrade, careerRaces, careerSetup, carPerf, cupOffer, cupOpen, cupSetup, joinCup, missionOffers, newProfile,
+  CAR_SPECS, DEALER_CARS, applyResult, autoTune, buyBarn, buyCar, buyUpgrade, careerRaces, careerSetup, carPerf, cupOffer, cupOpen, cupSetup, joinCup, missionOffers, newProfile,
   nextCareerRace, quickRaces, restoreCar, setTune, tradeCar, upgradePrice, workshopCar,
 } from '../../src/sim';
-import { CAR_IDS, UPGRADE_IDS } from '../../src/core/types';
+import { UPGRADE_IDS } from '../../src/core/types';
 import type { CarId, MissionId, Profile, RaceSetup } from '../../src/core/types';
 import { PEOPLE, drive, type Person } from './people';
 
@@ -25,7 +25,7 @@ function parts(p: Profile, stage: number): Profile {
 /** buys the quickest thing the money allows, a new car if it is clearly quicker */
 function shop(p: Profile): Profile {
   const keep = parts(p, 2), now = et(keep);
-  const cars = CAR_IDS.map(id => tradeCar(p, id)).filter(o => o.ok).map(o => parts(o.profile, 2)).sort((a, b) => et(a) - et(b))[0];
+  const cars = DEALER_CARS.map(id => tradeCar(p, id)).filter(o => o.ok).map(o => parts(o.profile, 2)).sort((a, b) => et(a) - et(b))[0];
   return cars && et(cars) < now - 0.15 ? cars : keep;
 }
 

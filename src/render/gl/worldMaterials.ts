@@ -274,6 +274,13 @@ export function stdMaterial(o: StdOpts, attrs: Record<string, number>) {
   const b = o.base ?? new THREE.Vector3(1, 1, 1);
   return mat({ name: o.name ?? 'std', vs: STD_VS, fs: STD_FS, side: o.two || o.cut ? THREE.DoubleSide : THREE.FrontSide, defines: { ...attrs, ...(o.nor ? { NMAP: 1 } : {}), ...(o.cut ? { CUT: 1 } : {}), ...(o.gloss ? { GLOSS: 1 } : {}), ...(o.flat ? { GREY: 1 } : {}) }, u: { uCol: val(o.col), uNor: val(o.nor, FLATN), uOrm: val(o.orm), uEmi: val(o.emi), uBase: { value: new THREE.Vector4(b.x, b.y, b.z, 1) }, uPar: { value: new THREE.Vector4(o.rough ?? 0.8, o.metal ?? 0, o.bump ?? 1, 0) }, uEm: { value: o.em ?? new THREE.Vector3() }, uWarm: { value: o.warm ?? WARM }, uTile: { value: new THREE.Vector2(...(o.tile ?? [1, 1])) }, uSss: { value: o.sss ?? 0 } } });
 }
+/** water marks on a wall: a dark transparent film that still mirrors the lamps */
+export function stainMaterial(t: THREE.Texture, warm: THREE.Vector3, attrs: Record<string, number>) {
+  return mat({ name: 'stain', blend: 'alpha', side: THREE.DoubleSide, vs: STD_VS, defines: attrs, u: { uCol: val(t), uWarm: { value: warm }, uTile: { value: new THREE.Vector2(1, 1) } },
+    fs: `${FS} varying vec2 vU; varying vec4 vC; varying vec2 vBk; uniform sampler2D uCol; uniform vec3 uWarm; void main(){ float a=texture2D(uCol,vU).a; if(a<.01) discard; vec3 N=normalize(vN),V=viewDir(vP); if(dot(N,V)<0.) N=-N;
+      vec3 c=vec3(.035,.032,.028)*(vBk.y*uWarm*uDay.x*.3183+envDiffuse(N)); for(int i=0;i<8;i++){ if(uLs[i].w<=0.) continue; vec3 l=uLs[i].xyz-vP; float d2=dot(l,l); c+=uLc[i]*(uLs[i].w/d2)*min(ggx(N,V,l*inversesqrt(d2),.28),8.)*.05; }
+      gl_FragColor=vec4(applyFog(c,vP),min(1.,a*1.25)); }` });
+}
 /** convert the materials of a prop GLB to ours */
 export function adoptMaterial(m: THREE.Material, g: THREE.BufferGeometry): THREE.ShaderMaterial {
   const s = m as THREE.MeshStandardMaterial; const c = s.color ?? new THREE.Color(1, 1, 1), e = s.emissive ?? new THREE.Color(0, 0, 0), ei = (s.emissiveIntensity ?? 1) * 3;
@@ -342,7 +349,8 @@ export function beamMaterial() {
   });
 }
 /** people: dark clothes, strong rim, light bleeding through edges (sss), phone screens */
-export function crowdMaterial() {
+/** lift: brighter clothes for places with a lot of light */
+export function crowdMaterial(lift = 1) {
   return mat({
     name: 'crowd', side: THREE.FrontSide, vs: `${VS} attribute vec2 aLimb; attribute vec4 iSeed; varying vec4 vS; varying float vId; uniform float uTime, uCheer;
       void main(){ vec3 p=position; float ph=iSeed.x*6.283; float w=sin(uTime*(2.2+iSeed.y*2.5)+ph)*.5+.5; float pose=iSeed.z; float up=step(.84,pose), ph1=step(.58,pose)*(1.-up), sway=.5+.5*sin(uTime*.7+ph*3.);
@@ -351,16 +359,16 @@ export function crowdMaterial() {
         else if(aLimb.x>3.5||p.y>1.5){ float t=(iSeed.y-.5)*1.1+.25*sin(uTime*.5+ph); float c=cos(t),d=sin(t); p.xz=vec2(p.x*c+p.z*d,p.z*c-p.x*d); }
         p.x+=(iSeed.w-.5)*.10*smoothstep(1.1,.2,p.y)*sign(p.x); p.xz*=.92+.22*iSeed.x;
         p.y+=w*.05*uCheer*step(.5,p.y); p.x+=sin(uTime*.9+ph)*.02*p.y; p*=.94+.12*iSeed.w; mat4 m=objMat(); vec4 W=m*vec4(p,1.); vP=W.xyz; vN=mat3(m)*normal; vS=iSeed; vId=aLimb.x; gl_Position=projectionMatrix*viewMatrix*W; }`,
-    u: { uCheer: { value: 0.6 } },
+    u: { uCheer: { value: 0.6 }, uLift: { value: lift } },
     fs: `${FS}
 #ifdef OFF_SSS
 #define SSS 0.
 #else
 #define SSS 1.
 #endif
-varying vec4 vS; varying float vId; void main(){ vec3 N=normalize(vN),V=viewDir(vP); float nv=max(dot(N,V),0.);
+varying vec4 vS; varying float vId; uniform float uLift; void main(){ vec3 N=normalize(vN),V=viewDir(vP); float nv=max(dot(N,V),0.);
       if(vId>4.5){ if(vS.z<.58) discard; gl_FragColor=vec4(applyFog(vec3(.75,.88,1.)*4.,vP),1.); return; }
-      vec3 cl=vId>3.5?vec3(.16,.09,.06):mix(vec3(.018,.020,.028),h31(vS.x*77.)*vec3(.16,.12,.14),step(.45,vS.y))*(vId>2.5?vec3(.55,.62,.8):vec3(1.)); if(uDay.y>.5) cl=mix(vec3(lum(cl)),cl,vId>3.5?1.:.45)*.7;   // by daylight the clothes would look like sweets
+      vec3 cl=vId>3.5?vec3(.16,.09,.06):mix(vec3(.018,.020,.028),h31(vS.x*77.)*vec3(.16,.12,.14),step(.45,vS.y))*(vId>2.5?vec3(.55,.62,.8):vec3(1.)); if(uDay.y>.5) cl=mix(vec3(lum(cl)),cl,vId>3.5?1.:.45)*.7; cl*=uLift;   // by daylight the clothes would look like sweets
        vec3 l=lampIrr(vP,N), lb=lampIrr(vP-N*.6,-N);
       float rim=pow(1.-nv,3.); vec3 c=cl*(l*.3183+envDiffuse(N)+headlights(vP,N)*.3183+carGlow(vP,N)*.3183)+(vId>3.5?vec3(.25,.07,.03):vec3(.05))*lb*.10*(1.-nv)*SSS; c+=rim*(lampE(vP.xz-V.xz*1.5)*.11+envDiffuse(-V)*.5)*(.4+.6*SAT(N.y+.6)); gl_FragColor=vec4(applyFog(c,vP),1.); }`,
   });

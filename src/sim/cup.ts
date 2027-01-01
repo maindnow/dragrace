@@ -3,8 +3,8 @@
  * league and follows from the seed, and so do the other pairings. The state is a few numbers in the profile, so it survives closing the app.
  */
 import type { Cup, Profile, RaceSetup, Rival } from '../core/types';
-import { CAREER, FORMAT_RULE, formatSkill, generateRival, quickPurse, rebuildCar, rivalTarget, districtOf } from './career';
-import { isWet, openFormats, pickFormat, pickTrack, pickWeather } from './formats';
+import { CAREER, CAREER_140, FORMAT_RULE, formatSkill, generateRival, quickPurse, rebuildCar, rivalTarget, districtOf } from './career';
+import { isWet, openFormats, openTracks, pickFormat, pickTrack, pickWeather } from './formats';
 import { carPerf, formatEt } from './tuning';
 import { hashString, makeRng } from './rng';
 
@@ -20,7 +20,7 @@ export type CupOffer = Pick<Cup, 'seed' | 'track' | 'weather' | 'format' | 'fee'
 /** the next tournament; it stays the same until the player enters, so there is nothing to gain from looking again */
 export function cupOffer(p: Profile): CupOffer {
   const seed = 1 + p.cups.entered, rng = makeRng(hashString(`cup:${seed}`)), car = p.cars[p.active];
-  const weather = pickWeather(rng(), rng(), 0.2), track = pickTrack(rng());
+  const weather = pickWeather(rng(), rng(), 0.2), track = pickTrack(rng(), openTracks(p));
   const format = pickFormat(rng(), rng(), openFormats(p), isWet(weather) ? 0 : 0.5), purse = quickPurse(car ? carPerf(car).rating : 100);
   return { seed, track, weather, format, purse, fee: round(purse * CUP_FEE, 50) };
 }
@@ -33,7 +33,7 @@ export function enterCup(p: Profile, offer: CupOffer): Profile {
   const car = structuredClone(p.cars[p.active]);
   return {
     ...p, cash: p.cash - offer.fee, cups: { ...p.cups, entered: p.cups.entered + 1 },
-    cup: { ...offer, car, et: Math.round(formatEt(car, offer.format, isWet(offer.weather)) * 1000) / 1000, round: 0, state: 'open' },
+    cup: { ...offer, car, et: Math.round(formatEt(car, offer.format, isWet(offer.weather)) * 1000) / 1000, round: 0, state: 'open', v: 2 },
   };
 }
 
@@ -50,9 +50,9 @@ export function updateCup(p: Profile, stage: string, win: boolean): Profile {
 let cache: { key: string; field: Rival[] } | null = null;
 /** seven rivals of the league, each with the car they are known for as long as it can be built to the strength of their place */
 export function cupField(c: Cup): Rival[] {
-  const key = `${c.seed}/${c.et}/${c.format}/${c.weather}`;
+  const key = `${c.seed}/${c.et}/${c.format}/${c.weather}/${c.v ?? 1}`;
   if (cache?.key === key) return cache.field;
-  const rng = makeRng(hashString(`field:${c.seed}`)), wet = isWet(c.weather), pool = [...CAREER];
+  const rng = makeRng(hashString(`field:${c.seed}`)), wet = isWet(c.weather), pool = c.v ? [...CAREER] : [...CAREER_140];
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   // some names come back with a second car (Big Reto 2.0); one is enough
   const names = new Set<string>();

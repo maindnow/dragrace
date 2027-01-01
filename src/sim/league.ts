@@ -2,11 +2,11 @@
  * What keeps the career going: a new season after every final, and challenges that turn up on the map after a race.
  * Both are stored as a few numbers in the profile; rivals are rebuilt from those, always the same way.
  */
-import { CAR_IDS, RACE_FORMATS, TRACK_IDS } from '../core/types';
-import type { Bests, CarId, CarScene, Challenge, ChallengeKind, Lang, OwnedCar, Profile, RaceFormat, RaceSetup, Rival } from '../core/types';
+import { CAR_IDS, CITY_IDS, RACE_FORMATS } from '../core/types';
+import type { Bests, CarId, CarScene, Challenge, ChallengeKind, Lang, OwnedCar, Profile, RaceFormat, RaceSetup, Rival, TrackId } from '../core/types';
 import { CAREER, districtOf, FORMAT_RULE, formatSkill, generateRival, quickPurse, rivalTarget, type CareerRace } from './career';
-import { openFormats, pickFormat, pickWeather, unlocked } from './formats';
-import { CAR_SPECS } from './cars';
+import { openFormats, openTracks, pickFormat, pickWeather, unlocked } from './formats';
+import { CAR_SPECS, DEALER_CARS } from './cars';
 import { carPerf, formatEt, makeOwnedCar, wetEt } from './tuning';
 import { canPinkSlip, paidPrice } from './profile';
 import { cupStage } from './cup';
@@ -36,6 +36,11 @@ function seasonFormat(n: number, r: CareerRace): RaceFormat {
   const nth = (r.index - 1 + 4 * 25 - n * 3 - r.district) % 4, others = RACE_FORMATS.filter(f => f !== 'quarter');
   return r.boss || nth >= SPECIALS[r.district - 1] ? 'quarter' : others[(n + r.district + nth * 2) % others.length];
 }
+/** one race each on the two tracks outside the cities, in other cities every season; never the boss */
+const seasonTrack = (n: number, r: CareerRace): TrackId => {
+  const at = (k: number) => r.district === 1 + (n * 2 + k) % 5 && r.index === 1 + (n + k) % 4;
+  return at(0) ? 'airfield' : at(3) ? 'tunnel' : r.track;
+};
 /** the 25 races of the season the player is in; the cast returns with cars measured against the player's best one */
 export function careerRaces(p: Profile): CareerRace[] {
   const s = p.season;
@@ -61,7 +66,7 @@ export function careerRaces(p: Profile): CareerRace[] {
       // finding a fitting car takes a few simulated runs, so it waits until someone looks at this race
       get car() { return (car ??= generateRival(makeRng(hashString(id + 'car')), target, skill, r.rival.car.carId, r.district, { wet, builds: !r.boss, format }).car); },
     };
-    return { ...r, id, wet, weather, format, purse: round(s.purse * (1 + 1.2 * f) * (r.boss ? 2 : 1), 100), rival };
+    return { ...r, id, track: s.away ? seasonTrack(s.n, r) : r.track, wet, weather, format, purse: round(s.purse * (1 + 1.2 * f) * (r.boss ? 2 : 1), 100), rival };
   });
   cache = { key, races };
   return races;
@@ -72,7 +77,7 @@ export function advanceSeason(p: Profile): Profile {
   if (!careerRaces(p).every(r => p.careerDone.includes(r.id))) return p;
   const car = fastest(p), perf = carPerf(car), t = (f: RaceFormat) => Math.round(formatEt(car, f) * 100) / 100;
   const by: Bests = { sprint: t('sprint'), roll: t('roll'), kilometre: t('kilometre') };
-  return { ...p, season: { n: p.season.n + 1, et: Math.round(perf.et * 100) / 100, wet: Math.round(wetEt(car) * 100) / 100, purse: round(quickPurse(perf.rating) * 1.3, 100), by } };
+  return { ...p, season: { n: p.season.n + 1, et: Math.round(perf.et * 100) / 100, wet: Math.round(wetEt(car) * 100) / 100, purse: round(quickPurse(perf.rating) * 1.3, 100), by, ...(openTracks(p).length > CITY_IDS.length + 1 ? { away: true as const } : {}) } };
 }
 
 export const careerRace = (p: Profile, id: string): CareerRace | undefined => careerRaces(p).find(r => r.id === id);
@@ -114,7 +119,7 @@ export function makeChallenge(p: Profile, seed: number): Challenge {
   let kinds = CHALLENGE_KINDS.filter(k => !open.some(c => c.kind === k) && (k !== 'pink' || canPinkSlip(p)) && (k !== 'revenge' || beaten.length > 0));
   if (!kinds.length) kinds = ['duel'];
   const kind = kinds[Math.floor(rng() * kinds.length)];
-  const free = TRACK_IDS.filter(t => !open.some(c => c.track === t));
+  const free = openTracks(p).filter(t => !open.some(c => c.track === t));
   const track = free[Math.floor(rng() * free.length)];
   const other: CarScene = CAR_SPECS[car.carId].scene === 'asia' ? 'muscle' : 'asia';
   // for the other scene the rival is measured against the best car the player has there
@@ -150,7 +155,7 @@ export function stillOpen(p: Profile, setup: RaceSetup): boolean {
  */
 function notAtStake(c: Challenge): CarId[] {
   const limit = c.limit ?? 15000, floor = Math.min(limit * 0.6, 60000);
-  const fits = CAR_IDS.filter(id => CAR_SPECS[id].price <= limit && CAR_SPECS[id].price >= floor);
+  const fits = DEALER_CARS.filter(id => CAR_SPECS[id].price <= limit && CAR_SPECS[id].price >= floor);
   const fresh = fits.filter(id => !c.owned?.includes(id));
   return CAR_IDS.filter(id => !(fresh.length ? fresh : fits).includes(id));
 }

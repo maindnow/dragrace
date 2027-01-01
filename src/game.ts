@@ -161,8 +161,16 @@ export class Game {
     }
   }
 
+  private echoNow = 0;
+  /** the tunnel sounds like one up to its mouth, 48 m before the finish */
+  private echo(at: number): void {
+    const s = this.setup, k = s?.track === 'tunnel' ? Math.round(10 * Math.min(1, Math.max(0, (RACE_DISTANCE[s.format] - 40 - at) / 25))) / 10 : 0;
+    if (k !== this.echoNow) this.audio.setEcho((this.echoNow = k));
+  }
+
   private driveAudio(snap: RaceSnapshot, dt: number): void {
     const me = snap.cars[0];
+    this.echo(me.distance);
     for (const lane of [0, 1] as const) {
       const c = snap.cars[lane];
       if (!c) continue;
@@ -215,6 +223,7 @@ export class Game {
     this.fouls = 0;
     this.sim = this.newSim(setup);
     this.hold = setup.format === 'roll' ? ROLL_HOLD : 0;
+    this.echo(0);
     this.paused = false;
     this.finishAt = this.foulFor = -1;
     this.view.setRaceCam(this.profile.settings.raceCam);
@@ -275,6 +284,7 @@ export class Game {
     this.slip = '';
     this.paused = false;
     this.audio.stopEngines();
+    this.echo(0);
     native.stopVibration();
     native.keepScreenOn(false);
   }

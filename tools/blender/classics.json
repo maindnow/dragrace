@@ -1,0 +1,6 @@
+{
+  "about": "Cars that only turn up in barns (barnOnly in src/sim/cars.ts): original bodies without tuning parts. Read by validate_cars.mjs, panel/clip.py and tests/render/poke.mjs. Every car that is not listed in `cars` is checked against the strict limits.",
+  "limits": { "length": [3.65, 5.45], "width": [1.48, 2.3], "height": [1.0, 1.6], "wheelbase": [2.15, 3.1], "radius": [0.28, 0.36] },
+  "deepest": 100,
+  "cars": { "minazuki": {}, "cindercrow": { "open": true }, "velvetthorn": {}, "finnegale": {}, "gratvogel": {}, "silberfluh": {} }
+}

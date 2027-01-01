@@ -118,6 +118,9 @@ const sfxList = [[0.2, 'treeAmber'], [0.7, 'treeAmber'], [1.2, 'treeAmber'], [1.
 const mixes = {
   raceFull: { seconds: 11, voice: ENGINES.v8, rival: ENGINES.i4, segs: race, sfx: sfxList, music: 'race' },
   raceEngines: { seconds: 10, voice: ENGINES.i4, rival: ENGINES.v8, segs: race },
+  tunnelEngines: { seconds: 10, voice: ENGINES.i4, rival: ENGINES.v8, segs: race, echo: 1 },
+  openBang: { seconds: 2, segs: [{ dur: 2, rpm: [0, 0], throttle: 0 }], sfx: [[0.2, 'treeAmber']] },
+  tunnelBang: { seconds: 2, segs: [{ dur: 2, rpm: [0, 0], throttle: 0 }], sfx: [[0.2, 'treeAmber']], echo: 1 },
   menuMusic: { seconds: 40, segs: [{ dur: 40, rpm: [0, 0], throttle: 0 }], music: 'menu' },
 };
 for (const [name, cfg] of Object.entries(mixes)) {
@@ -125,10 +128,12 @@ for (const [name, cfg] of Object.entries(mixes)) {
   const l = floats(res.left), r = floats(res.right);
   const file = join(out, `${name}.wav`);
   wav(file, l, r);
-  report.mixes[name] = { ...stats(l, r), ...lufs(file) };
+  report.mixes[name] = { ...stats(l, r), ...lufs(file), tailDb: stats(l.subarray(48000 * 0.9, 48000 * 1.1), r.subarray(48000 * 0.9, 48000 * 1.1)).rmsDb };
   const m = report.mixes[name];
-  if (m.nan || m.peak >= 0.999 || m.rmsDb < -40) fails.push(`${name}: ${JSON.stringify(m)}`);
+  if (m.nan || m.peak >= 0.999 || m.rmsDb < (name.endsWith('Bang') ? -60 : -40)) fails.push(`${name}: ${JSON.stringify(m)}`);
 }
+
+if (report.mixes.tunnelBang.tailDb < report.mixes.openBang.tailDb + 12) fails.push(`tunnel: no reverb ${report.mixes.openBang.tailDb} -> ${report.mixes.tunnelBang.tailDb} dB`);
 
 // CPU: share of one core of this machine, both voices at full load
 for (const [name, pair] of [['v8+i4', [ENGINES.v8, ENGINES.i4]], ['v12+rotary', [ENGINES.v12, ENGINES.rotary]]]) {

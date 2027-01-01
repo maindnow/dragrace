@@ -44,9 +44,18 @@ export const career: ScreenFactory = ctx => {
   for (const c of p.challenges.filter((x, i, all) => !cities.includes(x.track) && all.findIndex(y => y.track === x.track) === i)) {
     const [left, top] = percent(c.track), on = away?.track === c.track;
     map.append(h('button', {
-      class: `city spot${on ? ' sel' : ''}`, style: `left:${left}%;top:${top}%`, 'aria-label': trackName(c.track), 'aria-pressed': on ? 'true' : 'false',
+      class: `city spot ${c.track}${on ? ' sel' : ''}`, style: `left:${left}%;top:${top}%`, 'aria-label': trackName(c.track), 'aria-pressed': on ? 'true' : 'false',
       onclick: () => { ctx.mem.stage = c.id; ctx.rerender(); },
     }, h('span', { class: 'dialwrap', html: markerSvg(0, 0) }), h('span', { class: 'cname' }, trackName(c.track)), h('span', { class: 'dare', 'aria-label': t('dare.title') }, '!')));
+  }
+
+  // races of this season that are held outside the cities
+  for (const r of league.filter(x => !cities.includes(x.track) && !p.challenges.some(c => c.track === x.track))) {
+    const [left, top] = percent(r.track), on = !dare && sel.id === r.id, fin = p.careerDone.includes(r.id);
+    map.append(h('button', {
+      class: `city spot ${r.track}${on ? ' sel' : ''}${r.district <= nextDistrict ? '' : ' shut'}`, style: `left:${left}%;top:${top}%`, 'aria-label': trackName(r.track), 'aria-pressed': on ? 'true' : 'false',
+      onclick: () => { ctx.mem.district = r.district; ctx.mem.stage = r.id; ctx.rerender(); },
+    }, h('span', { class: 'dialwrap', html: markerSvg(fin ? 1 : 0, 1) }), h('span', { class: 'cname' }, trackName(r.track))));
   }
 
   // the quickest own car that may take part
@@ -76,7 +85,7 @@ export const career: ScreenFactory = ctx => {
         const fin = p.careerDone.includes(r.id);
         return item({
           name: r.rival.name, selected: !dare && r.id === sel.id, locked: !ok,
-          sub: r.boss ? h('span', { class: 'tag red' }, t('career.boss')) : [t('career.race', { n: r.index }), r.format === 'quarter' ? null : h('span', { class: 'blue' }, ` · ${t(`fmt.${r.format}` as Key)}`)],
+          sub: r.boss ? h('span', { class: 'tag red' }, t('career.boss')) : [t('career.race', { n: r.index }), r.format === 'quarter' ? null : h('span', { class: 'blue' }, ` · ${t(`fmt.${r.format}` as Key)}`), r.track === d.track ? null : h('span', { class: 'blue' }, ` · ${trackName(r.track)}`)],
           end: fin ? h('span', { class: 'amber' }, icon('check', 20)) : !ok ? icon('lock', 18) : h('b', { class: 'num price' }, formatChf(r.purse)),
           onClick: () => { ctx.mem.stage = r.id; ctx.rerender(); },
         });
@@ -85,9 +94,9 @@ export const career: ScreenFactory = ctx => {
       h('div', { class: 'col grow' },
         h('p', { class: 'tagline' }, unlocked ? t('c.quote', { s: tr(rival.taunt) }) : t('career.locked')),
         h('div', { class: 'small dim' }, [
-          `${spec.brand} ${spec.model}`, `${raceTime(rival.car, show)} s`, raceLine(show, true),
+          `${spec.brand} ${spec.model}`, `${raceTime(rival.car, show)} s`, show.track === (away ?? d).track ? '' : trackName(show.track), raceLine(show, true),
           `${t('career.purse')} ${formatChf(purse)}`,
-        ].join(' · ')),
+        ].filter(Boolean).join(' · ')),
         dare ? h('div', { class: `small ${blocked ? 'red' : 'dim'}` }, `${kind}. ${blocked === 'pink' ? t('dare.needCar') : t(`dare.${dare.kind}.help` as Key, { scene: t(`scene.${dare.scene ?? 'asia'}` as Key) })}`) : null),
       dare ? btn(t('dare.decline'), () => { ctx.host.declineChallenge(dare.id); ctx.mem.stage = undefined; ctx.rerender(); }, { cls: 'sm' }) : null,
       !dare && sel.boss && !done ? h('button', {

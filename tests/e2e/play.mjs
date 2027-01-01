@@ -21,7 +21,7 @@ await page.evaluate(async cars => {
   const h = g.ui.host; for (const c of cars) h.buyCar(c); h.selectCar(0); g.ui.show('home');
 }, ['kumotori', 'amagumo', 'hibana']);
 await page.waitForTimeout(6000); await shot('02-home');
-for (const track of ['zurich', 'basel', 'bern', 'geneva', 'lausanne']) {
+for (const track of ['zurich', 'basel', 'bern', 'geneva', 'lausanne', 'tunnel', 'airfield']) {
   await page.evaluate(track => {
     const g = window.neon402; g.autopilot = 0.95;
     const rival = structuredClone(g.profile.cars[1]);

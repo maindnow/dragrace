@@ -1,13 +1,13 @@
 /** City drag strip: loads <TrackId>.glb/.json (or a stand-in), assigns materials, places lamps, props, people, tree and gantry, bakes the light. */
 import * as THREE from 'three';
-import { QUARTER_MILE, type Weather } from '../core/types';
+import { QUARTER_MILE, type Weather, type TrackId } from '../core/types';
 import type { Assets, CityJson } from './assets';
 import { LightMap, StreetStrip, type Lamp } from './bakes';
 import { FS, G, L_BAKE, L_MAIN, L_REFLECT, lin, mat, VS } from './gl/shared';
 import { canvas2d, rng } from './gl/textures';
 import { roadMaterial, waterMaterial } from './gl/ground';
-import { adoptMaterial, attrDefines, coneMaterial, crowdMaterial, emitterMaterial, facadeMaterial, signMaterial, skyMaterial, stdMaterial, windowAtlasMaterial, type FacadeKind } from './gl/worldMaterials';
-import { buildDraft, isDraft, portalAt, type Draft, type SceneId } from './drafts';
+import { adoptMaterial, attrDefines, coneMaterial, crowdMaterial, emitterMaterial, facadeMaterial, signMaterial, skyMaterial, stainMaterial, stdMaterial, windowAtlasMaterial, type FacadeKind } from './gl/worldMaterials';
+import { buildSite, isSite, portalAt, smooth, type Site } from './sites';
 import { on } from './features';
 import { moodFor, type Mood } from './moods';
 import { LOOK_BASE, type Look } from './post';
@@ -22,19 +22,21 @@ import { box, cyl, Gantry, mergeGeos, StartTree } from './trackside';
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export const LANE_X = 2.2, ROAD_HALF = 6.5;
 /** row of the module map, same order as STYLE in tools/cities/wfc.py */
-const facadeStyle = (id: SceneId, k: FacadeKind) => ({ plaster: id === 'geneva' ? 1 : 0, sandstone: 2, brick: 3, concrete: 4, industrial: 4, glass: 5 })[k];
+const facadeStyle = (id: TrackId, k: FacadeKind) => ({ plaster: id === 'geneva' ? 1 : 0, sandstone: 2, brick: 3, concrete: 4, industrial: 4, glass: 5 })[k];
 interface SignSpec { x: number; y: number; z: number; rot: number; w: number; h: number; tex: string | null; text: string; color: string }
 
+/** smallest |x|/-z of a mountain sector ahead, 9 = not ahead */
+const slopeOf = (g: THREE.BufferGeometry) => { const p = g.attributes.position, I = g.index!; let k = 9; for (let i = 0; i < I.count; i += 3) { const v = I.getX(i), z = -p.getZ(v); if (z > 0) k = Math.min(k, Math.abs(p.getX(v)) / z); } return k; };
 /** last station with closed rows of houses */
 const isLongEnd = (distance: number) => (isLong(distance) ? 1340 : 760);
 
 export class Track {
   group = new THREE.Group(); lamps: Lamp[] = []; tree = new StartTree(); gantry: Gantry; look: Look; mood: Mood; json: CityJson = {}; far = 1500; cheer = 0.5;
   private light: LightMap; private strip: StreetStrip; private disposables: { dispose(): void }[] = []; private crowdU: THREE.IUniform<number> | null = null;
-  readonly wet: boolean; private z1: number; private late: THREE.Object3D[] = []; private draft: Draft | null = null;
+  readonly wet: boolean; private z1: number; private late: THREE.Object3D[] = []; private site: Site | null = null;
   private key = V(0, 1, 0); private mats = new Map<string, Promise<THREE.Material>>(); private lampArr = new Float32Array(0); private modules: THREE.Texture | null = null;
 
-  constructor(private assets: Assets, r: THREE.WebGLRenderer, public id: SceneId, public weather: Weather, private q: Preset, private noise: THREE.Texture, public distance = QUARTER_MILE) {
+  constructor(private assets: Assets, r: THREE.WebGLRenderer, public id: TrackId, public weather: Weather, private q: Preset, private noise: THREE.Texture, public distance = QUARTER_MILE) {
     this.wet = weather === 'rain'; this.z1 = Math.min(-760, -distance - 360); this.mood = moodFor(id, weather); this.look = { ...LOOK_BASE, ...this.mood.look };
     this.gantry = new Gantry(-distance, ROAD_HALF, 'NEON 402', this.mood.accent);
     this.light = new LightMap(r, -32, 32, 80, this.z1, 256, 2048); this.strip = new StreetStrip(r, 80, this.z1, 11);
@@ -42,8 +44,8 @@ export class Track {
 
   async build(progress: (p: number) => void): Promise<void> {
     const A = this.assets, M = this.mood, q = this.q, planar = q.reflection > 0 && on('reflection');
-    const D = (this.draft = isDraft(this.id) ? buildDraft(this.id, this.distance) : null);
-    const [glb, json, sky, land] = await Promise.all([isDraft(this.id) ? null : A.city(this.id), isDraft(this.id) ? null : A.cityJson(this.id), M.hdrGain > 0 ? A.hdri(M.sky ?? this.id) : null, M.noLand ? null : loadTerrain(A.env, D ? D.land : this.id)]); progress(0.3);
+    const D = (this.site = isSite(this.id) ? buildSite(this.id, this.distance) : null);
+    const [glb, json, sky, land] = await Promise.all([isSite(this.id) ? null : A.city(this.id), isSite(this.id) ? null : A.cityJson(this.id), M.hdrGain > 0 ? A.hdri(M.sky ?? this.id) : null, M.noLand ? null : loadTerrain(A.env, this.id)]); progress(0.3);
     this.json = D ? this.layout(D.json, false) : this.layout(json ?? standInJson(this.id), !!glb); const J = this.json, far = isLong(this.distance), shift = !far ? 0 : glb ? STRETCH[this.id].delta : 600; this.far = Math.max(900, Number(J.far) || 1500, land ? 4200 : 0);
     this.modules = await A.facades(); if (this.modules) this.disposables.push(this.modules);
     const road = A.manifest.textures.road ? 'road' : 'asphalt';
@@ -55,7 +57,7 @@ export class Track {
     if (land) {
       // eroded mountains: fine rings in the picture, one coarse mesh for the mirror image and for the lower quality levels
       const hi = q.level === 'high' || q.level === 'ultra', T = buildTerrain(land, air, { hi, fine: hi, cityLight: M.hillGlow, noise: this.noise, village: M.village, shift }); this.disposables.push(land.map, land.splat, T.material);
-      for (const m of T.hi) this.add(m, false, false); for (const m of T.lo) { this.add(m, true, false); if (hi) m.layers.disable(L_MAIN); } if (T.pts) this.add(T.pts, true, false);
+      for (const m of T.hi) { this.add(m, false, false); if (D) { m.updateMatrix(); const P = m.geometry.attributes.position, I = m.geometry.index!, v = V(0, 0, 0), l: number[] = []; for (let i = 0; i < I.count; i += 12) { v.fromBufferAttribute(P, I.getX(i)).applyMatrix4(m.matrix); l.push(v.x, v.y, v.z); } this.sectors.push({ m, p: new Float32Array(l) }); } if (this.id === 'tunnel') this.beyond.push({ m, slope: slopeOf(m.geometry) }); } for (const m of T.lo) { if (this.id === 'airfield' && hi) continue; if (this.id === 'tunnel') this.beyond.push({ m, slope: hi ? 9 : 0 }); this.add(m, true, false); if (hi) m.layers.disable(L_MAIN); } if (T.pts) this.add(T.pts, true, false);
     }
     // carriageway
     const rl = far ? 1000 + shift : 1000, rg = new THREE.PlaneGeometry(ROAD_HALF * 2 + 0.3, rl, 1, rl / 50 | 0).rotateX(-Math.PI / 2).translate(0, 0, 100 - rl / 2);
@@ -64,7 +66,7 @@ export class Track {
       tile: [A.tile(road)[0], A.tile(M.pave)[0], 12], halfWidth: ROAD_HALF, finish: -this.distance, rain: this.wet ? 1 : 0, taps: q.refTaps, planar,
     })), false, false);
     const warm = V(1, 0.62, 0.32).multiplyScalar(4.2);
-    if (D) { for (const p of D.src) { const n = new THREE.Mesh(p.geo, await this.material(p.mat, p.geo, warm)), refl = !/^(Ground|Meadow)/.test(p.mat); n.name = p.name + ':' + p.mat; if (refl) this.chunks.push({ m: n, z: p.geo.boundingBox!.max.z }); this.add(n, refl, true); } for (const m of D.extra) { this.add(m, true, true); this.disposables.push((m.material as THREE.ShaderMaterial).uniforms.uT.value as THREE.Texture); } }
+    if (D) { for (const p of D.src) { const n = new THREE.Mesh(p.geo, await this.material(p.mat, p.geo, warm)), refl = !/^(Ground|Meadow|Valley|Verge|Stain|Metal|Foliage|Skin|Alu|Canopy)/.test(p.mat); n.name = p.name + ':' + p.mat; if (this.id === 'tunnel' && p.geo.boundingBox!.max.z < -portalAt(this.distance) + 3) this.beyond.push({ m: n, box: p.geo.boundingBox! }); if (refl && p.mat !== 'Mirror') this.chunks.push({ m: n, z: p.geo.boundingBox!.max.z, back: p.geo.boundingBox!.min.z }); if ((this.id === 'airfield' ? /^(Metal|Skin|Foliage|Alu|Oil|Paint|Banner|Canopy|LightB|LightWh)/ : /^(Metal|Niche|Stain|LightG|LightA|Foliage)/).test(p.mat)) this.fine.push({ m: n, box: p.geo.boundingBox! }); this.add(n, refl, p.mat !== 'Mirror'); if (p.mat === 'Mirror') n.layers.disable(L_MAIN); } for (const m of D.extra) this.add(m, true, true); this.disposables.push(D.atlas); }
     else if (glb) await this.city(glb.scene, warm); else await this.standIn(warm);
     if (M.open && this.id === 'bern' && glb) { // the old town has open party walls that the night hides: a plain wall behind the rows closes them
       const g = mergeGeos([-1, 1].map((s) => box(s * 15, 7, -isLongEnd(this.distance) / 2 + 50, 0.3, 14, isLongEnd(this.distance) + 100)), [V(0.20, 0.17, 0.14), V(0.20, 0.17, 0.14)]); this.add(new THREE.Mesh(g, stdMaterial({ rough: 0.9 }, attrDefines(g))), false, true);
@@ -77,7 +79,7 @@ export class Track {
   }
   /** places of lamps, props and people for this distance; at dawn a part of the lamps is off */
   private layout(j: CityJson, real: boolean): CityJson {
-    const J = { ...j }, d = this.distance, id = this.id, M = this.mood; if (this.draft) return J; J.crowd = moveCrowd(j.crowd, id, d); if (!real) return J;
+    const J = { ...j }, d = this.distance, id = this.id, M = this.mood; if (this.site) return J; J.crowd = moveCrowd(j.crowd, id, d); if (!real) return J;
     if (isLong(d)) {
       const k = STRETCH[id].delta; J.lamps = stretchList(j.lamps, id, d); J.trees = stretchList(j.trees, id, d); J.props = stretchList(j.props, id, d); J.signs = stretchList(j.signs, id, d);
       J.wires = (j.wires ?? []).flatMap((w) => [w, w.map((p) => [p[0], p[1], p[2] - k])]); J.water = j.water?.map((w) => ({ ...w, z0: Math.min(w.z0, w.z1) - k, z1: Math.max(w.z0, w.z1) })); const q = j.jet as { pos: number[] } | undefined; if (q) J.jet = { ...q, pos: [q.pos[0], q.pos[1], q.pos[2] - k] };
@@ -92,26 +94,51 @@ export class Track {
     this.lamps.forEach((l, i) => this.lampArr.set([l.x, l.y, l.z, l.color.x, l.color.y, l.color.z, l.power], i * 7));
     G.uFogC.value.copy(M.fog); G.uFog.value.set(on('volumetric') ? M.density : 0, M.falloff, 0, M.inscatter); G.uWet.value = this.wet ? 1 : M.damp; G.uBoxMin.value.w = 0; G.uLightI.value = M.glow ? 0 : 1;   // fog: only the air sees the lamp map, the road keeps the light it was graded with
     G.uRoadL.value.copy(M.road ?? V(1.30, 1.0, 0.72)); G.uDay.value.set(M.lamp ?? 1, M.open ? 1 : 0, M.glass ?? 1, M.open ? 0.15 : 0); G.uGlow.value.set(...(M.glow ?? [0, 0]), 1 / M.density, M.glow ? 1 : 0);
+    const row = this.lamps.filter((l) => l.down && l.y > 4.5), med = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
+    if (row.length > 3) {
+      // Bern hangs its lamps over the middle of the road: both sides of the car see the same row. At dawn some lamps are off, so the spacing is the median of the short gaps only
+      const X = Math.max(1.5, med(row.map((l) => Math.abs(l.x)))), mid = X === 1.5, side = (q: number) => row.filter((l) => (mid ? Math.abs(l.x) < 2 : Math.abs(q * l.x - X) < 2)).sort((a, b) => a.z - b.z);
+      const s = side(-1), d = s.slice(1).map((l, i) => l.z - s[i].z).filter((v) => v > 2), least = Math.min(...d), g = d.length ? med(d.filter((v) => v < least * 1.4)) : 30;
+      G.uRow.value.set(X, med(row.map((l) => l.y)), g, s.length ? s[s.length >> 1].z : 0); const r = mid ? [] : side(1), o = r[r.length >> 1]; G.uSurf.value.z = o ? ((o.z - G.uRow.value.w) % g + g) % g : 0;   // the lamps of the right side may stand in the gaps of the left one
+    }
+    G.uSurf.value.w = this.id === 'tunnel' ? 0.06 : this.id === 'lausanne' ? 0.15 : this.id === 'airfield' || this.id === 'basel' ? 0.35 : 1;   // neon and shop windows are lifted in the lacquer; white tiles, lit gallery walls, hangars and the one large yellow sign of the harbour hardly
     for (const o of this.late) o.visible = false; this.strip.bake(scene, 24, 8, 12);
   }
   /** end of the tunnel at the start (z), if the track has one */
   private get mouth(): number | null { return this.id === 'tunnel' ? -portalAt(this.distance) : this.json.tunnel?.z1 ?? null; }
+  /** rain falls only beyond this z */
+  get roof() { return this.id === 'tunnel' ? this.mouth! : 1e9; }
   /** where the light for cars and walls is photographed: by day outside of a tunnel */
   get probeZ() { return this.mood.open && this.mouth !== null ? this.mouth - 70 : -14; }
   /** dawn behind a tunnel: inside the lamps rule, outside the sky; changes over 35 m around the mouth */
   private daylight(z: number) {
-    const M = this.mood, m = this.mouth; if (!M.open || m === null) return; const t = Math.min(1, Math.max(0, (m + 15 - z) / 35)), k = t * t * (3 - 2 * t);
+    const M = this.mood, m = this.mouth; if (this.roof < 1e8 && M.glow && on('volumetric')) G.uFog.value.x = M.density + (0.0055 - M.density) * smooth(z - m!, 5, 110);   // the fog lies outside
+    if (!M.open || m === null) return; const t = Math.min(1, Math.max(0, (m + 15 - z) / 35)), k = t * t * (3 - 2 * t);
     G.uDay.value.x = 1 + ((M.lamp ?? 1) - 1) * k; G.uEnvP.value.y = 0.35 + ((M.spec ?? 1) - 0.35) * k; G.uEnvP.value.z = 0.28 + ((M.fill ?? 1) - 0.28) * k;
   }
   /** after the probe was taken: what stands behind the start line for the rolling start */
   reveal() { for (const o of this.late) o.visible = true; }
   /** detailed street blocks far ahead leave the reflection pass: a blurred puddle cannot show them */
-  private chunks: { m: THREE.Mesh; z: number }[] = [];
+  private chunks: { m: THREE.Mesh; z: number; back?: number }[] = [];
+  /** sites: small things that cover less than a few pixels from far away */
+  private fine: { m: THREE.Mesh; box: THREE.Box3 }[] = [];
   /** 1000 m: neon further away than half a kilometre is a few pixels; it grows in between 560 and 470 m, and leaves the mirror image at 150 m */
   private neon: THREE.Mesh[] = [];
+  /** tunnel: everything that stands outside; slope: smallest |x|/-z of a piece of the mountains */
+  private beyond: { m: THREE.Mesh; box?: THREE.Box3; slope?: number }[] = [];
+  /** sites: every 12th corner of the mountain sectors; the box of a sector is far too large to tell whether it can be seen */
+  private sectors: { m: THREE.Mesh; p: Float32Array }[] = []; private clip = new THREE.Matrix4();
+  /** deep in the tunnel only what the mouth frames is drawn */
+  cullOutside(cam: THREE.Camera) {
+    const c = cam.position, e = this.clip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements;
+    for (const { m, p } of this.sectors) { let on = false; for (let i = 0; i < p.length && !on; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2], w = e[3] * x + e[7] * y + e[11] * z + e[15]; on = w > 0 && Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) < w * 1.1; } m.visible = on; }
+    if (!this.beyond.length) return; const z = -portalAt(this.distance), d = c.z - z, l = (-9 - c.x) / d, r = (9 - c.x) / d, u = (8 - c.y) / d;
+    for (const { m, box: b, slope = 0 } of this.beyond) { if (d < 25) { if (b || slope > 8) m.visible = true; continue; } if (!b) { m.visible &&= slope < Math.max(r, -l) + 0.04; continue; } if (d > 480) { m.visible = false; continue; } const a = c.z - b.min.z, n = c.z - b.max.z; m.visible = b.min.x - c.x < r * (b.min.x > c.x ? a : n) && b.max.x - c.x > l * (b.max.x < c.x ? a : n) && b.min.y - c.y < u * a; }
+  }
   cullReflection(camZ: number) {
     for (const o of this.neon) { const d = camZ - o.position.z, k = Math.min(1, (560 - d) / 90); o.visible = k > 0.02 && d > -60; if (o.visible) o.scale.setScalar(k); if (d > 150) o.layers.disable(L_REFLECT); else o.layers.enable(L_REFLECT); }
-    for (const c of this.chunks) if (camZ - c.z > 130) c.m.layers.disable(L_REFLECT); else c.m.layers.enable(L_REFLECT);
+    const far = this.id === 'airfield' && this.distance > 700 ? 330 : 400;
+    for (const { m, box } of this.fine) m.visible = camZ - box.max.z < far && box.min.z - camZ < 260; for (const c of this.chunks) if (camZ - c.z > 130 || (c.back ?? -1e9) - camZ > 130) c.m.layers.disable(L_REFLECT); else c.m.layers.enable(L_REFLECT);
   }
   private add(o: THREE.Object3D, reflect: boolean, bake: boolean) {
     if (reflect) o.layers.enable(L_REFLECT); if (bake) o.layers.enable(L_BAKE); this.group.add(o);
@@ -123,8 +150,8 @@ export class Track {
     const d = attrDefines(g), key = name + JSON.stringify(d); let p = this.mats.get(key); if (!p) { p = this.makeMaterial(name, d, warm); this.mats.set(key, p); } return p;
   }
   private async makeMaterial(name: string, d: Record<string, number>, warm: THREE.Vector3): Promise<THREE.Material> {
-    const A = this.assets, dm = this.draft?.mats[name];
-    if (dm) { const { tex, glow, ...o } = dm; if (glow) return emitterMaterial(glow, d); const [c, n] = tex ? await Promise.all([A.surface(tex, 'color', 8), A.surface(tex, 'normal')]) : [null, null]; return stdMaterial({ ...o, col: c, nor: n, tile: tex ? A.tile(tex) : [1, 1] }, d); }
+    const A = this.assets, dm = this.site?.mats[name];
+    if (dm) { const { tex, glow, signs, stain, ...o } = dm, atlas = this.site!.atlas; if (glow) return emitterMaterial(glow, d); if (stain) return stainMaterial(atlas, o.warm ?? warm, d); const [c, n] = tex ? await Promise.all([A.surface(tex, 'color', 8), A.surface(tex, 'normal')]) : [signs ? atlas : null, null]; return stdMaterial({ ...o, col: c, nor: n, tile: tex ? A.tile(tex) : [1, 1] }, d); }
     const info = this.json.materials?.[name], M = this.mood, tk0 = info?.texture ?? '';
     if (name.startsWith('Facade_')) {
       const kinds: Record<string, FacadeKind> = { corrugated: 'industrial', concrete_wall: 'concrete', curtain_wall: 'glass' }, n = name.slice(7), kind = (info?.kind as FacadeKind) ?? kinds[n] ?? n, tex = tk0 || n, gl = kind === 'glass';
@@ -200,12 +227,12 @@ export class Track {
     for (const p of this.json.props ?? []) { let l = by.get(p.prop); if (!l) by.set(p.prop, (l = [])); l.push(p); }
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V(1, 1, 1), pos = V(0, 0, 0), Y = V(0, 1, 0);
     for (const [name, l] of by) {
-      const chunks = new Map<number, P[]>(); for (const p of l) { const k = l.length > 60 ? Math.floor(p.pos[2] / (isLong(this.distance) ? 500 : 200)) : 0; let c = chunks.get(k); if (!c) chunks.set(k, (c = [])); c.push(p); }
+      const chunks = new Map<number, P[]>(); for (const p of l) { const k = this.site ? Math.floor((p.pos[2] - 20) / 200) : l.length > 60 ? Math.floor(p.pos[2] / (isLong(this.distance) ? 500 : 200)) : 0; let c = chunks.get(k); if (!c) chunks.set(k, (c = [])); c.push(p); }
       const put = (g: THREE.BufferGeometry, m: THREE.Material, local?: THREE.Matrix4) => {
         for (const c of chunks.values()) {
           const im = new THREE.InstancedMesh(g, m, c.length);
           c.forEach((p, i) => { Q.setFromAxisAngle(Y, p.rotY ?? 0); M.compose(pos.set(p.pos[0], p.pos[1], p.pos[2]), Q, S.setScalar(p.scale ?? 1)); if (local) M.multiply(local); im.setMatrixAt(i, M); });
-          im.computeBoundingSphere(); im.name = name; this.add(im, name.includes('barrier'), true);
+          im.computeBoundingSphere(); im.name = name; if (this.site) { im.computeBoundingBox(); this.fine.push({ m: im, box: im.boundingBox! }); } this.add(im, name.includes('barrier'), true);
         }
       };
       const glb = await this.assets.prop(name);
@@ -234,9 +261,13 @@ export class Track {
     this.assets.forgetCity('trees');
   }
   private crowd() {
-    const c = this.json.crowd; if (!c?.length) return; const g = personGeometry(), n = Math.min(c.length, this.q.level === 'low' ? 60 : this.q.level === 'ultra' ? 160 : 90), R = rng(9), s = new Float32Array(n * 4), m = crowdMaterial(), im = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4();
-    for (let i = 0; i < n; i++) { const p = c[i]; M.makeRotationY(p.rotY ?? 0).setPosition(p.pos[0], p.pos[1], p.pos[2]); im.setMatrixAt(i, M); s.set([R(), R(), R(), R()], i * 4); }
-    g.setAttribute('iSeed', new THREE.InstancedBufferAttribute(s, 4)); im.computeBoundingSphere(); im.name = 'crowd'; this.crowdU = m.uniforms.uCheer as THREE.IUniform<number>; this.add(im, false, true);
+    const all = this.json.crowd; if (!all?.length) return; const n = Math.min(all.length, this.q.level === 'low' ? 60 : this.q.level === 'ultra' ? 160 : 90), R = rng(9), m = crowdMaterial(this.site ? 2.6 : 1), M = new THREE.Matrix4(), c = all.slice(0, n), there = (p: { pos: number[] }) => p.pos[2] < -this.distance / 2;
+    for (const l of this.site ? [c.filter((p) => !there(p)), c.filter(there)] : [c]) { // sites: two groups, each is skipped when it is out of sight
+      if (!l.length) continue; const g = personGeometry(), s = new Float32Array(l.length * 4), im = new THREE.InstancedMesh(g, m, l.length);
+      l.forEach((p, i) => { M.makeRotationY(p.rotY ?? 0).setPosition(p.pos[0], p.pos[1], p.pos[2]); im.setMatrixAt(i, M); s.set([R(), R(), R(), R()], i * 4); });
+      g.setAttribute('iSeed', new THREE.InstancedBufferAttribute(s, 4)); im.computeBoundingSphere(); im.name = 'crowd'; if (this.site) { im.computeBoundingBox(); this.fine.push({ m: im, box: im.boundingBox! }); } this.add(im, false, true);
+    }
+    this.crowdU = m.uniforms.uCheer as THREE.IUniform<number>;
   }
   /* ── neon signs ── */
   private async signs() {

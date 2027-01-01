@@ -4,6 +4,8 @@ import type { TrackId } from '../core/types';
 /** tracks without an entry sit at the lower edge of the map */
 export const CITY_POS: Partial<Record<TrackId, [number, number]>> = {
   zurich: [8.54, 47.37], basel: [7.59, 47.56], bern: [7.44, 46.95], geneva: [6.14, 46.2], lausanne: [6.63, 46.52],
+  // invented places: a pass road in the Alps and a high valley in the east
+  tunnel: [8.34, 46.46], airfield: [9.72, 46.77],
 };
 
 const W = 620, HG = 400, LON0 = 5.85, LAT0 = 47.9, KX = W / 4.75, KY = KX * 1.45;
@@ -45,7 +47,7 @@ export function markerSvg(won: number, total: number): string {
   const at = (a: number, r: number) => `${(28 + Math.cos(a) * r).toFixed(1)},${(28 + Math.sin(a) * r).toFixed(1)}`;
   const a0 = Math.PI * 0.75, sweep = Math.PI * 1.5;
   let ticks = '';
-  for (let i = 0; i <= total; i++) { const a = a0 + (sweep * i) / total; ticks += `<path d="M${at(a, 24)}L${at(a, 18)}" stroke="${i <= won && won ? '#FFB02E' : '#DCEBFF'}" stroke-width="2"/>`; }
+  for (let i = 0; total && i <= total; i++) { const a = a0 + (sweep * i) / total; ticks += `<path d="M${at(a, 24)}L${at(a, 18)}" stroke="${i <= won && won ? '#FFB02E' : '#DCEBFF'}" stroke-width="2"/>`; }
   const end = a0 + sweep * f;
   const arc = f > 0 ? `<path d="M${at(a0, 24)}A24 24 0 ${sweep * f > Math.PI ? 1 : 0} 1 ${at(end, 24)}" fill="none" stroke="#FFB02E" stroke-width="3"/>` : '';
   return `<svg viewBox="0 0 56 56" width="52" height="52" aria-hidden="true"><circle class="dial" cx="28" cy="28" r="26"/>${ticks}${arc}<path d="M28,28L${at(end, 17)}" stroke="#FFB02E" stroke-width="3"/><circle cx="28" cy="28" r="3.5" fill="#DCEBFF"/></svg>`;

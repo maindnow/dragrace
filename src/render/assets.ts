@@ -4,8 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import type { CarId } from '../core/types';
-import type { SceneId } from './drafts';
+import type { CarId, TrackId } from '../core/types';
 
 interface TexInfo { path: string; dims?: [number, number]; tile_m?: number | [number, number]; size_m?: [number, number]; colorSpace?: string }
 export interface Manifest {
@@ -98,13 +97,13 @@ export class Assets {
   wheels() { return this.glb(`${BASE}cars/wheels.glb`); }
   /** drop parsed car files that are not needed any more (the merged buffers live in the rigs) */
   releaseCars(keep: CarId[]) { for (const k of [...this.glbCache.keys()]) if (k.includes('/cars/') && !k.includes('wheels') && !keep.some((c) => k.includes('/' + c))) this.glbCache.delete(k); }
-  city(id: SceneId | 'trees') { return this.glb(`${ENV}cities/${id}.glb`); }
-  cityJson(id: SceneId) { return this.json<CityJson>(`${ENV}cities/${id}.json`); }
+  city(id: TrackId | 'trees') { return this.glb(`${ENV}cities/${id}.glb`); }
+  cityJson(id: TrackId) { return this.json<CityJson>(`${ENV}cities/${id}.json`); }
   /** facade module maps (wave function collapse), 64 × 64 cells per style */
   async facades(): Promise<THREE.DataTexture | null> {
     try { const r = await fetch(`${ENV}cities/facades.bin`); if (!r.ok) throw 0; const b = new Uint8Array(await r.arrayBuffer()); if (b.length % 4096) throw 0; const t = new THREE.DataTexture(b, 64, b.length / 64, THREE.RedFormat); t.needsUpdate = true; return t; } catch { this.missing.push('facades.bin'); return null; }
   }
-  forgetCity(id: SceneId | 'trees') { this.glbCache.delete(`${ENV}cities/${id}.glb`); }
+  forgetCity(id: TrackId | 'trees') { this.glbCache.delete(`${ENV}cities/${id}.glb`); }
   prop(name: string): Promise<GLTF | null> { const p = this.manifest.props?.[name]; return p ? this.glb(ENV + p.path) : Promise.resolve(null); }
 
   private tex(info: TexInfo | undefined, repeat: boolean, aniso = 4): Promise<THREE.Texture | null> {

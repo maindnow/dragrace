@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAR_IDS, UPGRADE_IDS } from '../../src/core/types';
 import type { CarId, Profile } from '../../src/core/types';
 import {
-  CAR_SPECS, CAREER, START_CASH, STARTER_CARS, applyResult, autoTune, buyCar, buyUpgrade, careerSetup, carPerf, defaultTune,
+  CAR_SPECS, DEALER_CARS, CAREER, START_CASH, STARTER_CARS, applyResult, autoTune, buyCar, buyUpgrade, careerSetup, carPerf, defaultTune,
   fullUpgrades, makeOwnedCar, newProfile, noUpgrades, quickRaces, sellValue, setTune, tradeCar, upgradePrice,
 } from '../../src/sim';
 import { race } from './helpers';
@@ -88,7 +88,7 @@ describe('economy', () => {
       const main = p.cars.map((c, i) => ({ i, et: defaultFullEt(c.carId) })).sort((a, b) => a.et - b.et)[0].i;
       const car = p.cars[main];
       const now = carPerf(car).et;
-      const better = CAR_IDS.filter(id => CAR_SPECS[id].price <= p.cash && CAR_SPECS[id].respect <= p.level &&
+      const better = DEALER_CARS.filter(id => CAR_SPECS[id].price <= p.cash && CAR_SPECS[id].respect <= p.level &&
         !p.cars.some(c => c.carId === id) &&
         (stockEt(id) < now - 0.25 || (defaultFullEt(id) < defaultFullEt(car.carId) - 0.3 && CAR_SPECS[id].price + 0.8 * buildCost(id) <= p.cash)))
         .sort((a, b) => defaultFullEt(a) - defaultFullEt(b))[0];
@@ -149,7 +149,7 @@ describe('economy', () => {
   }, 180000);
 
   it('a dearer car is always quicker from the factory', () => {
-    const ladder = [...CAR_IDS].filter(id => CAR_SPECS[id].price > 10000).sort((a, b) => CAR_SPECS[a].price - CAR_SPECS[b].price);
+    const ladder = [...DEALER_CARS].filter(id => CAR_SPECS[id].price > 10000).sort((a, b) => CAR_SPECS[a].price - CAR_SPECS[b].price);
     for (let i = 1; i < ladder.length; i++) expect(stockEt(ladder[i]), `${ladder[i]} after ${ladder[i - 1]}`).toBeLessThan(stockEt(ladder[i - 1]) - 0.1);
   });
 
@@ -175,7 +175,7 @@ describe('economy', () => {
     for (const [i, stage] of CAREER.entries()) {
       for (;;) {
         const before = p.cars[p.active].carId;
-        p = [p, ...CAR_IDS.map(id => tradeCar(p, id)).filter(o => o.ok).map(o => o.profile)].map(parts).sort((a, b) => et(a) - et(b))[0];
+        p = [p, ...DEALER_CARS.map(id => tradeCar(p, id)).filter(o => o.ok).map(o => o.profile)].map(parts).sort((a, b) => et(a) - et(b))[0];
         if (p.cars[p.active].carId !== before) { changes++; firstChange ||= i + 1; }
         const setup = careerSetup(stage.id), { result } = race(setup, p, 0.55, seed++);
         p = applyResult(p, setup, result);

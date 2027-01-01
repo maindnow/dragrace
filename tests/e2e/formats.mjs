@@ -37,10 +37,13 @@ await g(() => {
   for (const id of ['hibana', 'yamori']) h.buyCar(id);
 });
 
+/** through the explanations and the versus screen */
+const versus = async () => { await page.waitForTimeout(600); while (await page.locator('.dialog').count()) { await click('.dialog .btn.primary'); await page.waitForTimeout(600); } if (await page.locator('.versus .go').count()) await click('.versus .go'); };
+
 /* ── every format, from the quick race screen ── */
 const label = { sprint: /201/, kilometre: /1000/, roll: /80 km\/h|Roll/i, handicap: /Handicap/i };
 for (const format of ['sprint', 'roll', 'handicap', 'kilometre']) {
-  await g(format => { const g = window.neon402; g.ui.ctx.mem.pick = { ...g.ui.ctx.mem.pick, format, weather: format === 'roll' ? 'fog' : 'clear' }; g.ui.show('quick'); }, format);
+  await g(format => { const g = window.neon402; g.ui.ctx.mem.pick = { ...g.ui.ctx.mem.pick, format, track: 'bern', weather: format === 'roll' ? 'fog' : 'clear' }; g.ui.show('quick'); }, format);
   await page.waitForTimeout(300);
   await click('.strip .btn.primary'); await page.waitForTimeout(600);
   check(await page.locator('.dialog').count() === 1, `${format}: is explained the first time`); await shot(`f-${format}-info`);
@@ -60,6 +63,23 @@ for (const format of ['sprint', 'roll', 'handicap', 'kilometre']) {
   check(c.bests?.[format] > 0 && c.bestEt === null, `${format}: its own best time ${c.bests?.[format]?.toFixed(2)}, 402 m untouched`);
 }
 
+/* ── tunnel and airfield: offered after a few races, explained once, every format from start to result ── */
+await g(() => { const g = window.neon402; g.commit({ ...g.profile, stats: { ...g.profile.stats, races: 3 } }); g.ui.ctx.mem.pick = { ...g.ui.ctx.mem.pick, format: undefined, weather: undefined, track: 'tunnel' }; g.ui.show('quick'); });
+check(!/Nebelfluh|Hochmoos/i.test(await g(() => document.querySelector('.nui')?.innerText ?? document.body.innerText)), 'after three races nobody hears of tunnel and airfield');
+await g(() => { const g = window.neon402; g.commit({ ...g.profile, stats: { ...g.profile.stats, races: 30 } }); });
+for (const [track, name] of [['tunnel', /Nebelfluh/i], ['airfield', /Hochmoos/i]]) for (const [format, weather] of [['quarter', 'rain'], ['sprint', 'fog'], ['roll', 'dawn'], ['kilometre', 'clear']]) {
+  await g(([track, format, weather]) => { const g = window.neon402; g.ui.ctx.mem.pick = { ...g.ui.ctx.mem.pick, format, track, weather }; g.ui.show('quick'); }, [track, format, weather]);
+  await click('.strip .btn.primary'); await page.waitForTimeout(600); const box = page.locator('.dialog');
+  if (format === 'quarter') check(await box.count() === 1 && name.test(await box.innerText()), `${track}: is explained the first time`);
+  await versus(); await racing();
+  const s = await g(() => ({ ...window.neon402.setup, missing: window.neon402.view.assets.missing }));
+  check(s.track === track && s.format === format && s.weather === weather && !s.missing.length, `${track}: ${format} in ${weather} ${s.missing}`);
+  await run('s.cars[0].distance > 150'); await shot(`t-${track}-${format}`); await run('false');
+  await page.waitForFunction(() => window.neon402.ui.current === 'result', null, { timeout: 240000 });
+  if (format !== 'quarter') continue;
+  check(await g(track => window.neon402.profile.seen.includes(`info:${track}`), track), `${track}: the explanation does not come back`);
+}
+
 /* ── a tournament over three rounds; the app is closed after the first ── */
 await g(() => { const g = window.neon402; g.ui.show('cup'); });
 const before = await profile();
@@ -67,7 +87,6 @@ await click('.strip .btn.primary, .cupbar .btn.primary, .screen .btn.primary');
 let p = await profile();
 check(p.cup?.state === 'open' && p.cash === before.cash - p.cup.fee, `entered for CHF ${p.cup?.fee}`);
 const field = JSON.stringify(p.cup);
-const versus = async () => { await page.waitForTimeout(600); if (await page.locator('.dialog').count()) await click('.dialog .btn.primary'); if (await page.locator('.versus .go').count()) await click('.versus .go'); };
 // the strongest possible driver against weak ones, so that the test reaches the final
 const round = async () => {
   await g(() => window.neon402.ui.show('cup')); await click('.screen .btn.primary'); await versus();
@@ -106,6 +125,23 @@ p = await profile();
 check(p.cars.at(-1).restore.done.length === 5 && p.cars.at(-1).visual.rust === 0, 'five steps later it is a one-off');
 await page.reload(); await ready();
 check(JSON.stringify((await profile()).cars) === JSON.stringify(p.cars), 'and it survives a restart');
+
+/* ── a classic, through the screens ── */
+await g(() => { const g = window.neon402; g.commit({ ...g.profile, cash: 1e6, barn: { carId: 'cindercrow', price: 2700, seed: 9 } }); g.ui.ctx.mem.dealerTab = 'barn'; g.ui.ctx.mem.barnCar = undefined; g.ui.show('dealer'); });
+await page.waitForTimeout(400);
+for (let i = 0; i < 6; i++) {
+  await click('.screen .strip .btn.primary'); await page.waitForTimeout(400);
+  if (i) await g(() => { const g = window.neon402; g.commit({ ...g.profile, stats: { ...g.profile.stats, races: g.profile.stats.races + 1 } }); if (!document.querySelector('.dialog')) g.ui.show('dealer'); });
+  await page.waitForTimeout(400);
+}
+const told = await g(() => document.querySelector('.dialog')?.textContent ?? '');
+check(/Cindercrow · 1932/.test(told) && /Olten/.test(told), `its story after the last step ${told.slice(0, 40)}`);
+p = await profile();
+check(p.found.includes('cindercrow') && !p.cars.at(-1).visual.rust && p.cars.at(-1).visual.paint.color === '#0b0c10', 'found, restored, in its own colour');
+await click('.dialog .btn.primary'); await page.waitForTimeout(300);
+check(/1\/6/.test(await g(() => document.querySelector('.counter')?.textContent ?? '')), 'the collection counts it');
+await page.reload(); await ready();
+check((await profile()).found.join() === p.found.join(), 'and remembers it');
 
 const errors = [...pageErrors, ...await g(() => window.neon402.errors)];
 check(!errors.length, `no errors ${JSON.stringify([...new Set(errors)].slice(0, 4))}`);

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RACE_DISTANCE, RACE_FORMATS, ROLL_LEAD, ROLL_SPEED, TRACK_IDS, WEATHERS } from '../../src/core/types';
-import type { OwnedCar, RaceFormat, RaceSetup, TrackId } from '../../src/core/types';
+import { CITY_IDS, RACE_DISTANCE, RACE_FORMATS, ROLL_LEAD, ROLL_SPEED, SITE_IDS, TRACK_IDS, WEATHERS } from '../../src/core/types';
+import type { OwnedCar, Profile, RaceFormat, RaceSetup, TrackId } from '../../src/core/types';
 import {
   CAREER, RaceSim, UNLOCKS, applyResult, autoTune, bestOf, buildUpgrades, careerRaces, careerSetup, dailyRace, districtOf, formatEt, makeOwnedCar,
-  metres, openFormats, pickWeather, quickRaces, advanceSeason, withBest,
+  metres, openFormats, openTracks, pickTrack, pickWeather, quickRaces, advanceSeason, withBest,
 } from '../../src/sim';
 import { CARS, input, race } from './helpers';
 import { AVERAGE, BEGINNER, GOOD, garage, maxed, winRate } from './people';
@@ -172,7 +172,7 @@ describe('career and menus', () => {
     for (let n = 0; n <= 10; n++) { expect(at(n).length - last).toBeLessThanOrEqual(1); last = at(n).length; }
     expect(at(10)).toHaveLength(RACE_FORMATS.length);
     expect(new Set(Object.values(UNLOCKS)).size).toBe(Object.values(UNLOCKS).length);
-    expect(Math.max(...Object.values(UNLOCKS))).toBeLessThan(10);
+    const { airfield, tunnel, ...rest } = UNLOCKS; expect(Math.max(...Object.values(rest))).toBeLessThan(10); expect(Math.max(airfield, tunnel)).toBeLessThan(15);
   });
   it('whoever picks gets what was picked; new players get the classic', () => {
     for (const f of RACE_FORMATS) for (const w of WEATHERS) for (const q of quickRaces(garage(car()), 3, { format: f, weather: w, track: 'zurich' }))
@@ -190,19 +190,20 @@ describe('career and menus', () => {
     for (let i = 0; i < 1000; i++) if (pickWeather(i / 1000, (i * 7 % 1000) / 1000, 0.3) === 'rain') rain++;
     expect(rain).toBe(300);
   });
-  it('tracks may come and go: nothing counts on exactly five', () => {
-    const ids = TRACK_IDS as TrackId[], extra = 'somewhere' as TrackId;
-    ids.push(extra);
-    try {
-      const used = new Set<string>();
-      const p = { ...garage(car()), stats: { ...garage(car()).stats, races: 20 } };
-      for (let s = 0; s < 80; s++) { for (const q of quickRaces(p, s)) used.add(q.setup.track); used.add(dailyRace(p, `2027-0${1 + s % 9}-1${s % 10}`).setup.track); }
-      expect(used.has(extra)).toBe(true);
-      expect(districtOf(extra, 3)).toBeGreaterThanOrEqual(1);
-      expect(districtOf(extra, 3)).toBeLessThanOrEqual(5);
-      const s = { ...setup('quarter'), track: extra };
-      expect(race(s, p, 0.8).result.et).toBeGreaterThan(5);
-    } finally { ids.pop(); }
+  it('tunnel and airfield come after a few races, then each track is drawn equally often', () => {
+    const at = (races: number, seen: string[] = []): Profile => ({ ...garage(car()), seen, stats: { ...garage(car()).stats, races } });
+    expect(openTracks(at(0))).toEqual(CITY_IDS);
+    expect(openTracks(at(UNLOCKS.airfield))).toEqual([...CITY_IDS, 'airfield']);
+    expect(openTracks(at(UNLOCKS.tunnel))).toEqual(TRACK_IDS);
+    const count = (open: TrackId[]) => { const n: Record<string, number> = {}; for (let i = 0; i < 7000; i++) { const t = pickTrack(i / 7000, open); n[t] = (n[t] ?? 0) + 1; } return n; };
+    expect(Object.keys(count(CITY_IDS)).sort()).toEqual([...CITY_IDS].sort());
+    const all = count(TRACK_IDS); for (const t of TRACK_IDS) expect(Math.abs(all[t] - 1000), t).toBeLessThan(30);
+    for (const [races, sites] of [[UNLOCKS.airfield - 1, []], [40, [...SITE_IDS]]] as const) {
+      const used = new Set<TrackId>(), p = at(races);
+      for (let s = 0; s < 120; s++) { for (const q of quickRaces(p, s)) used.add(q.setup.track); used.add(dailyRace(p, `2027-0${1 + s % 9}-${10 + s % 19}`).setup.track); }
+      expect([...used].filter(t => (SITE_IDS as TrackId[]).includes(t)).sort()).toEqual([...sites].sort());
+    }
+    for (const t of SITE_IDS) { expect(districtOf(t, 3)).toBeGreaterThanOrEqual(1); expect(districtOf(t, 3)).toBeLessThanOrEqual(5); for (const f of RACE_FORMATS) expect(race({ ...setup(f), track: t }, at(20), 0.8).result.et).toBeGreaterThan(4); }
   });
 });
 
