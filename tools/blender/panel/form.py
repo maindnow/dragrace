@@ -25,10 +25,26 @@ STANCE = dict(
     drop=.040,                             # roof lower by (m)
     rake=1.10,                             # windscreen and rear screen flatter by this factor
     wedge=.9,                              # degrees: nose down, tail up, turning about the middle of the car
-    haunch=.020,                           # hips wider over the rear wheels (m); half of it is taken out of the doors
-    flare=(.034, .046),                    # how far the arches stand out, front and rear (m)
-    flush=.004,                            # tyre inside the arch edge by (m); smaller = wheels further out
-    splitter=.030, brow=.020)              # blade under the stock nose (m), dark band over the lamps at its inner end (m)
+    haunch=.012,                           # whole body wider over the rear wheels (m); half of it is taken out of the doors
+    crest=(.046, .078),                    # muscle over the wheels (m, front and rear): pushes the waist crease out, the shoulder stays: crisp upper ledge
+    crest_len=(.50, .72, .78, .60),        # how far it runs: front wheel to the nose, front wheel into the door, rear wheel into the door, to the tail
+    shelf=(.012, .030),                    # shoulder pulled in above the crest: turns the ledge into a shelf that shows from behind and above
+    rise=.016,                             # the waist crease climbs over the wheels by (m)
+    tuck=(.020, .045),                     # lower bumper corners pulled in, nose and tail (m)
+    kick=.030,                             # boot edge kicked up by (m), for height lines that go through S.kicked
+    flare=(.016, .020),                    # arch lip stands out (m)
+    flush=.002,                            # tyre inside the arch edge by (m); smaller = wheels further out
+    splitter=.052, brow=.026)              # blade under the stock nose (m), dark band over the lamps at its inner end (m)
+
+# character line on the doors: heights at the front bumper, front and rear end of the doors, rear bumper; the shelf of the bumpers is the same line
+LINES = dict(mid=(.565, .588, .608, .612), low=(.500, .485, .500, .560), high=(.590, .650, .685, .670), wedge=(.545, .560, .655, .680))
+LINES["none"] = LINES["mid"]
+# roof lines: starting values for S.cabin(**CABIN[...], XB=..., XT=...) on a car of 2.67 m wheelbase; stance drop and rake come on top
+CABIN = dict(
+    notch=dict(zw=(-.680, 2.05), zb=(1.460, 1.66), YR=L([(-.5, 1.200), (-.12, 1.252), (.20, 1.283), (.55, 1.288), (.95, 1.264), (1.4, 1.20)])),
+    fastback=dict(zw=(-.660, 1.75), zb=(2.10, 2.45), y0=.920, ys=(.840, 1.045, 1.215), YR=L([(-.5, 1.235), (-.05, 1.288), (.30, 1.298), (.70, 1.288), (1.15, 1.262), (1.8, 1.16)]), hr=(.16, .15, .14), zn=(-.60, 1.25)),
+    hatch=dict(zw=(-.680, 2.05), zb=(1.800, .62), YR=L([(-.5, 1.200), (-.12, 1.252), (.20, 1.285), (.55, 1.300), (1.1, 1.290), (1.6, 1.262)]), zn=(-.6, 1.50)),
+    mid=dict(zw=(-1.000, 2.10), zb=(1.10, 2.4), ys=(.84, 1.03, 1.17), YR=L([(-.8, 1.10), (-.45, 1.165), (-.1, 1.205), (.2, 1.208), (.6, 1.180), (1.1, 1.10)]), zn=(-.9, .7)))
 
 
 class Form:
@@ -60,9 +76,33 @@ class Form:
         """a height line of the upper body (shoulder) with the wedge"""
         return lambda z: f(z) + s.lift(z)
 
-    def arches(s, front=1.0, rear=1.0, pw=2.7, hold=.050, out=.210):
-        """wheel blisters from the stance; pw 2 round, 2.7 square with soft corners, 4 box"""
-        s.blisters = [(s.ZF, s.st["flare"][0] * front, s.RA + hold, s.RA + out, pw), (s.ZR, s.st["flare"][1] * rear, s.RA + hold, s.RA + out, pw)]
+    def kicked(s, f, z1, run=.24):
+        """height line with a crisp kick-up that ends at z1"""
+        return lambda z: f(z) + s.st["kick"] * np.clip((np.asarray(z, float) - z1 + run) / run, 0, 1.25) ** 2.2
+
+    def hips(s, f):
+        """shoulder height that swells over the wheels"""
+        return lambda z: f(z) + s.st["rise"] * (.5 * s.crest(z)[0] + .9 * s.crest(z)[1])
+
+    def belt(s, nose, tail, line="mid", shelf=(.014, .0105, .0105, .014), depth=.0055):
+        """rings 4 and 5: bumper shelf at nose and tail, character line on the doors. line: a name from LINES, four heights or "none"
+        -> y4, y5, half depth of the line (0 for none)"""
+        h = LINES[line] if isinstance(line, str) else line
+        z = (-1.9, -.9, .9, 1.9)
+        return (s.yl(nose, list(zip(z, h)), tail), s.yl(nose + .014, [(a, b + c) for a, b, c in zip(z, h, shelf)], tail + .014), 0.0 if line == "none" else depth)
+
+    ARCH = dict(lip=(.020, .058, 2.3), round=(.018, .050, 2.0), square=(.022, .060, 3.2), box=(.085, .108, 4.0), soft=(.050, .210, 2.7))
+
+    def arches(s, kind="lip", front=1.0, rear=1.0, pw=None):
+        """arch lips from the stance. lip: narrow and crisp, round: classic, square: angular, box: wide flat box flare (use flare=.035 and more), soft: old wide blister"""
+        a, b, p = s.ARCH[kind]; p = pw or p
+        s.blisters = [(s.ZF, s.st["flare"][0] * front, s.RA + a, s.RA + b, p), (s.ZR, s.st["flare"][1] * rear, s.RA + a, s.RA + b, p)]
+
+    def crest(s, z, flat=0.0):
+        """(front, rear) weight 0..1 of the muscle over the wheels; flat: stays full up to this distance from the axle"""
+        z = np.asarray(z, float); a, b, c, d = s.st["crest_len"]
+        g = lambda dz, l0, l1: 1 - smooth(np.where(dz < 0, -dz / l0, dz / l1), np.maximum(.10, np.minimum(.85, flat / np.where(dz < 0, l0, l1))), 1.0)
+        return g(z - s.ZF, a, b), g(z - s.ZR, c, d)
 
     def u(s, z):
         return s.U0 + (np.asarray(z, float) - s.zn[0])
@@ -107,15 +147,26 @@ class Form:
         return P + np.stack([-inn[:, 0] * d, 0 * d, -inn[:, 1] * d], 1)
 
     def body(s, rings, crown, h, top, hs, straight=.025):
+        def muscle(k, r):
+            """ring k with crest and tuck from the stance"""
+            c = (0, 0, .08, .22, .46, .50, 1.0, 0)[k]; h = s.st["shelf"] if k == 7 else (0, 0); q = (1.3, 1.0, 1.0, .45, 0, 0, 0, 0)[k]
+            (ca, cb), (ta, tb), rise = s.st["crest"], s.st["tuck"], s.st["rise"]
+
+            def side(z, f=r.side):
+                a, b = s.crest(z, 0 if k > 5 else s.RA)      # lower body keeps its width across the whole arch, or the tyre stands proud at its ends
+                return f(z) + c * (ca * a + cb * b) - h[0] * a - h[1] * b - q * (ta * smooth(-np.asarray(z, float), -s.ZF + s.RA + .02, -s.zn[0] + .12) + tb * smooth(z, s.ZR + s.RA + .02, s.zn[1] + .12))
+            y = r.y if k != 6 else (lambda u, f=r.y: f(u) + rise * sum(s.crest(np.asarray(u, float) - s.U0 + s.zn[0])))
+            return Ring(r.nose, side, r.tail, *r.h, y)
+        rings = [muscle(k, r) for k, r in enumerate(rings)]
         s.rings, s.top = rings, top
         s.shell = Shell(rings, crown, h, top, hs, zn=s.zn, deform=s.deform)
         s.shell.upright = True
         s.shellC = s.shell.centre(straight)
-        # wheels flush with the narrowest point of the upper arch edge
-        a = np.radians(np.linspace(50, 130, 17)); s.TRACK = []
+        # wheels flush with the narrowest point of the upper arch edge; at its lower ends the tyre may stand proud by 4 mm (tests/render/poke.mjs allows 8)
+        a = np.radians(np.linspace(25, 155, 27)); low = np.where(np.abs(a - np.pi / 2) > np.radians(41), .004 + .009 + s.st["flush"], 0); s.TRACK = []
         for zc in (s.ZF, s.ZR):
             q = s.shell.inv(np.stack([zc + (s.RA + .004) * np.cos(a), s.R + (s.RA + .004) * np.sin(a)], 1), "side")
-            s.TRACK.append(round(float(s.shell.raw(*q.T)[:, 0].min()) - s.TYRE / 2 - .011 - s.st["flush"], 4))
+            s.TRACK.append(round(float((s.shell.raw(*q.T)[:, 0] + low).min()) - s.TYRE / 2 - .009 - s.st["flush"], 4))
         return s.shell
 
     # cabin ---------------------------------------------------------------------

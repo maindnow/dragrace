@@ -123,6 +123,43 @@ def ring_lamp(c, half, r, zf, prof, back=False, seg=6, skew=0.0):
     return facing(m, (0, 0, 1)), rows
 
 
+def mirror(kind, c, foot, w=None, h=None, d=None, yaw=.10, shell="Paint"):
+    """door mirror on the right side, glass to the rear. kind: wedge (slim blade on a thin stalk), aero (90s, soft drop on a sail foot),
+    bullet (classic round, use shell="Chrome"), boxy (80s block)"""
+    if kind == "boxy":
+        return boxy_mirror(c, w or .205, h or .112, d or .105, yaw, foot)
+    W, H, D = {"wedge": (.196, .084, .150), "aero": (.190, .108, .135), "bullet": (.118, .118, .150)}[kind]
+    w, h, d = w or W, h or H, d or D
+    S = []
+    if kind == "wedge":                             # tall and blunt inside at the glass, thin blade outside and in front
+        pr = [(-w / 2, -h * .40, .016), (w * .30, -h * .50, .018), (w / 2, -h * .10, .012), (w * .47, h * .30, .014), (-w * .44, h / 2, .016)]
+        st = [(-1.0, .50, .16, .018, -.10), (-.90, .66, .34, .012, -.08), (-.62, .84, .66, .006, -.03), (-.28, .96, .92, .002, 0), (0, 1, 1, 0, 0)]
+    elif kind == "aero":
+        pr = [(-w / 2, -h * .46, .034), (w / 2, -h * .40, .040), (w * .46, h * .44, .044), (-w * .47, h / 2, .030)]
+        st = [(-1.0, .36, .30, -.014, -.05), (-.93, .58, .54, -.010, -.03), (-.68, .82, .80, -.004, -.01), (-.30, .96, .96, 0, 0), (0, 1, 1, 0, 0)]
+    else:
+        a = np.linspace(0, 2 * np.pi, 19)[:-1]; pr = np.stack([np.cos(a) * w / 2, np.sin(a) * h / 2], 1)
+        st = [(-1.0, .06, .06, 0, 0), (-.94, .36, .36, 0, 0), (-.76, .66, .66, 0, 0), (-.46, .90, .90, 0, 0), (-.16, 1, 1, 0, 0), (0, .99, .99, 0, 0)]
+    p = np.asarray(pr) if kind == "bullet" else rpoly(pr, 3, 1)
+    for z, kx, ky, dx, dy in st:
+        S.append(np.stack([p[:, 0] * kx + dx, p[:, 1] * ky + dy * h, np.full(len(p), z * d)], 1))
+    sh = grid(np.stack(S), close_v=True, angle=40)
+    if (sh.n * (sh.v - sh.v.mean(0))).sum() < 0: sh = sh.flip()
+    cap = facing(disc_fan(S[0]), (0, 0, -1)); g = S[-1]; k = np.array([.94, .90, 1])
+    rim = facing(grid(np.stack([g, g * k, g * k - [0, 0, .007]]), close_v=True, angle=25), (0, 0, 1)); gl = facing(disc_fan(g * k - [0, 0, .006]), (0, 0, 1))
+    R = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]])
+    out = {shell: join([sh, cap]).transform(R, c), "Trim": rim.transform(R, c)}
+    out["Chrome"] = join([out["Chrome"], gl.transform(R, c)]) if shell == "Chrome" else gl.transform(R, c)
+    p0, p1 = np.array(foot, float), np.array(c, float) + [-w * .30, -h * .36, -d * .42]
+    a, b = {"wedge": (.020, .0045), "aero": (.034, .012), "bullet": (.0075, .0075)}[kind]; A = []
+    for t in np.linspace(0, 1, 5):
+        q = p0 * (1 - t) + p1 * t + [0, -.012 * np.sin(t * np.pi) * (kind == "wedge"), 0]; j = 1.5 - .6 * t
+        A.append(q + rect_sec(a * j, b * j, min(a, b) * .9 * j)[:, [2, 1, 0]])
+    m = loft(A, angle=40); key = "Chrome" if shell == "Chrome" else "Trim"
+    out[key] = join([out[key], m])
+    return out
+
+
 def boxy_mirror(c, w=.205, h=.112, d=.105, yaw=.10, foot=(.775, .925, -.52)):
     """angular door mirror, glass faces +z (right side)"""
     out = {}

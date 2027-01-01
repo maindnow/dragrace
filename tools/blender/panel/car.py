@@ -145,7 +145,11 @@ class PanelCar:
         for zc, _a, r1, r2, pw in S.blisters:
             k = (np.abs(c) ** pw + np.abs(np.where(s_ > 0, s_, s_ * .75)) ** pw) ** (-1 / pw)
             w = r2 - r1
-            for r in (r1 - .005, r1, r1 + .005, r1 + .135 * w, r1 + .28 * w, r1 + .44 * w, r1 + .64 * w, r1 + .95 * w):
+            rs = [r1 - .005, r1, r1 + .005]
+            for f in (.135, .28, .44, .64, .95):
+                if r1 + f * w - rs[-1] > .006:
+                    rs.append(r1 + f * w)
+            for r in rs:
                 p = np.stack([zc + r * k * c, S.R + r * k * s_], 1)
                 q = s.body.inv(p[p[:, 1] > .25], "side")
                 q = q[(q[:, 1] < 6.95) & ((np.arange(len(q)) % 3 == 0) | ((q[:, 1] > 3.7) & (q[:, 1] < 5.25)))]
@@ -324,7 +328,7 @@ class PanelCar:
         s.G.panel(node, skin.cut, b or a, mat, gap=0, bevel=0, flange=0, depth=.003)
 
     # ── openings ────────────────────────────────────────────────────────────
-    def honeycomb(s, node, skin, region, pitch=.062, w=.0038, back=.030, depth=.012, mat="Gloss", grow=0.0):
+    def honeycomb(s, node, skin, region, pitch=.070, w=.0040, back=.030, depth=.012, mat="Gloss", grow=0.0):
         s.G.add(node, mat, bars(hexgrid(skin.xy(region).buffer(grow), pitch), lambda q: skin.zf(q) + back, w, depth))
 
     def blades(s, node, skin, u1, t0, t1, at=(.22, .50, .78), back=.016, mat="Gloss", h=.007, depth=.030):
@@ -335,9 +339,9 @@ class PanelCar:
             p = lo * (1 - k) + hi * k; p[0, 0] = 0; p[:, 2] += back
             s.G.add(node, mat, facing(sweep(p, [(depth, h * .57), (.004, h), (0, h * .43), (0, -h * .43), (.004, -h), (depth, -h * .57)], np.tile([0, 1., 0], (9, 1)), angle=50), (0, 0, -1)))
 
-    def intercooler(s, x=.43, y0=.250, y1=.430, z=-2.055, n=10):
+    def intercooler(s, x=.43, y0=.250, y1=.430, z=-2.055, n=7):
         for y in np.linspace(y0, y1, n):
-            s.G.add("body", "Chrome", box((x / 2, y, z), (x, .0075, .030), 0))
+            s.G.add("body", "Chrome", box((x / 2, y, z), (x, .0095, .030), 0))
         s.G.add("body", "Grille", box((x / 2, (y0 + y1) / 2, z + .015), (x, y1 - y0 + .02, .030), 0))
         s.G.add("body", "Chrome", box((x + .022, (y0 + y1) / 2, z + .005), (.046, y1 - y0 + .025, .055), .010))
 
@@ -401,6 +405,27 @@ class PanelCar:
         s.G.add("body", "Paint", loft([p[i] + n[i] * (-.004 - .008 * abs(w[i]) ** 8) + sec[:, :1] * np.array([0, 1., 0]) * (1 - .25 * abs(w[i]) ** 6) + sec[:, 1:2] * n[i] for i in range(9)], angle=40))
         return s.CUP
 
+    def door_handle(s, kind, z0, z1, y, **k):
+        """flush: flap in a pocket, flap: paddle level with the door over a dark finger slot, pull: bar standing off the door, none
+        -> region to cut out of the door (empty for pull and none)"""
+        if kind == "flush":
+            return s.handle(z0, z1, y, **k)
+        if kind == "flap":
+            h = k.get("h", .019); sk = k.get("skin") or s.B
+            R_ = sk.side([(z0, y - h, .006), (z1, y - h, .006), (z1, y + h, .006), (z0, y + h, .006)], 3, .03)
+            sl = sk.side([(z0 + .006, y - h - .016, .005), (z1 - .035, y - h - .016, .005), (z1 - .022, y - h - .004, .003), (z0 + .006, y - h - .004, .003)], 3, .03)
+            sk.panel("body", R_); sk.over(sl, "Gloss")
+            return R_
+        if kind == "pull":
+            s.pull_handle(z0, z1, y, **k)
+        return Polygon()
+
+    def intakes(s, skin, n, y0=.214, y1=.436, half=.535, corner=(.585, .790), lean=.065):
+        """front openings -> (mouth or None, [corner ducts]). n: 0 closed nose, 1 one mouth, 2 two corner ducts only, 3 mouth and corner ducts"""
+        M = skin.front([(0, y0), (half, y0, .025), (half - lean, y1, .03), (0, y1)]) if n in (1, 3) else None
+        a, b = corner
+        return M, [skin.front([(a + .022, y0 + .012, .015), (b, y0 + .024, .02), (b, y1 + .030, .03), (a - lean, y1 + .034, .015)])] if n >= 2 else []
+
     def pull_handle(s, z0, z1, y, mat="Chrome", h=.011):
         """bar handle standing off the door"""
         q = s.body.inv(np.stack([np.linspace(z0, z1, 11), np.full(11, y)], 1), "side"); p, _, _, n = s.B.cut.frame(q)
@@ -422,8 +447,8 @@ class PanelCar:
             piv = s.on_ws(xp, -.004) + n * .004; piv[2] -= .035; piv[1] += .012
             s.G.add("body", mat, wiper(f, None, piv, n), sym=False)
 
-    def mirrors(s, c, foot, **k):
-        s.G.put("body", boxy_mirror(c, foot=foot, **k))
+    def mirrors(s, c, foot, kind="wedge", **k):
+        s.G.put("body", mirror(kind, c, foot, **k))
 
     def plate_front(s, node, skin, y=.508, w=.34, h=.072):
         from neon.parts import plate
@@ -492,11 +517,14 @@ class PanelCar:
         return Skin(s, sh, c)
 
     # ── export ──────────────────────────────────────────────────────────────
-    def finish(s, raw=False, limit=84000, ao_floor=()):
+    def finish(s, raw=False, limit=78500, ao_floor=()):
         """raw: unreduced file for the previews. limit: triangles incl. all parts before the wheels"""
         from neon import finish
         from .kit import lod
+        from . import panel_built
         S, G = s.S, s.G
+        if not raw and s.id not in panel_built():
+            sys.exit(f"{s.id} is not released: set INSTALLED = True in panel/cars/{s.id}/build.py to replace the car in public/assets/cars")
         if not raw:
             G.reduce(limit)
         A = G.asset()
@@ -507,7 +535,7 @@ class PanelCar:
             A.empty("wheel_" + w, (sx * S.TRACK[x], S.R, z), {"radius": S.R, "width": S.TYRE})
         A.extras.setdefault("part_wide_1", {"trackOffset": 0, "trackOffsetRear": 0, "tireScale": 1.0})
         print({n: A.tris(n) for n in A.nodes if A.tris(n)}, A.tris())
-        A.nq, A.grid = 16, 2.0 ** -13; agree(A)
+        A.nq, A.grid = 32, 2.0 ** -13; agree(A)
         if raw:
             A.write(f"{os.environ['NEON_SCRATCH']}/raw/{s.id}.glb")
         else:

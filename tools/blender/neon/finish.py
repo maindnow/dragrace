@@ -132,6 +132,9 @@ def lod(asset, limit=11500):
 
 
 def export(asset, name, meta=None, with_lod=True):
+    from panel import panel_built
+    if name in panel_built() and (meta or {}).get("extras", {}).get("builder") != "panel":
+        raise SystemExit(f"{name} is built with the panel kit: python3 panel/build.py {name}. The old cars/{name}.py would overwrite it, nothing written.")
     os.makedirs(OUT, exist_ok=True)
     raw = os.path.join(SCRATCH, "raw")
     os.makedirs(raw, exist_ok=True)

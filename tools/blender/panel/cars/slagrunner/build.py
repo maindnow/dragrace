@@ -44,7 +44,7 @@ def build():
     c.exhausts(R, .52, .225, 2.40, .044)
     c.lights((.66, .532), (.56, .74))
     # furniture
-    c.pull_handle(.45, .60, .742); c.wipers(); c.mirrors((.945, 1.000, -.330), (.775, .945, -.360))
+    c.door_handle("pull", .45, .60, .742); c.wipers(); c.mirrors((.930, 1.010, -.330), (.775, .945, -.360), kind="bullet", shell="Chrome")
     for i in range(6):                                                    # louvres over the rear screen
         z = 1.20 + .140 * i; x = np.linspace(0, .50 - .022 * i, 9); w = c.cab
         u = lambda z_: np.stack([x, np.full(9, z_)], 1)

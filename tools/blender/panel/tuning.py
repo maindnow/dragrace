@@ -287,7 +287,7 @@ class Flare:
         if bolts:
             i = np.linspace(7, n - 8, bolts).round().astype(int)
             t = unit(np.cross(P[i + 1, 10] - P[i - 1, 10], P[i, 11] - P[i, 9])); t *= np.sign(t[:, :1])
-            G.add(node, "Chrome", join([revolve([(.0085, -.004), (.0085, .0015), (.0060, .0035), (0, .0042)], 7, axis=tuple(b_), center=tuple(a_), angle=180) for a_, b_ in zip(P[i, 10], t)]))
+            G.add(node, "Chrome", join([revolve([(.0085, -.002), (.0080, .0022), (0, .0040)], 6, axis=tuple(b_), center=tuple(a_), angle=180) for a_, b_ in zip(P[i, 10], t)]))
         return s
 
 

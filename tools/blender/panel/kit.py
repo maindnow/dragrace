@@ -114,7 +114,7 @@ class Kit:
             s.add(node, mat, cut.skin([L], depth=-lift), sym)
 
     ERR = {"Paint": (1.0, .45), "Glass": (.35, .6), "GlassDark": (1.2, .15), "Gloss": (1.3, .15), "HeadlightGlass": (1.5, .12), "TailGlass": (1.5, .1), "Chrome": (1.2, .08), "TailEmit": (1.2, .1),
-           "Interior": (4.0, .02), "InteriorAccent": (4.0, .02), "Underbody": (3.0, .02), "Grille": (2.0, .03), "Trim": (1.6, .06), "Carbon": (1.3, .15)}
+           "Interior": (6.0, .02), "InteriorAccent": (6.0, .02), "Underbody": (6.0, .01), "Grille": (2.0, .03), "Trim": (1.6, .06), "Carbon": (1.3, .15)}
 
     def reduce(s, limit, e=.00008, tuned=1.7):
         """quadric reduction with the exact normals as attributes until half + mirror fit the budget"""
