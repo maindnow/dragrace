@@ -17,12 +17,12 @@ def build(parts="all"):
     B, BC, body = c.B, c.BC, c.body
     BF0, BR0 = "part_bumperF_0", "part_bumperR_0"
     # ── cut lines: the bonnet dips into the slit towards the centre ──
-    c.cut_lines(hood=dict(z0=-2.058, rear=lambda x: -.765 + .17 * x * x, t=6.60, low=[(0, 5.66), (.60, 6.06), (.86, 6.60)], xr=.745), lid=dict(front=lambda x: 1.665 - .10 * x * x, z1=2.225, t=6.62, xr=.715), foot=dict(dlo_r=1.14))
+    c.cut_lines(hood=dict(z0=-2.030, rear=lambda x: -.765 + .17 * x * x, t=6.60, low=[(0, 5.66), (.60, 6.06), (.713, 6.60)], xr=.745), lid=dict(front=lambda x: 1.665 - .10 * x * x, z1=2.225, t=6.62, xr=.715), foot=dict(dlo_r=1.14))
     T = c.T_
     c.doors(lambda y: -.580 + .06 * (y - .5), lambda y: .640 + .16 * (y - .5) - .02 * np.sin(np.clip((y - .25) / .7, 0, 1) * np.pi))
     TOP = lambda q: np.interp(q, [0, .60, 1.12], [5.66, 6.06, 6.14])
     SLIT = poly(rpoly([(0, 5.0), (.93, 5.0), (1.13, 5.72, .03), (1.10, 6.14, .02), (.60, 6.06), (0, 5.66)], step=.03))
-    SHUT = poly([(.60, 6.06), (.90, 6.10), (.90, T), (.86, T)])                             # strip between slit and bonnet corner belongs to the wing
+    SHUT = poly([(.60, 6.06), (.90, 6.10), (.90, T), (c.uh, T)])                             # strip between slit and bonnet corner belongs to the wing
     c.BF, c.BR = rect(0, c.uF, 0, 5.0), rect(c.uR, c.UB, 0, 5.0)
     c.side_panels(front=[c.BF, SLIT], rear=[c.BR])
     c.WING = biggest(c.WING.union(SHUT.difference(SLIT)).difference(SLIT).buffer(0))

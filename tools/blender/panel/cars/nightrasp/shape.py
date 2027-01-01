@@ -5,8 +5,8 @@ from panel.surf import Line as L, K, Top, smooth
 from panel.form import Form, CABIN
 
 XP = L([(-2.45, .785), (-2.0, .858), (-1.405, .898), (-.6, .880), (.2, .876), (.9, .898), (1.405, .918), (1.9, .894), (2.45, .795)])
-S = Form(wb=2.81, R=.358, RA=.388, tyre=.285, XP=XP, zn=(-2.04, 2.08), drop=.045, wedge=1.5, rake=1.12, crest=(.058, .100), crest_len=(.55, .62, .70, .62), shelf=(.020, .046), rise=.030,
-         haunch=.022, tuck=(.030, .062), kick=.046, flare=(.018, .024), splitter=.066, brow=.022,
+S = Form(wb=2.81, R=.358, RA=.390, tyre=.285, XP=XP, zn=(-2.04, 2.08), drop=.045, wedge=1.5, rake=1.12, crest=(.058, .100), crest_len=(.55, .62, .70, .62), shelf=(.020, .046), rise=.030,
+         haunch=.022, tuck=(.016, .055), kick=.046, flare=(.018, .024), splitter=.066, brow=.022, flush=.006,
          bow=L([(0, 0), (.25, .006), (.55, .050), (.82, .135), (1.0, .215)]), bowr=L([(0, 0), (.3, .004), (.6, .040), (.85, .105), (1.0, .165)]))
 
 # ── top: sunken centre between two raised ribs that run out of the slit, sharp wing crests ──

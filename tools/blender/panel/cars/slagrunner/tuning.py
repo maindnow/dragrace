@@ -37,7 +37,7 @@ def tuning(c, bumper, rear, claws):
     BC.panel(n, c.HOOD.difference(NOSE), "Carbon", holes=[c.VENT], seam=c.near("lip"))
     BC.panel(n, c.HOOD.intersection(NOSE), "Gloss", seam=c.near("lip"))
     BC.opening(n, c.VENT, (0, -.030, .01), "Gloss", "Grille", .95)
-    G.put(n, cowl_scoop(c, -.815, -1.95, .340, .085, tail=.45, lean=.02))
+    G.put(n, cowl_scoop(c, -.815, -1.95, .340, .085, tail=.45, lean=.02), sym=False)
     # ── spoilers ──
     ducktail(c, "part_spoiler_1", 2.20, lambda x: 2.550 - .060 * (x / .7) ** 2, .690, .085, over=.035)
     pedestal_wing(c, "part_spoiler_2", 2.230, 1.145, .800, .250, .46, attack=7, sweep=.05, tipdrop=.05, foot_z=2.33, mat="Gloss", stand="Paint")

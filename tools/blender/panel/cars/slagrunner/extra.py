@@ -106,7 +106,7 @@ def shaker(c, node, z0, z1, half, h, sink=.045, gap=.022, mat="Gloss", **k):
     from panel.tuning import scoop
     V = c.BC.top([(0, z0 - gap), (half + gap, z0 - gap, .05), (half * .80 + gap, z1 + gap, .05), (0, z1 + gap)], ur=(0, .85), tr=(7.9, 12.5))
     c.BC.opening(node, V, (0, -sink * 1.5, 0), "Gloss", "Underbody", 1.0)
-    c.G.put(node, remap(scoop(ground(lambda x, z: c.S.top(x, z) - sink), z0, z1, half, h + sink, **k), Paint=mat))
+    c.G.put(node, remap(scoop(ground(lambda x, z: c.S.top(x, z) - sink), z0, z1, half, h + sink, **k), Paint=mat), sym=False)
     return V
 
 
@@ -158,12 +158,12 @@ def lamp(c, node, skin, x, y, r, back=.05, halo=True, z=None, bezel="Chrome", am
     """round lamp with a lit ring at its rim, readable from far away; z: fixed depth instead of `back` behind the skin"""
     from neon.car import bowl, dome
     p = np.array([x, y, z if z is not None else float(skin.zf([[x, y]])[0]) + back]); A = c.G.add; ax = (0, 0, 1)
-    A(node, "Chrome", bowl(p, r, r * .55, (0, 0, -1), 24, .2))
+    A(node, "Chrome", bowl(p, r, r * .55, (0, 0, -1), 30, .2))
     A(node, "SignalEmit" if amber else "HeadlightEmit", dome(p + [0, 0, r * .36], r * .44, r * .34, (0, 0, -1), 14, 3, .01))
     if halo:
-        A(node, "HeadlightEmit", facing(revolve([(r * .97, .002), (r * .96, -.002), (r * .84, .001), (r * .83, .006)], 28, axis=ax, center=p), (0, 0, -1)))
-    A(node, bezel, revolve([(r * 1.14, .030), (r * 1.14, -.004), (r * 1.08, -.009), (r * .99, -.003), (r * .97, .004)], 28, axis=ax, center=p))
-    A(node, "HeadlightGlass", dome(p, r * .98, r * .16, (0, 0, -1), 18, 2, .0))
+        A(node, "HeadlightEmit", facing(revolve([(r * .97, .002), (r * .96, -.002), (r * .84, .001), (r * .83, .006)], 36, axis=ax, center=p), (0, 0, -1)))
+    A(node, bezel, revolve([(r * 1.14, .030), (r * 1.14, -.004), (r * 1.08, -.009), (r * .99, -.003), (r * .97, .004)], 36, axis=ax, center=p))
+    A(node, "HeadlightGlass", dome(p, r * .98, r * .16, (0, 0, -1), 26, 2, .0))
 
 
 def front_plate(c, node, skin, y, w=.34, h=.072, fwd=.006):
@@ -172,3 +172,71 @@ def front_plate(c, node, skin, y, w=.34, h=.072, fwd=.006):
     z = min(skin.zf([[x, y + d] for x in np.linspace(0, w / 2, 4) for d in np.linspace(-h / 2, h / 2, 5)])) - fwd
     for k, m in plate((0, 0, 0), 0, w, h).items():
         c.G.add(node, k, m.transform(np.diag([-1., 1, -1]), (0, y, z)), sym=False)
+
+
+def feats(c, kind, pts):
+    """mesh line along a run of points in a projection; stops at the crease rows like the kit's own lines"""
+    q = c.body.inv(pts, kind); z = (np.min(np.abs(q[:, 1][:, None] - np.arange(1, 8)), 1) < .13) | ((q[:, 1] > 4) & (q[:, 1] < 5))
+    for i in np.split(np.arange(len(q)), np.flatnonzero(np.diff(z.astype(int))) + 1):
+        if len(i) > 3 and not z[i[0]]:
+            c.B.cut.feats.append(q[i])
+
+
+def stacks(c, node, zc, half=.100, pitch=.115, h=.165, r=.040):
+    """eight open intake trumpets standing in a hole of the bonnet -> the hole"""
+    V = c.BC.top([(0, zc - 2.15 * pitch), (half + r + .025, zc - 2.15 * pitch, .04), (half + r + .025, zc + 2.15 * pitch, .04), (0, zc + 2.15 * pitch)], ur=(0, .85), tr=(7.9, 12.5))
+    c.BC.opening(node, V, (0, -.07, 0), "Gloss", "Underbody", 1.0); A = c.G.add
+    for i in range(4):
+        z = zc + (i - 1.5) * pitch; x = half; y = float(c.S.top(np.array([x]), np.array([z]))[0]); ax = unit(np.array([.16, 1.0, 0])); p = (x - .01, y - .050, z); H = h + .050
+        A(node, "Chrome", revolve([(r * .62, 0), (r * .64, H * .55), (r * .76, H * .84), (r * .97, H * .97), (r, H), (r * .94, H + .002), (r * .72, H * .90), (r * .58, H * .70)], 20, axis=tuple(ax), center=p, angle=50))
+        A(node, "Underbody", facing(revolve([(r * .60, H * .72), (0, H * .72)], 14, axis=tuple(ax), center=p), (0, 1, 0)))
+    y = float(c.S.top(np.array([0.]), np.array([zc]))[0])
+    A(node, "Gloss", box((half * .8, y - .020, zc), (half * 1.6 + .02, .035, 4 * pitch), .008)); A(node, "Chrome", tube([(.012, y + .01, zc - 1.9 * pitch), (.012, y + .01, zc + 1.9 * pitch)], .009, 7))
+    return V
+
+
+def side_pipes(c, node, z0, z1, x, y, r=.036, n=1, cover=True):
+    """long pipe along the sill with a slotted heat shield; ends in a trumpet that turns outwards"""
+    P = [(x - .22, y + .045, z0 - .05), (x - .05, y + .012, z0 + .01), (x, y, z0 + .12), (x, y, z1 - .16), (x + .010, y, z1 - .08), (x + .045, y - .002, z1)]
+    from panel.kit import bez
+    p = np.array(P); w = np.r_[0, np.linalg.norm(np.diff(p, axis=0), axis=1)].cumsum(); q = np.stack([np.interp(np.linspace(0, w[-1], 24), w, p[:, i]) for i in range(3)], 1)
+    q[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4
+    c.G.add(node, "Chrome", tube([tuple(a) for a in q], r, 14, cap=False))
+    e = unit(q[-1] - q[-2])
+    c.G.add(node, "Chrome", revolve([(r, -.01), (r * 1.12, .020), (r * 1.20, .034), (r * 1.10, .036), (r * .95, .010)], 20, axis=tuple(e), center=tuple(q[-1]), angle=50))
+    c.G.add(node, "Underbody", facing(revolve([(r * .99, .002), (0, .002)], 16, axis=tuple(e), center=tuple(q[-1])), e))
+    if cover:
+        a = np.radians(np.linspace(-62, 74, 7)); R = r + .010; zz = np.linspace(z0 + .14, z1 - .22, 2)
+        G = np.stack([np.stack([x + R * np.cos(a), y + R * np.sin(a), np.full(7, z)], 1) for z in zz]); m = grid(G, angle=50)
+        c.G.add(node, "Gloss", m if m.n[:, 0].sum() > 0 else m.flip())
+        for z in np.arange(zz[0] + .07, zz[1] - .03, .085):                        # bright slots
+            b = np.radians(np.linspace(-20, 42, 5)); G = np.stack([np.stack([x + (R + .0012) * np.cos(b), y + (R + .0012) * np.sin(b), np.full(5, z + d)], 1) for d in (0, .018)]); m = grid(G, angle=50)
+            c.G.add(node, "Chrome", m if m.n[:, 0].sum() > 0 else m.flip())
+
+
+def snorkel(c, node, x0, z0, z1, half, h, mat="Paint", **k):
+    """scoop beside the centre line, one on each side"""
+    from panel.tuning import scoop
+    d = scoop(ground(lambda x, z: c.S.top(np.asarray(x) + x0, z)), z0, z1, half, h, **k)
+    c.G.put(node, remap({q: Mesh(m.v + [x0, 0, 0], m.f, m.n) for q, m in d.items()}, Paint=mat))
+
+
+def trumpet(c, node, x, y, z, r=.05, L=.20):
+    """wide flared pipe that faces straight back"""
+    c.G.add(node, "Chrome", revolve([(r * .72, -L), (r * .74, -.07), (r * .86, -.025), (r, 0), (r * .98, .004), (r * .92, .002), (r * .80, -.022), (r * .68, -.06)], 28, axis=(0, 0, 1), center=(x, y, z), angle=50))
+    c.G.add(node, "Underbody", facing(revolve([(r * .70, -.055), (0, -.055)], 18, axis=(0, 0, 1), center=(x, y, z)), (0, 0, 1)))
+
+
+def biplane(c, node, z, y0, y1, half, chord, foot, mat="Carbon", plate_mat="Paint"):
+    """two wings one above the other between tall plates"""
+    A = c.G.add
+    for y, ch, dz, at in ((y0, chord, 0, 6), (y1, chord * .72, .085, 14)):
+        q = airfoil(ch, .10, .07, 8); a = np.radians(at); zz, yy = q[:, 0] * np.cos(a) - q[:, 1] * np.sin(a), q[:, 0] * np.sin(a) + q[:, 1] * np.cos(a)
+        m = loft([np.stack([np.full(len(q), v), y + yy, z + dz + zz], 1) for v in np.linspace(0, half, 6)], cap=False, angle=40); ce = np.array([0, y + .02, z + dz + ch / 2])
+        A(node, mat, m if ((m.v - ce) * m.n * [0, 1, .2]).sum() > 0 else m.flip())
+    p = rpoly([(z - .03, y0 - .055, .02), (z + chord + .02, y0 - .045, .02), (z + chord + .075, y1 + .09, .03), (z + .10, y1 + .06, .05), (z - .05, y0 + .03, .03)], 4, 1.0)
+    A(node, plate_mat, extrude(p, half - .002, half + .008, "zy"))
+    b = lambda q_: float(c.S.top(np.array([foot]), np.array([q_]))[0]) - .006
+    f0, f1 = z + chord * .10, z + chord * .80
+    q = np.array([[f0 - .06, b(f0 - .06)], [f1 + .02, b(f1 + .02)], [f1, y0 + .012], [f0 + .03, y0 + .002]])
+    A(node, "Gloss", extrude(q, foot - .007, foot + .007, "zy"))

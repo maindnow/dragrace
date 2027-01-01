@@ -4,15 +4,16 @@ import numpy as np
 from panel.surf import Line as L, K, Top, smooth
 from panel.form import Form, CABIN
 
-SCOOP = (.800, .375, .640)                          # z of the scoop mouth, y from, y to
+LEAN = .30
+SCOOP = (.790, .370, .665)                          # z of the scoop mouth, y from, y to
 
 
 class Shark(Form):
     def deform(s, P, u, t, inn):
         """haunch that starts with a step in front of the rear wheel: the mouth of the side scoop is cut into its face"""
-        P = super().deform(P, u, t, inn); x, y, z = P.T; z0, a, b = SCOOP; zz = z - .22 * (y - .5)
-        d = .040 * smooth(zz, z0 - .045, z0 + .035) * (1 - smooth(z, 1.10, 1.75)) * smooth(y, a - .05, a + .03) * (1 - smooth(y, b - .02, b + .05)) * (x > .6)
-        d = d * smooth(np.hypot(z - s.ZR, y - s.R), s.RA - .02, s.RA + .10) ** .5
+        P = super().deform(P, u, t, inn); x, y, z = P.T; z0, a, b = SCOOP; zz = z - LEAN * (y - .5)
+        d = .056 * smooth(zz, z0, z0 + .055) * (1 - smooth(z, 1.08, 1.75)) * smooth(y, a - .06, a + .03) * (1 - smooth(y, b - .02, b + .12)) * (x > .6)
+        d = d * smooth(np.hypot(z - s.ZR, y - s.R), s.RA - .03, s.RA + .09) ** .5
         return P + np.stack([-inn[:, 0] * d, 0 * d, -inn[:, 1] * d], 1)
 
 
@@ -37,7 +38,8 @@ S.X2, S.YSH = X2, Y0
 
 # ── rings: nose leans forward from the chin (ring 1) to the lip (ring 7); tail panel hollow under the kicked edge ──
 y3 = S.yl(.310, [(-1.95, .335), (-.9, .360), (.9, .395), (2.0, .420)], .440)
-y4, y5, LINE = S.belt(.392, .598, (.440, .470, .480, .590), depth=.006)
+y4, y5, _ = S.belt(.392, .598, (.440, .470, .480, .590))
+LINE = 0                                            # smooth flank: the scoop is the only event on it
 y6 = S.yl(.640, [(-1.95, .690), (-1.37, .782), (-.6, .790), (.6, .808), (1.37, .836), (2.0, .842)], .792)
 BULGE = .016
 rings = [
