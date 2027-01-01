@@ -62,12 +62,12 @@ def engine_deck(c, x1, z0, z1, depth=.005):
         c.G.add("body", "Trim", m if m.n[:, 1].sum() > 0 else m.flip())
 
 
-def calm_glass(c, keep=.25):
-    """side panes: normals of a nearly flat pane (the plan curve of the cabin bends light tubes into blobs). keep: share of the curvature that stays"""
+def calm_glass(c, keep=.25, upright=.25, tilt=0.0):
+    """side panes: normals of a nearly flat pane (the plan curve of the cabin bends light tubes into blobs). keep: share of the curvature along the car that stays, upright: across it, tilt: normals turned up (rad)"""
     for m in c.G.half.nodes["body"]["Glass"]:
         if len(m.v) < 4 or np.abs(m.n[:, 0]).mean() < .55:
             continue
         x, y, z = m.v.T; y0, z0 = y.mean(), z.mean(); y, z = y - y0, z - z0
         q = np.linalg.lstsq(np.stack([0 * y + 1, y, z, y * y, y * z, z * z], 1), x, rcond=None)[0]
-        n = unit(np.stack([0 * y + 1, -(q[1] + keep * (2 * q[3] * y + q[4] * z)), -(q[2] + keep * (2 * q[5] * z + q[4] * y))], 1))
+        n = unit(np.stack([0 * y + 1, tilt - (q[1] + upright * 2 * q[3] * y + keep * q[4] * z), -(q[2] + keep * (2 * q[5] * z + q[4] * y))], 1))
         m.n = n * np.sign((n * m.n).sum(1).mean())

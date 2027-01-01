@@ -5,18 +5,21 @@ from panel.form import Form
 
 
 class Mid(Form):
-    """adds the channel in the door that feeds the side intake: a wedge cut of two flat faces between three sharp lines that start in one
-    point behind the front wheel. Widths grow with the depth, so both faces keep their angle all the way"""
-    DEPTH, WALL, FACE = .058, .050, .285
+    """adds the channel in the door that feeds the side intake: crisp upper edge, rounded valley, lower side running out flush.
+    The valley starts right under the edge and sinks to the middle at the intake: the surface twists from facing up to facing down,
+    so its reflection runs from light to dark. In front the depth eases in from nothing"""
+    DEPTH, FACE = .070, .300
     edge = staticmethod(lambda z: .566 + .150 * (np.asarray(z, float) + .55))                        # upper line, climbs to the rear
     run = staticmethod(lambda z: np.clip((np.asarray(z, float) + .55) / 1.17, 0, 1.05))             # 0 at the point, 1 at the intake
+    valley = staticmethod(lambda r: .085 + .095 * r ** 1.5)
 
     def deform(s, P, u, t, inn):
         P = super().deform(P, u, t, inn)
         y, z = P[:, 1], P[:, 2]
-        r = s.run(z); e = (s.edge(z) - y) / np.maximum(r, 1e-6)                                     # distance below the upper line, in units of the run
-        d = s.DEPTH * r * np.clip(np.minimum(e / s.WALL, (s.FACE - e) / (s.FACE - s.WALL)), 0, 1)
-        d = d * (1 - smooth(z, .640, .765)) * (t < 6.9)
+        r = s.run(z); e = np.clip((s.edge(z) - y) / np.maximum(r, 1e-6), 0, s.FACE)                 # distance below the upper line, in units of the run
+        p = s.valley(r)
+        f = np.where(e < p, np.sin(.5 * np.pi * np.minimum(e / p, 1)), .5 + .5 * np.cos(np.pi * np.clip((e - p) / (s.FACE - p), 0, 1)))
+        d = s.DEPTH * r ** 1.7 * f * (1 - smooth(z, .640, .765)) * (t < 6.9)
         return P + np.stack([inn[:, 0] * d, 0 * d, inn[:, 1] * d], 1)
 
 

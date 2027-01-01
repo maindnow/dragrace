@@ -18,9 +18,14 @@ def build(parts="all"):
     c = PanelCar("amagumo", S)
     B, BC = c.B, c.BC
     F, R = "part_bumperF_0", "part_bumperR_0"
-    for w, z0 in ((0, -.46), (S.WALL, -.38), (S.FACE, -.44)):                # mesh lines along the three edges of the channel
-        for d in (-.004, 0, .004):
-            z = np.linspace(z0 if d or w else -.54, .628, 40); B.cut.feats.append(B.shell.inv(np.stack([z, S.edge(z) - w * S.run(z) + d], 1), "side"))
+    line = lambda w, z0, d=0: B.cut.feats.append(B.shell.inv((lambda z: np.stack([z, S.edge(z) - w(S.run(z)) * S.run(z) + d], 1))(np.linspace(z0, .628, 44)), "side"))
+    line(lambda r: 0, -.52)                         # mesh lines along the channel: crisp upper edge, then across the curve
+    for d in (-.004, .004):
+        line(lambda r: 0, -.40, d)
+    for k, z0 in ((.5, -.20), (1, -.34)):
+        line(lambda r, k=k: k * S.valley(r), z0)
+    for k, z0 in ((.33, -.10), (.66, -.22), (1, -.40)):
+        line(lambda r, k=k: S.valley(r) + k * (S.FACE - S.valley(r)), z0)
     u = np.linspace(.36, .80, 14)
     c.cut_lines(hood=dict(z0=-1.93, rear=lambda x: -1.150 + .20 * x * x, t=6.55, low=[(0, 5.0)] + [(a, float(UP(a))) for a in u], xr=.700, cowl=.13), lid=dict(front=lambda x: 1.600 - .08 * x * x, z1=2.02, t=6.60, xr=.690, shelf=.12), foot=dict(ua=.70, dlo_r=.74))
     c.doors(lambda y: -.820 + .02 * (y - .5), lambda y: .585 + .16 * (y - .5))
@@ -51,7 +56,7 @@ def build(parts="all"):
     engine_deck(c, .692, .30, lambda x: 1.600 - .08 * x * x)
     c.cowl(shelf=None)
     canopy(c, .66, dlo=[(.60, 1.55, .30), (.36, 1.885, .03)], pillars=[])
-    calm_glass(c)
+    calm_glass(c, upright=1.3, tilt=.035)
     engine_slats(c, .90, 1.30, 4, .36, .44)
     # ── nose ──
     nose(c, B, F)

@@ -22,7 +22,7 @@ def build(parts="all"):
     B, BC = c.B, c.BC
     for z, _, f, g in BOX:
         clear_skin(c, z, f, g, p=P_)
-    c.cut_lines(hood=dict(z0=-1.930, rear=lambda x: -.935 + .17 * x * x, t=6.62, low=[(0, 6.20), (.300, 6.20), (.335, 5.66), (.760, 6.50)], xr=.738),
+    c.cut_lines(hood=dict(z0=-1.965, rear=lambda x: -.935 + .17 * x * x, t=6.62, low=[(0, 6.20), (.300, 6.20), (.335, 5.66), (.760, 6.50)], xr=.738),
                 lid=dict(front=lambda x: 1.665 - .08 * x * x, z1=2.12, t=6.55, xr=.710, drop=(.395, .80), shelf=.16), foot=dict(dlo_r=1.300))
     T = c.T_
     c.doors(lambda y: -.735 + .05 * (y - .5), lambda y: .135 + .05 * (y - .5), lambda y: .772 + .275 * smooth(y, .58, .96))

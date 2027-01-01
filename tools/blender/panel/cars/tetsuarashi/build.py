@@ -15,7 +15,7 @@ def build(parts="all"):
     c = PanelCar("tetsuarashi", S)
     B, BC = c.B, c.BC
     # ── cut lines: the bonnet runs down to the jaw between the lamps ──
-    c.cut_lines(hood=dict(z0=-2.03, rear=lambda x: -.795 + .17 * x * x, t=6.40, low=[(0, 5.0), (.470, 5.0), (.496, 5.46), (.800, 6.26)], xr=.775),
+    c.cut_lines(hood=dict(z0=-2.085, rear=lambda x: -.795 + .17 * x * x, t=6.40, low=[(0, 5.0), (.470, 5.0), (.496, 5.46), (.800, 6.26)], xr=.775),
                 lid=dict(front=lambda x: 1.965 - .07 * x * x, z1=2.20, t=6.55, xr=.735, shelf=.12), foot=dict(dlo_r=1.44))
     T = c.T_
     c.doors(lambda y: -.560 + .05 * (y - .5), lambda y: .640 + .12 * (y - .5) - .02 * np.sin(np.clip((y - .25) / .6, 0, 1) * np.pi))
