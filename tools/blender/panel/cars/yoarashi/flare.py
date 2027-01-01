@@ -15,12 +15,12 @@ def squircle(th, L0, L1, H, p):
 
 
 class BoxFlare(Flare):
-    def __init__(s, car, zc, A, face=(.445, .445, .395), foot=(.475, .475, .425), p=5.0, crown=.010, edge=.0045, rim=0.0, sink=.014, ends=(-.40, -.40), n=121, slope=None):
+    def __init__(s, car, zc, A, face=(.445, .445, .395), foot=(.475, .475, .425), p=9.0, crown=.003, edge=.0028, rim=0.0, sink=.014, ends=(-.40, -.40), n=145, slope=None):
         """A how far the face stands out of the (smoothed) body, face/foot: front, rear, top of the flat face and of the foot of its wall, p squareness;
         rim > 0: the foot stands off the skin by that much (bolt-on part) instead of diving into it"""
         S = car.S; s.car, s.zc, s.A = car, zc, A; s.R0 = S.RA - .007
         # finer steps round the corners of the box
-        w = np.linspace(ends[1], np.pi - ends[0], 4000); k = 1 + 2.5 * np.exp(-((w - np.pi * .27) / .22) ** 2) + 2.5 * np.exp(-((w - np.pi * .73) / .22) ** 2)
+        w = np.linspace(ends[1], np.pi - ends[0], 4000); k = 1 + 4 * np.exp(-((w - np.pi * .235) / .13) ** 2) + 4 * np.exp(-((w - np.pi * .765) / .13) ** 2)
         k = np.r_[0, np.cumsum((k[1:] + k[:-1]) / 2)]; th = np.interp(np.linspace(0, k[-1], n), k, w); s.th = th; sn, cs = np.sin(th), np.cos(th)
         r1 = np.maximum(squircle(np.clip(th, 0, np.pi), *face, p), s.R0 + .030); r2 = np.maximum(squircle(np.clip(th, 0, np.pi), *foot, p), r1 + .016); s.ro = r2
         from scipy.ndimage import gaussian_filter1d as gf
@@ -53,7 +53,7 @@ class BoxFlare(Flare):
         return round(float((s.P[:, 0, 0] + low)[k].min()) - S.TYRE / 2 - .009 - S.st["flush"], 4)
 
 
-def clear_skin(c, zc, face, foot, p=5.0, k=.35):
+def clear_skin(c, zc, face, foot, p=9.0, k=.35):
     """takes the body skin under a stock box arch away (call it right after PanelCar(...)): hidden vertices there are black in the baked
     occlusion and would smear dirt over the paint around the arch"""
     from shapely.ops import unary_union
@@ -66,7 +66,7 @@ def clear_skin(c, zc, face, foot, p=5.0, k=.35):
     c.arches = unary_union([c.arches, g])
 
 
-def even_ao(c, boxes, lo=.74, p=5.0, grow=1.035):
+def even_ao(c, boxes, lo=.74, p=9.0, grow=1.035):
     """the last skin vertices under the foot of an arch are hidden and bake to black; on large flat panels that shade runs far out.
     After the bake every painted vertex inside the outline gets at least lo. boxes: [(zc, foot)]"""
     finish = c.finish

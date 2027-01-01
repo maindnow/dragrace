@@ -12,7 +12,7 @@ T_TOP = 6.50                                        # bonnet edge = upper edge o
 
 
 def build(parts="all"):
-    c = PanelCar("slagrunner", S)
+    c = PanelCar("slagrunner", S); polish(c)
     B, BC = c.B, c.BC
     F, R = "part_bumperF_0", "part_bumperR_0"
     c.cut_lines(hood=dict(z0=-2.32, rear=lambda x: -.775 + .17 * x * x, t=T_TOP, xr=.740, cowl=.15), lid=dict(front=lambda x: 2.085 - .06 * x * x, z1=2.43, t=6.60, xr=.690, shelf=.16), foot=dict(dlo_r=1.28))

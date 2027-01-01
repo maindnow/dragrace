@@ -8,7 +8,8 @@ from .tuning import tuning
 
 S = shape.S
 INSTALLED = True
-FINISH = dict(limit=77000, ao_floor=[("body", "Gloss", .35), ("body", "Grille", .35)] + [(f"part_bumperF_{i}", m, .40) for i in range(3) for m in ("Gloss", "Trim")])
+PAINT_AO = [("body", "Paint", .70)] + [(f"part_{n}", "Paint", .78) for n in ("bumperF_0", "bumperF_1", "bumperF_2", "bumperR_0", "bumperR_1", "skirt_0", "skirt_1", "wide_1")]    # no dark streaks beside the gaps on light paint
+FINISH = dict(limit=77000, ao_floor=PAINT_AO + [("body", "Gloss", .35), ("body", "Grille", .35)] + [(f"part_bumperF_{i}", m, .40) for i in range(3) for m in ("Gloss", "Trim")])
 UP = lambda u: np.interp(u, [.36, .44, 1.10], [5.0, 5.42, 6.42])                    # upper edge of the lamp slit, climbs along the wing
 UL = 1.10                                                                            # its outer end
 
@@ -17,9 +18,9 @@ def build(parts="all"):
     c = PanelCar("amagumo", S)
     B, BC = c.B, c.BC
     F, R = "part_bumperF_0", "part_bumperR_0"
-    for w, z0 in ((0, -.50), (S.WALL, -.38), (S.FACE, -.44)):                # mesh lines along the three edges of the channel
+    for w, z0 in ((0, -.46), (S.WALL, -.38), (S.FACE, -.44)):                # mesh lines along the three edges of the channel
         for d in (-.004, 0, .004):
-            z = np.linspace(z0, .628, 40); B.cut.feats.append(B.shell.inv(np.stack([z, S.edge(z) - w * S.run(z) + d], 1), "side"))
+            z = np.linspace(z0 if d or w else -.54, .628, 40); B.cut.feats.append(B.shell.inv(np.stack([z, S.edge(z) - w * S.run(z) + d], 1), "side"))
     u = np.linspace(.36, .80, 14)
     c.cut_lines(hood=dict(z0=-1.93, rear=lambda x: -1.150 + .20 * x * x, t=6.55, low=[(0, 5.0)] + [(a, float(UP(a))) for a in u], xr=.700, cowl=.13), lid=dict(front=lambda x: 1.600 - .08 * x * x, z1=2.02, t=6.60, xr=.690, shelf=.12), foot=dict(ua=.70, dlo_r=.74))
     c.doors(lambda y: -.820 + .02 * (y - .5), lambda y: .585 + .16 * (y - .5))

@@ -12,7 +12,7 @@ T_TOP = 6.50
 
 
 def build(parts="all"):
-    c = PanelCar("bramblefang", S)
+    c = PanelCar("bramblefang", S); polish(c)
     B, BC = c.B, c.BC
     F, R = "part_bumperF_0", "part_bumperR_0"
     c.cut_lines(hood=dict(z0=-2.16, rear=lambda x: -.760 + .15 * x * x, t=T_TOP, xr=.715, cowl=.15), lid=dict(front=lambda x: 1.545 - .08 * x * x, z1=2.02, t=6.60, xr=.665), foot=dict(dlo_r=1.05))

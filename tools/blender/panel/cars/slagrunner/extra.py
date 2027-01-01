@@ -240,3 +240,29 @@ def biplane(c, node, z, y0, y1, half, chord, foot, mat="Carbon", plate_mat="Pain
     f0, f1 = z + chord * .10, z + chord * .80
     q = np.array([[f0 - .06, b(f0 - .06)], [f1 + .02, b(f1 + .02)], [f1, y0 + .012], [f0 + .03, y0 + .002]])
     A(node, "Gloss", extrude(q, foot - .007, foot + .007, "zy"))
+
+
+def polish(c):
+    """call right after PanelCar(): calm side glass for this car"""
+    glaze = c.glaze
+
+    def calm_glaze(skin, region, frit=.022, **k):
+        if frit:
+            return glaze(skin, region, frit, **k)
+        add = c.G.add
+        c.G.add = lambda node, mat, m, sym=True: add(node, mat, calm(m) if mat == "Glass" else m, sym)
+        try:
+            return glaze(skin, region, frit, **k)
+        finally:
+            c.G.add = add
+    c.glaze = calm_glaze
+
+
+def calm(m, ky=.10, kz=.05):
+    """normals of a pane that is almost flat: one direction that turns evenly, ky per metre upwards and kz along the car. The cabin shell bends
+    unevenly there, straight tubes of light came back as rings"""
+    if m is None or not len(m.v):
+        return m
+    v = m.v; n0 = m.n.mean(0); n0 = n0 / np.linalg.norm(n0); d = v - v.mean(0)
+    n = n0 + np.stack([0 * d[:, 0], ky * d[:, 1], kz * d[:, 2]], 1)
+    return Mesh(v, m.f, n / np.linalg.norm(n, axis=1)[:, None])

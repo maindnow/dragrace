@@ -81,3 +81,29 @@ def slats(k, node, region, n, dep=.022, h=.55, mat="Gloss", back=.030):
         from panel.kit import gridfaces
         k.car.G.add(node, mat, orient(Mesh(P.reshape(-1, 3), gridfaces(7, 2), np.repeat(nn, 2, 0))))
         k.car.G.add(node, mat, orient(Mesh(P.reshape(-1, 3), gridfaces(7, 2), np.repeat(-nn, 2, 0))))
+
+
+def clean_ao(c, low=.87, high=.985, y0=.20, y1=.80):
+    """Edge vertices on the outer skin look into the gaps, bake dark and smear vertical streaks over large panels (worst on white paint).
+    Outward facing paint gets at least a shade that rises in a straight line with the height (a straight line is the only course that long
+    triangles reproduce without streaks); flanges, bevels and recess walls keep theirs. Call it last in build()"""
+    finish = c.finish
+
+    def run(**k):
+        from neon import finish as F
+        bake = F.bake_ao
+
+        def baked(A, w):
+            r = bake(A, w)
+            for n, ms in A.nodes.items():
+                for m in ms.get("Paint", []):
+                    v, q = np.asarray(m.v), np.asarray(m.n)
+                    o = ((q[:, 0] * np.sign(v[:, 0]) > .78) & (np.abs(v[:, 0]) > .55)) | ((q[:, 2] * np.sign(v[:, 2]) > .78) & (np.abs(v[:, 2]) > 1.5))
+                    x = np.asarray(m.ao, float); m.ao = np.where(o, np.maximum(x, np.clip(low + (high - low) * (v[:, 1] - y0) / (y1 - y0), .80, high)), x)
+            return r
+        F.bake_ao = baked
+        try:
+            finish(**k)
+        finally:
+            F.bake_ao = bake
+    c.finish = run

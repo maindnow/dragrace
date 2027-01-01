@@ -15,7 +15,7 @@ ZG = 1.640                                          # foot of the sunken rear sc
 
 
 def build(parts="all"):
-    c = PanelCar("gravelhorn", S)
+    c = PanelCar("gravelhorn", S); polish(c)
     B, BC = c.B, c.BC
     F, R = "part_bumperF_0", "part_bumperR_0"
     c.cut_lines(hood=dict(z0=-2.40, rear=lambda x: -.825 + .15 * x * x, t=T_TOP, xr=.745, cowl=.15), lid=dict(front=lambda x: 2.215 - .03 * x * x, z1=2.63, t=6.60, xr=.700, shelf=.66), foot=dict(dlo_r=1.12))

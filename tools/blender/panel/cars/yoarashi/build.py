@@ -3,7 +3,7 @@ import numpy as np
 from panel.car import *
 from panel.details import tip, hoop_wing
 from panel.tuning import strakes
-from panel.cars.tetsuarashi.extra import light_line, slats
+from panel.cars.tetsuarashi.extra import clean_ao, light_line, slats
 from . import shape
 from .flare import BoxFlare, clear_skin, even_ao
 from .tuning import tuning
@@ -69,6 +69,7 @@ def build(parts="all"):
     c.wipers(); c.mirrors((.905, .968, -.420), (.772, .900, -.455), kind="boxy", w=.190, h=.108)
     c.wheelhouses(); c.floor(); c.cabin(dash=(-.25, .835), seat=.24); c.linings()
     even_ao(c, [(z, f) for z, _, _, f in BOX] + [(S.ZF, (.500, .508, .432)), (S.ZR, (.514, .502, .452))])
+    clean_ao(c)
     c.log("stock car")
     if parts != "none":
         tuning(c, nose, rear_bumper); c.log("tuning parts")

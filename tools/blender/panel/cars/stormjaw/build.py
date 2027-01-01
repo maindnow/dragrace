@@ -14,7 +14,7 @@ LX, LY, LR = .698, .566, .074
 
 
 def build(parts="all"):
-    c = PanelCar("stormjaw", S)
+    c = PanelCar("stormjaw", S); polish(c)
     B, BC = c.B, c.BC
     F, R = "part_bumperF_0", "part_bumperR_0"
     c.cut_lines(hood=dict(z0=-2.12, rear=lambda x: -.775 + .15 * x * x, t=T_TOP, xr=.708, cowl=.15), lid=dict(front=lambda x: 1.720 - .06 * x * x, z1=2.19, t=6.60, xr=.680), foot=dict(dlo_r=1.12))

@@ -9,8 +9,10 @@ from .tuning import tuning
 
 S = shape.S
 INSTALLED = True
-FINISH = dict(limit=77000, ao_floor=[("body", "Chrome", .35), ("body", "Gloss", .30)] + [(f"part_bumperF_{i}", m, .40) for i in range(3) for m in ("Gloss", "Trim")])
-TB = 6.42                                            # upper edge of the dark nose band
+PAINT_AO = [("body", "Paint", .70)] + [(f"part_{n}", "Paint", .78) for n in ("bumperF_0", "bumperF_1", "bumperF_2", "bumperR_0", "bumperR_1", "skirt_0", "skirt_1", "wide_1")]    # no dark streaks beside the gaps on light paint
+FINISH = dict(limit=77000, ao_floor=PAINT_AO + [("body", "Chrome", .35), ("body", "Gloss", .30)] + [(f"part_bumperF_{i}", m, .40) for i in range(3) for m in ("Gloss", "Trim")])
+TB = 6.42                                            # upper edge of the dark nose band at its outer end
+UPB = lambda u: TB - .50 * (1 - smooth(np.asarray(u, float), .36, .80))                        # comes down between the lamps: the bonnet frowns
 
 
 def build(parts="all"):
@@ -18,11 +20,11 @@ def build(parts="all"):
     B, BC = c.B, c.BC
     F, R = "part_bumperF_0", "part_bumperR_0"
     front = lambda x: 1.545 - .05 * x * x
-    c.cut_lines(hood=dict(z0=-1.820, rear=lambda x: -.760 + .10 * x * x, t=TB, low=[(0, TB)], xr=.700, cowl=.17), lid=dict(front=front, z1=1.975, t=6.60, xr=.640, shelf=.20), foot=dict(dlo_r=1.13))
+    c.cut_lines(hood=dict(z0=-1.820, rear=lambda x: -.760 + .10 * x * x, t=TB, low=[(a, float(UPB(a))) for a in np.r_[0, np.linspace(.34, .84, 16)]], xr=.700, cowl=.17), lid=dict(front=front, z1=1.975, t=6.60, xr=.640, shelf=.20), foot=dict(dlo_r=1.13))
     c.doors(lambda y: -.560 + .03 * (y - .5), lambda y: .640 + .05 * (y - .5))
     c.BF, c.BR = rect(0, c.uF, 0, 5.0), rect(c.uR, c.UB, 0, 5.0)
     uE = 1.03
-    BAND = poly(rpoly_open([(-.5, 5.0), (uE, 5.0, .02), (uE - .05, TB, .02), (-.5, TB)], 4)).intersection(rect(0, 9, 0, 9))
+    BAND = poly(rpoly_open([(-.5, 5.0), (uE, 5.0, .02), (uE - .05, TB, .02)], 4).tolist() + [(a, float(UPB(a))) for a in np.r_[np.linspace(.84, .34, 16), 0]] + [(0, 5.0)]).buffer(0).intersection(rect(0, 9, 0, 9))
     c.side_panels(front=[c.BF, BAND, rect(0, c.uh, 5.0, TB)], rear=[c.BR])
     TAIL = biggest(B.rear([(0, .664), (.722, .664, .012), (.722, .806, .012), (0, .806)], 4, .02).intersection(rect(0, c.UB, 0, 9)))
     c.door_handle("pull", .440, .580, .716, mat="Gloss", h=.013)
@@ -37,13 +39,13 @@ def build(parts="all"):
     nose(c, B, F)
     c.splitter(F, B)
     B.opening("body", BAND, (0, 0, .050), "Gloss", "Gloss", .99, start=.006, skip=lambda a, b: a[:, 0] + b[:, 0] < 1e-6)
-    y0, y1 = .556, .632
-    sealed(c, "body", B, .438, .572, y0, y1, .022); sealed(c, "body", B, .590, .712, y0 + .003, y1 + .003, .022)
-    c.light_bar("body", B, rect(.845, uE - .045, 5.25, TB - .35), "SignalEmit", back=.016)
+    y0, y1 = .552, .606
+    sealed(c, "body", B, .438, .572, y0, y1, .022); sealed(c, "body", B, .590, .722, y0 + .003, y1 + .012, .022)
+    c.light_bar("body", B, rect(.905, uE - .045, 5.25, TB - .35), "SignalEmit", back=.016)
     LENS = BAND.intersection(rect(float(B.front([(.424, .55), (.43, .55), (.43, .56)]).bounds[0]), 9, 0, 9))
     B.lens("body", LENS)
     s = []
-    for y in np.linspace(.566, .626, 4):
+    for y in np.linspace(.558, .612, 4):
         s += [(np.array([.404 * i / 5, y]), np.array([.404 * (i + 1) / 5 + .001, y])) for i in range(5)]
     c.G.add("body", "Trim", bars(s, lambda q: B.zf(q) + .012, .007, .030))
     # ── tail: dark panel, bricks of 2 x 3 cells, plate between them ──

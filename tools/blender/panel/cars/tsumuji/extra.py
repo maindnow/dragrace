@@ -16,7 +16,7 @@ def two(c, k, node, region, holes=(), low="Gloss", **q):
 
 def sealed(c, node, k, x0, x1, y0, y1, back):
     """rectangular lamp unit: bright bowl, light field with a dark bar across, thin frame of light on top"""
-    q = k.front([(x0, y0, .008), (x1, y0 + (x1 - x0) * .02, .008), (x1, y1 + (x1 - x0) * .02, .008), (x0, y1, .008)], 4)
+    q = k.front([(x0, y0, .008), (x1, y0 + (x1 - x0) * .02, .008), (x1, y1 + (x1 - x0) * .07, .008), (x0, y1, .008)], 4)
     c.light_bar(node, k, q, "Chrome", back=back, bevel=.010)
     for a, b in ((.10, .44), (.56, .90)):
         h = y1 - y0

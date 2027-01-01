@@ -3,6 +3,7 @@ import numpy as np
 from panel.car import *
 from panel.details import tip, ring_lamp
 from panel.tuning import strakes
+from panel.cars.tetsuarashi.extra import clean_ao
 from . import shape
 from .roofwing import roof_blade
 from .tuning import tuning
@@ -10,20 +11,20 @@ from .tuning import tuning
 S = shape.S
 INSTALLED = True
 FINISH = dict(limit=76500, ao_floor=[("body", "Chrome", .35), ("body", "Gloss", .30)] + [(f"part_bumperF_{i}", m, v) for i in range(3) for m, v in (("Gloss", .45), ("Trim", .25), ("Chrome", .4))])
-GLASS = 1.345                                       # upper edge of the rear screen
+GLASS = 1.315                                       # upper edge of the rear screen
 
 
 def build(parts="all"):
     c = PanelCar("hibana", S)
     B, BC = c.B, c.BC
-    c.cut_lines(hood=dict(z0=-1.770, rear=lambda x: -.900 + .17 * x * x, t=6.70, low=[(0, 5.0), (.300, 5.0), (.330, 5.36), (.760, 6.44)], xr=.715),
-                lid=dict(front=lambda x: 1.822 - .07 * x * x, z1=1.832, t=6.60, xr=.690, drop=(.500, .78), shelf=.085), foot=dict(dlo_r=1.47))
+    c.cut_lines(hood=dict(z0=-1.850, rear=lambda x: -.900 + .17 * x * x, t=6.50, low=[(0, 5.0), (.300, 5.0), (.322, 5.26), (.770, 6.30)], xr=.726),
+                lid=dict(front=lambda x: 1.800 - .07 * x * x, z1=1.810, t=6.60, xr=.690, drop=(.500, .78), shelf=.070), foot=dict(dlo_r=1.46))
     T = c.T_
     c.doors(lambda y: -.620 + .05 * (y - .5), lambda y: .560 + .10 * (y - .5) - .03 * np.sin(np.clip((y - .25) / .6, 0, 1) * np.pi))
-    HL = poly(rpoly([(.300, 5.0), (.93, 5.0), (1.110, 5.60, .05), (1.130, 6.72, .04), (1.00, T + .05), (c.uh, T), (.760, 6.44), (.330, 5.36)], step=.03))
+    HL = poly(rpoly([(.300, 5.0), (.92, 5.0), (1.100, 5.34, .03), (1.245, 6.62, .008), (1.02, T + .06), (c.uh, T), (.770, 6.30), (.322, 5.26)], step=.03))
     c.BF, c.BR = rect(0, c.uF, 0, 5.0), rect(c.uR, c.UB, 0, 5.0)
     c.side_panels(front=[c.BF, HL], rear=[c.BR])
-    TAIL = B.rear([(.562, .700, .028), (.742, .700, .050), (.736, .902, .050), (.570, .902, .028)])
+    TAIL = B.rear([(.556, .692, .012), (.756, .692, .030), (.740, .882, .022), (.556, .884, .012)])
     FUEL = B.side([(1.500, .700, .030), (1.625, .700, .030), (1.625, .815, .030), (1.500, .815, .030)], 5, .02)
     # ── panels ──
     B.panel("body", c.WING)
@@ -32,28 +33,29 @@ def build(parts="all"):
     B.panel("body", c.QUART.difference(FUEL), holes=[TAIL], sym=False); B.panel("body", FUEL, sym=False)
     B.panel("part_skirt_0", c.SILL)
     BC.panel("part_hood_0", c.HOOD); BC.panel("body", c.LID); c.cowl()
-    c.glasshouse(dlo=[(1.360, 1.20, .25), (1.060, 1.885, .03)], pillars=[(.545, .055, .012, "Gloss")])
+    c.glasshouse(dlo=[(1.345, 1.20, .20), (1.040, 1.885, .03)], pillars=[(.545, .055, .012, "Gloss")])
     u = np.linspace(c.UBL - .05, c.cab.U, 20); c.C.groove("body", np.stack([u, 0 * u + 2.05], 1)); t = np.linspace(.75, 2.05, 12); c.C.groove("body", np.stack([0 * t + c.UBL - .05, t], 1))
     # ── nose: closed brow, big eyes under heavy lids, frown ──
     nose(c, B, "part_bumperF_0")
     c.splitter("part_bumperF_0", B)
-    c.intercooler(x=.34, y0=.225, y1=.330, z=-1.925, n=5)
+    c.intercooler(x=.34, y0=.225, y1=.330, z=-1.945, n=5)
     B.opening("body", HL, (-.03, 0, .100), "Gloss", "Underbody", .985, start=.004); B.lens("body", HL)
-    UP = lambda q: np.interp(q, [.330, .76, c.uh, 1.0, 1.12], [5.36, 6.44, T, T + .05, 6.72])
-    c.brow("body", B, .345, 1.09, UP, outer=.75, t_len=.072)
-    c.round_lamp("body", B, .598, .556, .050, back=.070)
-    z = float(B.zf([[.598, .556]])[0]); c.G.add("body", "HeadlightEmit", dome((.598, .556, z + .058), .036, .010, (0, 0, -1), 20, 3, .0))
-    v = np.linspace(.965, 1.095, 9); row = lambda q, w: np.stack([q, w + 0 * q], 1); B.ribbon("body", row(v, 5.20 + (v - .965) * 1.6), row(v, 5.55 + (v - .965) * 1.6), .018, "SignalEmit")
+    UP = lambda q: np.interp(q, [.322, .77, c.uh, 1.02, 1.245], [5.26, 6.30, T, T + .06, 6.62])
+    c.brow("body", B, .335, 1.19, UP, inner=.030, outer=.80, t_len=.090)
+    c.round_lamp("body", B, .596, .572, .054, back=.070)
+    z = float(B.zf([[.596, .572]])[0]); c.G.add("body", "HeadlightEmit", dome((.596, .572, z + .058), .040, .010, (0, 0, -1), 20, 3, .0))
+    v = np.linspace(1.00, 1.17, 9); row = lambda q, w: np.stack([q, w + 0 * q], 1); B.ribbon("body", row(v, 5.34 + (v - 1.0) * 3.6), row(v, 5.66 + (v - 1.0) * 3.6), .018, "SignalEmit")
     # ── tail: two rings stacked at each corner ──
     B.opening("body", TAIL, (0, 0, -.060), "Gloss", "Gloss", .985, start=.004); B.lens("body", TAIL)
-    ring_tail(c, B, .653, .854, .046); ring_tail(c, B, .656, .752, .046, core="SignalEmit")
+    ring_tail(c, B, .652, .835, .0435); ring_tail(c, B, .657, .742, .0435, core="SignalEmit")
     rear_bumper(c, B, "part_bumperR_0")
-    c.lights((.60, .556), (.654, .80))
-    roof_blade(c, "part_spoiler_0", 1.225, 1.520, .530, .034, GLASS)
+    c.lights((.60, .574), (.654, .79))
+    roof_blade(c, "part_spoiler_0", 1.200, 1.505, .525, .034, GLASS)
     # ── furniture ──
     c.wipers(); c.mirrors((.915, .955, -.500), (.762, .888, -.555), kind="aero", w=.180, h=.112)
     c.G.add("body", "Trim", wiper_rear(c))
     c.wheelhouses(); c.floor(); c.cabin(dash=(-.40, .835), seat=.18, rear=.92); c.linings()
+    clean_ao(c)
     c.log("stock car")
     if parts != "none":
         tuning(c, nose, rear_bumper); c.log("tuning parts")

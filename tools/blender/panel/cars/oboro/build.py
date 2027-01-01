@@ -5,7 +5,7 @@ from panel.details import tip
 from panel.tuning import strakes
 from panel.cars.hibana.roofwing import roof_blade
 from panel.cars.hibana.build import wiper_rear
-from panel.cars.tetsuarashi.extra import two_tone, light_line, slats
+from panel.cars.tetsuarashi.extra import clean_ao, two_tone, light_line, slats
 from . import shape
 from .tuning import tuning
 
@@ -59,6 +59,7 @@ def build(parts="all"):
     c.wipers(); c.mirrors((.985, 1.030, -.590), (.800, .965, -.640), kind="wedge", w=.196, h=.100)
     c.G.add("body", "Trim", wiper_rear(c))
     c.wheelhouses(); c.floor(); c.cabin(dash=(-.48, .910), seat=.10, rear=.92); c.linings()
+    clean_ao(c)
     c.log("stock car")
     if parts != "none":
         tuning(c, nose, rear_bumper); c.log("tuning parts")

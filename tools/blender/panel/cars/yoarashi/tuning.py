@@ -40,5 +40,5 @@ def tuning(c, nose, rear_bumper):
     # ── riveted box arches over the stock ones ──
     o = (.024, .030); need = S.TYRE * .15 / 2
     for z, A, q, f, g in ((S.ZF, .040 + .046, 0, (.478, .486, .408), (.500, .508, .432)), (S.ZR, .046 + .052, 1, (.492, .480, .428), (.514, .502, .452))):
-        BoxFlare(c, z, A, f, g, p=4.2, edge=.006, rim=.006).build("part_wide_1", bolts=9)
+        BoxFlare(c, z, A, f, g, p=8.0, edge=.0035, rim=.006).build("part_wide_1", bolts=9)
     G.full.extras["part_wide_1"] = {"trackOffset": o[0], "trackOffsetRear": o[1], "tireScale": 1.15}

@@ -8,7 +8,8 @@ from .tuning import tuning
 
 S = shape.S
 INSTALLED = True
-FINISH = dict(limit=77000, ao_floor=[("body", "Chrome", .35), ("body", "Gloss", .30)] + [(f"part_bumperF_{i}", m, .40) for i in range(3) for m in ("Gloss", "Trim")])
+PAINT_AO = [("body", "Paint", .70)] + [(f"part_{n}", "Paint", .78) for n in ("bumperF_0", "bumperF_1", "bumperF_2", "bumperR_0", "bumperR_1", "skirt_0", "skirt_1", "wide_1")]    # no dark streaks beside the gaps on light paint
+FINISH = dict(limit=77000, ao_floor=PAINT_AO + [("body", "Chrome", .35), ("body", "Gloss", .30)] + [(f"part_bumperF_{i}", m, .40) for i in range(3) for m in ("Gloss", "Trim")])
 UP = lambda u: np.interp(u, [.38, .44, .60, .80, .98, 1.12], [5.10, 5.62, 6.20, 6.52, 6.62, 6.50])       # upper edge of the lamp, one arc
 T_TOP = 6.58
 

@@ -4,7 +4,7 @@ from panel.car import *
 from panel.details import tip
 from panel.tuning import strakes, scoop, wing
 from panel.cars.yoarashi.flare import BoxFlare, clear_skin, even_ao
-from panel.cars.tetsuarashi.extra import slats
+from panel.cars.tetsuarashi.extra import clean_ao, slats
 from . import shape
 from .tuning import tuning
 
@@ -42,7 +42,7 @@ def build(parts="all"):
     c.glasshouse(dlo=[(1.170, 1.60, .16), (1.010, 1.885, .03)], pillars=[(.130, .062, .010, "Gloss"), (1.000, .024, .012, "Gloss")])
     a = float(c.cz(.161)); t = np.linspace(.35, 2.05, 14); c.C.groove("body", np.stack([a - .005 * t * 2, t], 1), lift=.0016)
     for z, A, f, g in BOX:
-        q = BoxFlare(c, z, A, f, g, p=P_, edge=.006); q.build("body", bolts=0); S.TRACK[z > 0] = q.track()
+        q = BoxFlare(c, z, A, f, g, p=P_, edge=.006, crown=.008); q.build("body", bolts=0); S.TRACK[z > 0] = q.track()
     # ── nose: one upright grille through the bumper, hawk lamps, slanted corner ducts ──
     nose(c, B, "part_bumperF_0")
     c.splitter("part_bumperF_0", B)
@@ -68,6 +68,7 @@ def build(parts="all"):
     c.wipers(); c.mirrors((.930, 1.020, -.560), (.778, .955, -.610), kind="wedge", w=.200, h=.098)
     c.wheelhouses(); c.floor(); c.cabin(dash=(-.44, .890), seat=.06, rear=.86); c.linings()
     even_ao(c, [(z, g) for z, _, _, g in BOX] + list(WIDE), p=P_)
+    clean_ao(c)
     c.log("stock car")
     if parts != "none":
         tuning(c, nose, rear_bumper); c.log("tuning parts")

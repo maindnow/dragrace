@@ -3,7 +3,7 @@ import numpy as np
 from panel.car import *
 from panel.tuning import strakes
 from . import shape
-from .extra import two_tone, poly_tip, light_line, slats
+from .extra import clean_ao, two_tone, poly_tip, light_line, slats
 from .tuning import tuning
 
 S = shape.S
@@ -64,6 +64,7 @@ def build(parts="all"):
     # ── furniture ──
     c.wipers(); c.mirrors((.988, 1.000, -.380), (.806, .935, -.440), kind="aero", w=.20, h=.098)
     c.wheelhouses(); c.floor(); c.cabin(dash=(-.28, .868), seat=.28); c.linings()
+    clean_ao(c)
     c.log("stock car")
     if parts != "none":
         tuning(c, nose, rear_bumper); c.log("tuning parts")
