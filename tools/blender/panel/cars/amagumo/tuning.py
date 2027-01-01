@@ -39,7 +39,7 @@ def tuning(c, nose, rear):
     wing(c, "part_spoiler_2", 1.860, 1.060, .900, .250, .60, attack=7, plate=(.070, .050), post="blade", sweep=-.05, droop=.03, foot_z=1.93, plate_mat="Gloss")
     wing(c, "part_spoiler_3", 1.850, 1.235, .955, .300, .38, flap=.36, attack=8, plate=(.190, .100), post="swan", foot_z=1.86)
     # wide body: smooth, no bolts
-    f, r = .042, .048
+    f, r = .063, .048
     for z, a in ((S.ZF, f), (S.ZR, r)):
-        Flare(c, z, a, W=.120, top=.020).build(bolts=0)
-    G.full.extras["part_wide_1"] = {"trackOffset": .020, "trackOffsetRear": .026, "tireScale": 1.15}
+        Flare(c, z, a, W=.120, top=.004).build(bolts=0)
+    G.full.extras["part_wide_1"] = {"trackOffset": .002, "trackOffsetRear": .026, "tireScale": 1.11}

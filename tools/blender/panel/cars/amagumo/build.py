@@ -8,7 +8,7 @@ from .tuning import tuning
 
 S = shape.S
 INSTALLED = True
-FINISH = dict(ao_floor=[("body", "Gloss", .35), ("body", "Grille", .35)] + [(f"part_bumperF_{i}", m, .40) for i in range(3) for m in ("Gloss", "Trim")])
+FINISH = dict(limit=77000, ao_floor=[("body", "Gloss", .35), ("body", "Grille", .35)] + [(f"part_bumperF_{i}", m, .40) for i in range(3) for m in ("Gloss", "Trim")])
 UP = lambda u: np.interp(u, [.36, .44, 1.10], [5.0, 5.42, 6.42])                    # upper edge of the lamp slit, climbs along the wing
 UL = 1.10                                                                            # its outer end
 
@@ -17,9 +17,9 @@ def build(parts="all"):
     c = PanelCar("amagumo", S)
     B, BC = c.B, c.BC
     F, R = "part_bumperF_0", "part_bumperR_0"
-    z = np.linspace(-.52, .625, 40)                 # mesh lines along the upper edge of the door hollow
-    for d in (.001, -.010, -.021):
-        B.cut.feats.append(B.shell.inv(np.stack([z, S.edge(z) + d], 1), "side"))
+    for w, z0 in ((0, -.50), (S.WALL, -.38), (S.FACE, -.44)):                # mesh lines along the three edges of the channel
+        for d in (-.004, 0, .004):
+            z = np.linspace(z0, .628, 40); B.cut.feats.append(B.shell.inv(np.stack([z, S.edge(z) - w * S.run(z) + d], 1), "side"))
     u = np.linspace(.36, .80, 14)
     c.cut_lines(hood=dict(z0=-1.93, rear=lambda x: -1.150 + .20 * x * x, t=6.55, low=[(0, 5.0)] + [(a, float(UP(a))) for a in u], xr=.700, cowl=.13), lid=dict(front=lambda x: 1.600 - .08 * x * x, z1=2.02, t=6.60, xr=.690, shelf=.12), foot=dict(ua=.70, dlo_r=.74))
     c.doors(lambda y: -.820 + .02 * (y - .5), lambda y: .585 + .16 * (y - .5))
@@ -47,9 +47,11 @@ def build(parts="all"):
     c.DECK = DECK
     from panel.tuning import louvres
     louvres(BC, "body", 0.0, lambda z: .322 + (z - 1.68) * .20, 1.700, 1.995, 4, mat="Gloss", h=.014)
-    c.cowl()
+    engine_deck(c, .692, .30, lambda x: 1.600 - .08 * x * x)
+    c.cowl(shelf=None)
     canopy(c, .66, dlo=[(.60, 1.55, .30), (.36, 1.885, .03)], pillars=[])
-    engine_slats(c, .98, 1.50, 4, .36, .46)
+    calm_glass(c)
+    engine_slats(c, .90, 1.30, 4, .36, .44)
     # ── nose ──
     nose(c, B, F)
     c.splitter(F, B)
@@ -91,7 +93,7 @@ def bonnet(c, node, mat="Paint", vents=True):
     BC.panel(node, c.HOOD, mat, holes=[V])
     BC.opening(node, V, (0, -.060, .03), "Gloss", "Underbody", .97)
     from panel.tuning import louvres
-    louvres(BC, node, .124, lambda z: .405 + (z + 1.61) * .17, -1.640, -1.420, 3, mat="Gloss", h=.014)
+    louvres(BC, node, .124, lambda z: .405 + (z + 1.61) * .17, -1.640, -1.420, 3, mat="Trim", h=.014)
 
 
 def nose(c, k, node, lvl=0):

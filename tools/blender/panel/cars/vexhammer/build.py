@@ -8,7 +8,7 @@ from .tuning import tuning
 
 S = shape.S
 INSTALLED = True 
-FINISH = dict(limit=76000, ao_floor=[("body", "Chrome", .30), ("body", "Grille", .35)] + [(f"part_bumperF_{i}", k, v) for i in range(3) for k, v in (("Gloss", .45), ("Trim", .25), ("Grille", .30))])
+FINISH = dict(limit=76000, ao_floor=[("body", "Chrome", .30), ("body", "Grille", .35), ("body", "Gloss", .45)] + [(f"part_bumperF_{i}", k, v) for i in range(3) for k, v in (("Gloss", .45), ("Trim", .25), ("Grille", .30))])
 TE = 6.08                                           # bonnet edge = upper edge of the slot
 
 

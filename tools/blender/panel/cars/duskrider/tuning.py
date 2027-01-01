@@ -15,7 +15,7 @@ def tuning(c, nose, rear_bumper, bonnet, FUEL):
     k = c.variant(push(c, lambda t, x: .088 * fade(t, 2.6, 4.9), down=lambda t, x: .034 * fade(t, .2, 2.8)))
     n = "part_bumperF_2"
     nose(c, k, n, y0=.190, y1=.418, half=.500, lean=-.040, duct=(.590, .805), dy=(.200, .475), pitch=.064)
-    G.add(n, "Carbon", edge_blade(k, 0, c.uF - .40, lambda w: .070 + .050 * smooth(w, .3, .75), th=.013, inset=.10, kick=lambda w: .085 * smooth(w, .62, 1) ** 1.5))
+    G.add(n, "Carbon", edge_blade(k, 0, c.uF - .47, lambda w: .070 + .050 * smooth(w, .3, .75), th=.013, inset=.10, kick=lambda w: .060 * smooth(w, .62, 1) ** 1.5))
     G.add(n, "Carbon", canard(k, .330, -2.170, -1.870, .075, .085))
     # ── rear: carbon field, big slash-cut tips, blade lip ──
     k = c.variant(push(c, lambda t, x: .038 * fade(t, 2.6, 4.6), down=lambda t, x: .020 * fade(t, .2, 2.8), end="rear"))
@@ -41,7 +41,7 @@ def tuning(c, nose, rear_bumper, bonnet, FUEL):
         G.add(n, "Gloss", box(tuple(p[i] + [.018, -.012, 0]), (.060, .050, .020), .004))
     # ── bonnets: shaker intake standing through the bonnet; carbon with a long cowl scoop ──
     bonnet(c, "part_hood_1", vents=False)
-    sc = scoop(BC, -1.50, -1.00, .205, .105, tail=.62, r=.050, lean=.045, ribs=1)
+    sc = scoop(BC, -1.50, -1.00, .205, .105, tail=.86, r=.034, lean=.045, ribs=1)
     G.put("part_hood_1", sc)
     x = np.linspace(0, .235, 12); zz = np.linspace(-1.56, -.95, 10)                          # black gap plate round the shaker
     y = lambda q: S.top(q[:, 0], q[:, 1])

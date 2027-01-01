@@ -64,3 +64,30 @@ def clear_skin(c, zc, face, foot, p=5.0, k=.35):
     e0, e1 = lo(zc + r[0]), lo(zc - r[-1])
     g = poly(np.concatenate([[[e0[-1, 0], -1]], e0[::-1], q, e1, [[e1[-1, 0], -1]]]))
     c.arches = unary_union([c.arches, g])
+
+
+def even_ao(c, boxes, lo=.74, p=5.0, grow=1.035):
+    """the last skin vertices under the foot of an arch are hidden and bake to black; on large flat panels that shade runs far out.
+    After the bake every painted vertex inside the outline gets at least lo. boxes: [(zc, foot)]"""
+    finish = c.finish
+
+    def run(**k):
+        from neon import finish as F
+        bake = F.bake_ao
+
+        def baked(A, w):
+            r = bake(A, w)
+            for n, ms in A.nodes.items():
+                for m in ms.get("Paint", []):
+                    a = np.array(m.ao, float); x, y, z = np.asarray(m.v).T
+                    for zc, f in boxes:
+                        d = z - zc; q = ((np.abs(d) / np.where(d < 0, f[0], f[1])) ** p + (np.maximum(y - c.S.R, 0) / f[2]) ** p) ** (1 / p)
+                        a = np.where((q < grow) & (np.abs(x) > .60) & (y > .17), np.maximum(a, lo), a)
+                    m.ao = a.astype(np.asarray(m.ao).dtype)
+            return r
+        F.bake_ao = baked
+        try:
+            finish(**k)
+        finally:
+            F.bake_ao = bake
+    c.finish = run

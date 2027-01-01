@@ -8,7 +8,7 @@ from .tuning import tuning
 
 S = shape.S
 INSTALLED = True 
-FINISH = dict(limit=76000, ao_floor=[("body", "Chrome", .30), ("body", "Grille", .35)] + [(f"part_bumperF_{i}", k, v) for i in range(3) for k, v in (("Gloss", .45), ("Trim", .25), ("Grille", .30))])
+FINISH = dict(limit=76000, ao_floor=[("body", "Chrome", .30), ("body", "Grille", .35), ("body", "Gloss", .45)] + [(f"part_bumperF_{i}", k, v) for i in range(3) for k, v in (("Gloss", .45), ("Trim", .25), ("Grille", .30))])
 row = lambda q, v: np.stack([q, v + 0 * q], 1)
 
 
@@ -22,7 +22,7 @@ def build(parts="all"):
     c.doors(lambda y: -.505 + .07 * (y - .5), lambda y: .700 + .10 * (y - .5) - .03 * np.sin(np.clip((y - .25) / .6, 0, 1) * np.pi))
     # nose: grille between the lamps, lamps are leaning blades in their own sockets
     GR = poly([(0, 5.0), (.455, 5.0), (.480, 5.55), (.470, 6.06), (0, 6.06)])
-    HL = poly(rpoly([(.545, 5.30, .02), (.93, 5.44, .03), (1.150, 6.06, .03), (1.110, 6.26, .03), (.575, 5.90, .03)], step=.03))
+    HL = poly(rpoly([(.530, 5.10, .02), (.93, 5.40, .03), (1.155, 6.08, .03), (1.115, 6.30, .03), (.560, 5.64, .03)], step=.03))
     FACE = rect(0, c.uh, 5.0, T).difference(GR)
     c.BF, c.BR = rect(0, c.uF, 0, 5.0), rect(c.uR, c.UB, 0, 5.0)
     c.side_panels(front=[c.BF, HL], rear=[c.BR])
@@ -54,15 +54,15 @@ def build(parts="all"):
     c.brow("body", B, .004, .468, 6.05, t_len=.15, outer=.8)
     B.opening("body", HL, (-.03, 0, .085), "Gloss", "Gloss", .985, start=.004)
     B.lens("body", HL)
-    UP = lambda q: np.interp(q, [.575, 1.11], [5.90, 6.26])
-    c.brow("body", B, .580, 1.095, lambda q: UP(q) - .015, t_len=.15, inner=.020, outer=.6)
-    u = np.linspace(.590, 1.105, 26)                                                       # light blade under the brow, bent down at the grille like a tooth
+    UP = lambda q: np.interp(q, [.560, 1.115], [5.64, 6.30])
+    c.brow("body", B, .566, 1.100, lambda q: UP(q) - .015, t_len=.15, inner=.020, outer=.6)
+    u = np.linspace(.576, 1.108, 26)                                                       # light blade under the brow, bent down at the grille like a tooth
     a = UP(u) - .20 + .02 * smooth(u, .9, 1.1)
     B.ribbon("body", row(u, a), row(u, a - .085), .012, "HeadlightEmit")
-    v = np.linspace(5.82, 5.38, 9); x0 = .582 - (5.82 - v) * .045
+    v = np.linspace(5.60, 5.20, 9); x0 = .568 - (5.60 - v) * .050
     B.ribbon("body", np.stack([x0, v], 1), np.stack([x0 + .020, v - .01], 1), .012, "HeadlightEmit")
     for x in (.735, .815):
-        c.projector("body", B, x, .590 + (x - .755) * .10, r=.0165, back=.052, bezel=.95)
+        c.projector("body", B, x, .574 + (x - .735) * .16, r=.0165, back=.052, bezel=.95)
     v = np.linspace(1.000, 1.085, 7); B.ribbon("body", row(v, 5.66 + (v - 1.0) * 2.6), row(v, 5.75 + (v - 1.0) * 2.6), .014, "SignalEmit")
     # ── tail ──
     B.opening("body", BAND, (0, 0, -.030), "Gloss", "Gloss", .985, start=.004, skip=lambda a_, b_: on([TAILH])(a_, b_))

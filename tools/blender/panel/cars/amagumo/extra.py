@@ -40,3 +40,34 @@ def plate_on(c, node, y, z, w=.46, h=.100):
     from neon.parts import plate
     c.G.put(node, plate((0, y, z), 0, w, h), sym=False)
     c.G.full.empty("plate_R", (0, y, z + .008))
+
+
+def engine_deck(c, x1, z0, z1, depth=.005):
+    """black deck between the tapering canopy and the painted hips, up to the engine lid"""
+    S, cab = c.S, c.cab
+    u = np.linspace(cab.br[2], cab.br[4], 60); p = cab.raw(u, cab.t_over(u, S.top, 0.0))
+    foot = lambda z: np.interp(z, p[:, 2], p[:, 0] - .025, right=0)
+    z = np.linspace(0, 1, 46); x = np.linspace(0, 1, 15)
+    Z = z0 + (z1(x1) - z0) * z
+    G = []
+    for q in x:
+        X = np.where(Z > 1.20, x1 * q, foot(Z) + (x1 - foot(Z)) * q); W = z0 + (z1(X) - z0) * z
+        G.append(np.stack([X, S.top(X, W) - depth, W], 1))
+    G = np.stack(G); m = grid(G, angle=60)
+    c.G.add("body", "Gloss", m if m.n[:, 1].sum() > 0 else m.flip())
+    for i in range(5):                              # cooling slats beside the engine window
+        a = .88 + .105 * i; b = a + .075; X = np.linspace(float(foot(a)) + .070, x1 - .035, 6)
+        A, B = S.top(X, 0 * X + a) - .004, S.top(X, 0 * X + b) + .016
+        m = grid(np.stack([np.stack([X, A, 0 * X + a], 1), np.stack([X, B, 0 * X + b], 1), np.stack([X, B - .005, 0 * X + b + .002], 1), np.stack([X, A - .002, 0 * X + a + .03], 1)]), angle=40)
+        c.G.add("body", "Trim", m if m.n[:, 1].sum() > 0 else m.flip())
+
+
+def calm_glass(c, keep=.25):
+    """side panes: normals of a nearly flat pane (the plan curve of the cabin bends light tubes into blobs). keep: share of the curvature that stays"""
+    for m in c.G.half.nodes["body"]["Glass"]:
+        if len(m.v) < 4 or np.abs(m.n[:, 0]).mean() < .55:
+            continue
+        x, y, z = m.v.T; y0, z0 = y.mean(), z.mean(); y, z = y - y0, z - z0
+        q = np.linalg.lstsq(np.stack([0 * y + 1, y, z, y * y, y * z, z * z], 1), x, rcond=None)[0]
+        n = unit(np.stack([0 * y + 1, -(q[1] + keep * (2 * q[3] * y + q[4] * z)), -(q[2] + keep * (2 * q[5] * z + q[4] * y))], 1))
+        m.n = n * np.sign((n * m.n).sum(1).mean())

@@ -41,6 +41,7 @@ crown = [K(.002), K(0), K(.002), S.crown(y3, y4, y3, y6, BULGE, .003), K(0), S.c
 hh = [K(0), K(.004), K(.004), K(.007), K(.0030), K(.0022), K(.005)]
 S.arches("square")
 S.body(rings, crown, hh, top, lambda u: .013 + .005 * smooth(u, .62, 1.0) * (1 - smooth(u, 4.5, 4.9)))
+S.TRACK = [S.TRACK[0] - .007, S.TRACK[1] - .010]                              # square arches close in at the lower corners
 
 # ── cabin: low notchback with a fast rear screen, small and tucked in between the haunches ──
 F = dict(CABIN["notch"]); F.update(zw=(-.640, 1.80), zb=(1.455, 1.34), ys=(.840, 1.045, 1.225), YR=L([(-.5, 1.180), (-.08, 1.246), (.22, 1.268), (.55, 1.264), (.90, 1.236), (1.4, 1.17)]))

@@ -5,7 +5,7 @@ from panel.details import tip, hoop_wing
 from panel.tuning import strakes
 from panel.cars.tetsuarashi.extra import light_line, slats
 from . import shape
-from .flare import BoxFlare, clear_skin
+from .flare import BoxFlare, clear_skin, even_ao
 from .tuning import tuning
 
 S = shape.S
@@ -68,6 +68,7 @@ def build(parts="all"):
     c.G.add("part_spoiler_0", "Paint", m if (m.n[:, 1] * (m.v[:, 1] - 1.03)).sum() > 0 else m.flip())
     c.wipers(); c.mirrors((.905, .968, -.420), (.772, .900, -.455), kind="boxy", w=.190, h=.108)
     c.wheelhouses(); c.floor(); c.cabin(dash=(-.25, .835), seat=.24); c.linings()
+    even_ao(c, [(z, f) for z, _, _, f in BOX] + [(S.ZF, (.500, .508, .432)), (S.ZR, (.514, .502, .452))])
     c.log("stock car")
     if parts != "none":
         tuning(c, nose, rear_bumper); c.log("tuning parts")

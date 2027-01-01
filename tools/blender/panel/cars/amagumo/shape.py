@@ -5,34 +5,33 @@ from panel.form import Form
 
 
 class Mid(Form):
-    """adds the door hollow that runs into the side intake: crisp upper edge, soft lower side, deepest at the rear edge of the door,
-    comes back to the body side inside the hole"""
-    HOLLOW = .068
-    edge = staticmethod(lambda z: .560 + .150 * np.clip(np.asarray(z, float) + .62, 0, 1.4))        # upper edge, climbs to the rear
+    """adds the channel in the door that feeds the side intake: a wedge cut of two flat faces between three sharp lines that start in one
+    point behind the front wheel. Widths grow with the depth, so both faces keep their angle all the way"""
+    DEPTH, WALL, FACE = .058, .050, .285
+    edge = staticmethod(lambda z: .566 + .150 * (np.asarray(z, float) + .55))                        # upper line, climbs to the rear
+    run = staticmethod(lambda z: np.clip((np.asarray(z, float) + .55) / 1.17, 0, 1.05))             # 0 at the point, 1 at the intake
 
     def deform(s, P, u, t, inn):
         P = super().deform(P, u, t, inn)
         y, z = P[:, 1], P[:, 2]
-        e = s.edge(z) - y                                                # distance below the edge
-        run = smooth(z, -.62, .62)
-        w = .10 + .22 * run
-        k = run ** 1.2 * (1 - smooth(z, .640, .765)) * smooth(e, -.002, .016 + .012 * run) * (1 - smooth(e, .05 * run, w))
-        d = s.HOLLOW * k * (t < 6.9)
+        r = s.run(z); e = (s.edge(z) - y) / np.maximum(r, 1e-6)                                     # distance below the upper line, in units of the run
+        d = s.DEPTH * r * np.clip(np.minimum(e / s.WALL, (s.FACE - e) / (s.FACE - s.WALL)), 0, 1)
+        d = d * (1 - smooth(z, .640, .765)) * (t < 6.9)
         return P + np.stack([inn[:, 0] * d, 0 * d, inn[:, 1] * d], 1)
 
 
 XP = L([(-2.40, .800), (-2.0, .868), (-1.45, .908), (-1.15, .900), (-.55, .868), (0, .862), (.6, .884), (1.25, .922), (1.75, .918), (2.25, .850)])
 S = Mid(wb=2.63, R=.340, RA=.370, tyre=.275, XP=XP, zn=(-1.96, 1.90),
         bow=L([(0, 0), (.20, .012), (.45, .070), (.70, .165), (.92, .30), (1.0, .36)]), bowr=L([(0, 0), (.30, .002), (.58, .022), (.85, .075), (1.0, .125)]),
-        drop=.0, rake=1.0, wedge=1.0, crest=(.046, .066), crest_len=(.55, .60, .62, .62), shelf=(.014, .034), rise=.014, haunch=.010, tuck=(.016, .050), kick=.040, flare=(.014, .016), splitter=.060, brow=.016)
+        drop=.0, rake=1.0, wedge=1.0, crest=(.046, .066), crest_len=(.55, .60, .62, .62), shelf=(.002, .034), rise=.014, haunch=.010, tuck=(.016, .050), kick=.040, flare=(.014, .016), splitter=.060, brow=.016)
 
-YSH = S.hips(S.wedged(L([(-2.45, .470), (-2.15, .530), (-1.75, .690), (-1.35, .785), (-.95, .775), (-.4, .790), (.3, .828), (.9, .872), (1.4, .890), (1.9, .888), (2.4, .880)])))
+YSH = S.hips(S.wedged(L([(-2.45, .470), (-2.15, .530), (-1.75, .708), (-1.33, .858), (-.95, .796), (-.4, .790), (.3, .828), (.9, .872), (1.4, .890), (1.9, .888), (2.4, .880)])))
 XSH = lambda z: S.XP(z) - .050
 X1 = L([(-2.45, .20), (-1.7, .27), (-1.1, .40), (-.5, .50), (.6, .50), (1.3, .47), (2.4, .50)])      # valley between the wing crests in front, spines behind
 X1B = lambda z: X1(z) + .085
 X2 = L([(-2.45, .66), (-1.9, .700), (-1.1, .700), (0, .690), (1.2, .700), (2.4, .700)])
-D0 = L([(-2.45, .012), (-2.10, .010), (-1.70, -.016), (-1.35, -.026), (-.95, .016), (0, .030), (1.0, .020), (1.5, -.006), (2.0, -.010), (2.4, -.008)])
-D1 = L([(-2.45, .012), (-2.10, .009), (-1.70, -.026), (-1.35, -.040), (-.95, .004), (0, .028), (1.0, .018), (1.5, -.006), (2.0, -.010), (2.4, -.008)])
+D0 = L([(-2.45, .012), (-2.10, .010), (-1.70, -.026), (-1.33, -.080), (-.95, .006), (0, .030), (1.0, .020), (1.5, -.006), (2.0, -.010), (2.4, -.008)])
+D1 = L([(-2.45, .012), (-2.10, .009), (-1.70, -.036), (-1.33, -.096), (-.95, -.006), (0, .028), (1.0, .018), (1.5, -.006), (2.0, -.010), (2.4, -.008)])
 D2 = L([(-2.45, .010), (-2.06, .012), (-1.6, .010), (-.9, .012), (0, .012), (1.0, .016), (1.6, .016), (2.4, .008)])
 Y0 = S.kicked(YSH, 2.14, run=.34)
 top = Top([(X1, lambda z: Y0(z) + D0(z)), (X1, lambda z: Y0(z) + D1(z)), (X1B, lambda z: Y0(z) + D2(z) + (D1(z) - D2(z)) * .35), (X2, lambda z: Y0(z) + D2(z)), (XSH, Y0)],
@@ -42,7 +41,7 @@ S.X2, S.YSH = X2, Y0
 
 y3 = S.yl(.285, [(-1.9, .315), (-.9, .350), (.9, .390), (1.9, .400)], .400)
 y4, y5, _ = S.belt(.395, .560, (.455, .530, .600, .575), shelf=(.014, .0105, .0105, .014))
-y6 = S.yl(.468, [(-1.96, .570), (-1.33, .712), (-.65, .705), (.3, .745), (.9, .800), (1.33, .818), (1.95, .822)], .838)
+y6 = S.yl(.468, [(-1.96, .570), (-1.33, .742), (-.65, .712), (.3, .745), (.9, .800), (1.33, .818), (1.95, .822)], .838)
 BULGE = .010
 LINE = lambda z: .0055 * (1 - S.flankwise(1.0)(S.u(z)))            # the bumper shelf runs out on the flank: the doors carry the hollow instead of a line
 rings = [
@@ -60,6 +59,7 @@ hh = [K(0), K(.004), K(.004), K(.007), K(.0028), K(.0016), K(.005)]
 hs = lambda u: .016 + .006 * smooth(u, .62, 1.0) * (1 - smooth(u, 4.9, 5.28)) - .005 * smooth(u, 4.9, 5.28)
 S.arches("lip", pw=2.6)
 S.body(rings, crown, hh, top, hs)
+S.TRACK[0] -= .007                                   # the low front wing leaves little room above a lowered tyre
 
 # ── canopy: screen starts over the front axle, roof runs out like a drop over the engine ──
 S.cabin(zw=(-1.050, 2.35), zb=(1.560, 2.75), y0=.820, ys=(.735, .915, 1.055), XB=L([(-1.2, .690), (-.6, .745), (0, .755), (.6, .715), (1.2, .630), (1.7, .55)]), XT=L([(-.6, .500), (-.1, .545), (.3, .535), (.8, .470), (1.2, .400)]),
