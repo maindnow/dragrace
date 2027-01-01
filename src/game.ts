@@ -1,8 +1,10 @@
 /** Connects sim, view, audio, UI and the Android shell. Holds no game rules of its own. */
+import { RACE_DISTANCE } from './core/types';
 import type { CarVisual, GarageFocus, Lang, Profile, Quality, RaceEvent, RaceResult, RaceSetup, RaceSnapshot, Sfx } from './core/types';
 import { native } from './core/native';
 import {
   CAR_SPECS, RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, declineChallenge, loadProfile, newProfile,
+  buyBarn, joinCup, markSeen, raceCar, restoreCar, skipBarn,
   hashString, newestSave, packSave, saveProfile, selectCar, sellCar, setTune, settleStake, tradeCar, type Outcome, SAVE_KEY,
 } from './sim';
 import { View } from './render';
@@ -13,6 +15,8 @@ const MAX_DT = 0.05;
 const SLOWMO = 0.35;
 /** false start: seconds until the picture is dark and the cars stand on the line again */
 const FOUL_CUT = 1.7, FOUL_FADE = 0.3, FOUL_GAS = 0.75, FOUL_SLOWMO = 0.7;
+/** rolling start: the picture stands still while the announcement is read */
+const ROLL_HOLD = 1.6;
 const EVENT_SFX: Partial<Record<string, Sfx>> = { amber1: 'treeAmber', amber2: 'treeAmber', amber3: 'treeAmber', green: 'treeGreen', red: 'treeRed' };
 
 type ViewWithInsets = View & { setInsets?(left: number, bottom: number): void };
@@ -34,6 +38,9 @@ export class Game {
   /** seconds since the player's false start, -1 = none; `fouls` counts them within one race */
   private foulFor = -1;
   private fouls = 0;
+  private rivalSeed = 0;
+  /** seconds until the cars start to roll */
+  private hold = 0;
   /** longest gap between two frames of this race in ms, for the optional frame rate display */
   private slowest = 0;
   private rumbleIn = 0;
@@ -94,6 +101,13 @@ export class Game {
     if (!sim || !setup || this.loadingRace) { this.view.frame(real, null); this.watchHeat(real); return; }
     if (this.paused) { this.view.frame(0, sim.snapshot()); return; }
 
+    if (this.hold > 0) {
+      this.hold -= real;
+      const snap = sim.snapshot();
+      this.ui.hud(snap, real);
+      this.view.frame(0, snap);
+      return;
+    }
     const before = sim.snapshot();
     const slow = this.finishAt >= 0 && before.time - this.finishAt < 0.6;
     const foul = this.foulFor >= 0;
@@ -122,9 +136,9 @@ export class Game {
     const buzz = (k: 'light' | 'medium' | 'heavy') => { if (mine && this.profile.settings.haptics) native.vibrate(k); };
     switch (e.t) {
       case 'phase':
-        if (e.phase === 'countdown' && this.setup && (this.setup.bet || this.setup.pinkSlip)) {
+        if (e.phase === 'countdown' && this.setup && this.atStake(this.setup)) {
           this.stake = this.setup.bet;
-          this.slip = this.setup.pinkSlip ? this.setup.stageId ?? '' : '';
+          this.slip = this.setup.pinkSlip || this.setup.mode === 'cup' ? this.setup.stageId ?? '' : '';
           this.save();
         }
         // both cars are through: write the result down at once, so closing the app now loses neither the win nor a won car
@@ -181,11 +195,11 @@ export class Game {
     this.loadingRace = token;
     this.audio.stopEngines();
     this.audio.playMusic('none');
-    const car = this.profile.cars[this.profile.active];
+    const car = raceCar(this.profile, setup)!;
     const lang = this.profile.settings.lang;
     this.ui.loading(0.1, lang === 'de' ? 'Strecke wird gesperrt' : 'Closing the road');
     try {
-      await this.view.setupRace(setup.track, setup.wet, car.visual, setup.rival?.car.visual ?? null);
+      await this.view.setupRace(setup.track, setup.weather, car.visual, setup.rival?.car.visual ?? null, RACE_DISTANCE[setup.format]);
     } catch (err) {
       this.errors.push(String((err as Error)?.stack ?? err));
       if (token !== this.raceToken) return;
@@ -200,6 +214,7 @@ export class Game {
     this.setup = setup;
     this.fouls = 0;
     this.sim = this.newSim(setup);
+    this.hold = setup.format === 'roll' ? ROLL_HOLD : 0;
     this.paused = false;
     this.finishAt = this.foulFor = -1;
     this.view.setRaceCam(this.profile.settings.raceCam);
@@ -219,10 +234,15 @@ export class Game {
   }
   private raceToken = 0;
 
+  /** a bet, a car or the place in the tournament */
+  private atStake(s: RaceSetup): boolean { return s.bet > 0 || s.pinkSlip || s.mode === 'cup'; }
+
   private newSim(setup: RaceSetup): RaceSim {
     const { assist, autoStage } = this.profile.settings;
     const seed = setup.mode === 'daily' && setup.stageId ? hashString(setup.stageId) + this.fouls : (Math.random() * 2 ** 32) >>> 0;
-    return new RaceSim(setup, this.profile.cars[this.profile.active], { seed, assist, autoStage });
+    // jumping the start on purpose must not draw a slower opponent
+    if (!this.fouls) this.rivalSeed = seed;
+    return new RaceSim(setup, raceCar(this.profile, setup)!, { seed, rivalSeed: this.rivalSeed, assist, autoStage });
   }
 
   /** after a false start the race begins again with the same warm-up as always; bet and prize money stay as they were */
@@ -231,6 +251,7 @@ export class Game {
     this.fouls++;
     this.foulFor = -1;
     this.sim = this.newSim(this.setup);
+    this.hold = this.setup.format === 'roll' ? ROLL_HOLD : 0;
     this.view.restage();
     this.ui.restage();
   }
@@ -263,9 +284,9 @@ export class Game {
     // both cars are through: leaving during the coast-down keeps the real result
     if (sim.decided) { this.commit(applyResult(this.profile, setup, sim.result(this.profile))); return; }
     const phase = sim.phase, started = this.fouls > 0 || phase === 'countdown' || phase === 'race';
-    if (!started || (!setup.bet && !setup.pinkSlip)) return;
+    if (!started || !this.atStake(setup)) return;
     const res: RaceResult = {
-      win: false, foul: true, et: 0, trapKmh: 0, reaction: 0, rivalEt: null, margin: null, sixtyFt: 0, eighth: 0, perfectShifts: 0, shifts: 0,
+      win: false, foul: true, et: 0, trapKmh: 0, reaction: 0, rivalEt: null, margin: null, sixtyFt: 0, eighth: 0, quarter: 0, perfectShifts: 0, shifts: 0,
       bonuses: [], cash: -setup.bet, respect: 0, carWon: null, levelUp: false, personalBest: false,
     };
     this.commit(applyResult(this.profile, setup, res));
@@ -345,6 +366,12 @@ export class Game {
       applyVisual: (i, v) => this.apply(applyVisual(this.profile, i, v)),
       setTune: (i, tune) => this.apply(setTune(this.profile, i, tune)),
       declineChallenge: id => this.commit(declineChallenge(this.profile, id)),
+      joinCup: () => this.apply(joinCup(this.profile)),
+      buyBarn: () => this.apply(buyBarn(this.profile)),
+      skipBarn: () => this.commit(skipBarn(this.profile)),
+      restoreCar: i => this.apply(restoreCar(this.profile, i)),
+      markSeen: key => this.commit(markSeen(this.profile, key)),
+      raceSetup: () => this.setup,
       claimDaily: date => { const r = claimDaily(this.profile, date); if (r.claimed) this.commit(r.profile); return r; },
       updateSettings: patch => {
         this.commit({ ...this.profile, settings: { ...this.profile.settings, ...patch } });
@@ -386,12 +413,12 @@ export class Game {
 const TITLE_RIVAL: CarVisual = {
   carId: 'vexhammer', paint: { color: '#C81E1E', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' },
   rim: { id: 2, color: '#8F969E', size: 1 }, parts: { bumperF: 0, bumperR: 0, skirt: 0, hood: 1, spoiler: 0, wide: 0 }, neon: null, tint: 0.5,
-  rideHeight: 0.5, camber: 0.2, caliper: '#E02020', headlight: '#EAF4FF', plate: 'BE 1291',
+  rideHeight: 0.5, camber: 0.2, caliper: '#E02020', headlight: '#EAF4FF', plate: 'BE 1291', rust: 0,
 };
 
 /** car on the title screen before the player owns one */
 const SHOWROOM: CarVisual = {
   carId: 'kumotori', paint: { color: '#0B4FD6', finish: 'metallic', secondary: '#0A0B0D' }, vinyl: { id: 'none', color: '#FFB02E', color2: '#DCEBFF' },
   rim: { id: 1, color: '#C9CDD2', size: 1 }, parts: { bumperF: 1, bumperR: 1, skirt: 1, hood: 1, spoiler: 2, wide: 1 }, neon: '#4FB3FF', tint: 0.5,
-  rideHeight: 0.5, camber: 0.2, caliper: '#FFB02E', headlight: '#EAF4FF', plate: 'ZH 402402',
+  rideHeight: 0.5, camber: 0.2, caliper: '#FFB02E', headlight: '#EAF4FF', plate: 'ZH 402402', rust: 0,
 };

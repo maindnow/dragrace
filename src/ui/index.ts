@@ -9,7 +9,7 @@ import './styles/base.css';
 import './styles/screens.css';
 import './styles/hud.css';
 import type { DriverInput, RaceEvent, RaceResult, RaceSetup, RaceSnapshot } from '../core/types';
-import { CAR_SPECS, applyUpgrades, timeTrialSetup } from '../sim';
+import { CAR_SPECS, applyUpgrades, forFormat, raceCar, timeTrialSetup } from '../sim';
 import type { Screen, UiHost } from './host';
 import { h, clamp, type Child } from './dom';
 import { icon } from './icons';
@@ -26,11 +26,12 @@ import { career } from './screens/career';
 import { daily, quick, timetrial, versus } from './screens/races';
 import { result } from './screens/result';
 import { settings } from './screens/settings';
+import { cup } from './screens/cup';
 
 export type { UiHost, Screen, ActionResult, ActionError, Haptic } from './host';
 
 const SCREENS: Record<Exclude<Screen, 'race'>, ScreenFactory> = {
-  title, starter, home, dealer, upgrades, finetune, style, career, quick, daily, timetrial, versus, result, settings,
+  title, starter, home, dealer, upgrades, finetune, style, career, quick, daily, timetrial, versus, result, settings, cup,
 };
 /** ms */
 const TAP_GUARD = 280;
@@ -57,7 +58,7 @@ export class UI {
   constructor(root: HTMLElement, private host: UiHost) {
     this.el.append(this.layer, this.overlay, this.toasts);
     root.append(this.el);
-    const mem: Memory = { returnTo: 'home', rival: { reaction: null, sixty: null, eighth: null, trap: null }, bet: 0, pink: false, tutorial: false, pinkSeen: false };
+    const mem: Memory = { returnTo: 'home', rival: { reaction: null, sixty: null, eighth: null, quarter: null, trap: null }, pick: {}, bet: 0, pink: false, tutorial: false, pinkSeen: false };
     this.ctx = {
       host, mem,
       profile: () => host.getProfile(),
@@ -66,6 +67,7 @@ export class UI {
       rerender: () => this.rerender(),
       toast: (m, bad) => this.toast(m, bad),
       dialog: (ti, body, actions) => this.dialog(ti, body, actions),
+      closeDialog: () => this.overlay.replaceChildren(),
       act: (r, sfx, okMsg) => {
         if (r.ok) { if (r.cost) this.deafUntil = performance.now() + TAP_GUARD; host.sfx(sfx); host.haptic('success'); if (okMsg) this.toast(okMsg); return true; }
         host.sfx('uiDeny'); host.haptic('error'); this.toast(t(`err.${r.error ?? 'invalid'}` as Key), true);
@@ -77,7 +79,7 @@ export class UI {
         this.viewKey = key;
         host.showCar(visual, focus);
       },
-      toVersus: (setup, returnTo) => { mem.setup = setup; mem.returnTo = returnTo; this.show('versus'); },
+      toVersus: (setup, returnTo) => { mem.setup = setup; mem.returnTo = returnTo; mem.mission = undefined; this.show('versus'); },
       startRace: setup => this.startRace(setup),
       startTutorial: () => {
         mem.tutorial = true;
@@ -152,6 +154,7 @@ export class UI {
     if (e.t === 'split' && e.lane === 1) {
       if (e.mark === '60ft') r.sixty = e.time;
       if (e.mark === '1/8') r.eighth = e.time;
+      if (e.mark === '1/4') r.quarter = e.time;
     }
     if (e.t === 'finish' && e.lane === 1) r.trap = e.trap * 3.6;
     this.hudView?.event(e);
@@ -162,7 +165,7 @@ export class UI {
 
   /** the race starts again from the line after a false start */
   restage(): void {
-    this.ctx.mem.rival = { reaction: null, sixty: null, eighth: null, trap: null };
+    this.ctx.mem.rival = { reaction: null, sixty: null, eighth: null, quarter: null, trap: null };
     this.input.restage();
     this.hudView?.restage();
   }
@@ -220,7 +223,7 @@ export class UI {
     this.host.pauseRace(true);
     const mem = this.ctx.mem;
     // leaving a race with money or cars on the line counts as a defeat, so no free restart
-    const stakes = !!mem.setup && (mem.setup.bet > 0 || mem.setup.pinkSlip);
+    const stakes = !!mem.setup && (mem.setup.bet > 0 || mem.setup.pinkSlip || mem.setup.mode === 'cup');
     const camLabel = () => t(this.host.getProfile().settings.raceCam === 'low' ? 'pause.camLow' : 'pause.camChase');
     const cam = h('span', null, camLabel());
     this.overlay.replaceChildren(h('div', { class: 'veil' }, h('div', { class: 'dialog pausebox' },
@@ -274,17 +277,22 @@ export class UI {
 
   private buildHud(): void {
     const mem = this.ctx.mem;
-    const car = this.ctx.car();
-    const eff = applyUpgrades(CAR_SPECS[car.carId], car.upgrades, car.tune);
     const p = this.ctx.profile();
+    const setup = this.host.raceSetup();
+    if (setup) mem.setup = setup;
+    const format = setup?.format ?? 'quarter';
+    const car = (setup && raceCar(p, setup)) ?? this.ctx.car();
+    const eff = forFormat(applyUpgrades(CAR_SPECS[car.carId], car.upgrades, car.tune), format);
     // here, not in startRace(): the shell may start a race without going through the UI
-    mem.rival = { reaction: null, sixty: null, eighth: null, trap: null };
+    mem.rival = { reaction: null, sixty: null, eighth: null, quarter: null, trap: null };
     this.hudView = new Hud({
       input: this.input,
       redline: eff.engine.redline,
       limiter: eff.engine.limiter,
       gears: eff.gears.length,
       hasNitro: car.upgrades.nitro > 0,
+      format,
+      mission: setup?.mission,
       newcomer: p.stats.races < 6 || mem.tutorial,
       autoStage: p.settings.autoStage,
       tutorial: mem.tutorial,

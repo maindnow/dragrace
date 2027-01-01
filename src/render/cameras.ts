@@ -44,6 +44,7 @@ export class GarageCam {
 }
 
 export class RaceCams {
+  /** race distance: where the finish camera stands */ finish = QUARTER_MILE;
   mode: RaceCam = 'chase'; private p = new THREE.Vector3(); private l = new THREE.Vector3(); private gp = new THREE.Vector3(); private gl = new THREE.Vector3(); private fov = 46; private cut = true;
   private kick = 0; private nitro = 0; private sh = 0; private time = 0; private finT = -1; private acc = 0; private lastMode = ''; private n1 = 0; private n2 = 0;
   /** 0..1 used for chromatic aberration etc. */
@@ -60,12 +61,13 @@ export class RaceCams {
   update(dt: number, cam: THREE.PerspectiveCamera, me: CarState, rival: CarState | null, phase: RacePhase, dim: { front: number; rear: number; height: number }) {
     this.time += dt; const v = me.speed, z = -me.distance, vk = Math.min(1, v / 75);
     this.kick *= Math.exp(-dt * 2.4); this.sh *= Math.exp(-dt * 5); this.nitro += ((me.nitroActive ? 1 : 0) - this.nitro) * Math.min(1, dt * 4.5); this.acc += (THREE.MathUtils.clamp(me.accel / 10, -1, 1.4) - this.acc) * Math.min(1, dt * 3);
-    if (this.finT < 0 && phase !== 'staged' as unknown && (me.distance > QUARTER_MILE - v * 0.34 && v > 5)) this.finT = 0; else if (this.finT >= 0) this.finT += dt;
+    if (this.finT < 0 && phase !== 'staged' as unknown && (me.distance > this.finish - v * 0.34 && v > 5)) this.finT = 0; else if (this.finT >= 0) { this.finT += dt; if (this.finish > 700 && me.distance > this.finish + 40) this.finT = Math.max(this.finT, 0.95); }   // after 1000 m the car is out of sight sooner
     let m: string = this.mode, fov = 46; const P = this.gp, L = this.gl; let stiff = 9;
     if (phase === 'burnout' || phase === 'stage') { if (this.mode === 'cinematic' || phase === 'burnout') m = 'orbit'; }
     if (this.finishCam && this.mode !== 'hood') m = 'finish'; else if (this.finT >= 0.95) m = 'after';
     // staging: further back and centred so that both cars are readable; pulls in after the launch
-    this.stg = this.cut ? (me.launched ? 0 : 1) : this.stg + ((me.launched ? 0 : 1) - this.stg) * Math.min(1, dt * 1.6); const st = rival ? this.stg : this.stg * 0.3, mix = (a: number, b: number) => a + (b - a) * st;
+    const still = me.launched ? 0 : me.speed > 1 ? 0.3 : 1;   // rolling start: pulled in far enough to pass the start tree
+    this.stg = this.cut ? still : this.stg + (still - this.stg) * Math.min(1, dt * 1.6); const st = rival ? this.stg : this.stg * 0.3, mix = (a: number, b: number) => a + (b - a) * st;
     const gap = rival ? THREE.MathUtils.clamp(rival.distance - me.distance, -6, 30) : 0;
     switch (m) {
       case 'chase': {
@@ -80,7 +82,7 @@ export class RaceCams {
         if (phase === 'race') { const a = 2.62 + Math.sin(this.time * 0.35) * 0.5; P.set(-LANE_X + Math.sin(a) * 4.6 * 0.8, 0.75 + 0.35 * Math.sin(this.time * 0.5), z - Math.cos(a) * 5.2); L.set(-LANE_X + 0.5, 0.66, z); fov = 46 + vk * 10; break; }
         const a = -0.75 + this.time * 0.16; P.set(-LANE_X + Math.sin(a) * 5.0, 0.62 + 0.1 * Math.sin(this.time * 0.4), z - Math.cos(a) * 5.4); P.x = THREE.MathUtils.clamp(P.x, -5.9, 5.9); L.set(-LANE_X + 0.55, 0.62, z); fov = 41; stiff = 3; break; }
       // low beside the line, looking back: both cars come through under the lit gantry
-      case 'finish': { const f = Math.min(1, Math.max(0, (-QUARTER_MILE - 12 - z) / 14)); P.set(-5.9, 0.75, -QUARTER_MILE - 17); L.set(-0.9 - f * 1.1, 2.3 - f * 1.5, z < -QUARTER_MILE - 12 ? z : -QUARTER_MILE); fov = 37 + f * 9; stiff = 60; break; }
+      case 'finish': { const F = -this.finish, f = THREE.MathUtils.smoothstep(F - z, 7, 16); P.set(-5.9, 0.75, F - 17); L.set(-0.9 - f * 1.1, 2.3 - f * 1.5, F + (z - F) * f); fov = 37 + f * 9; stiff = 60; break; }
       // hero shot for the result screen: front three-quarter, travelling with the car
       case 'after': { const a = -0.62 + Math.sin(this.time * 0.17) * 0.12; P.set(-LANE_X - Math.sin(a) * 5.4, 0.92, z - dim.front * 0.3 - Math.cos(a) * 6.3); L.set(-LANE_X + 0.1, 0.62, z + 0.2); fov = 40; stiff = 5; break; }
     }

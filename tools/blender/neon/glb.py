@@ -90,6 +90,8 @@ class Asset:
 
     def __init__(self):
         self.nodes, self.empties, self.extras = {}, {}, {}
+        self.grid = 2.0 ** -14                        # of the positions
+        self.nq = 0                                   # step of the 16-bit normals (panel cars: 16); empty low bits pack far better
 
     def add(self, node, mat=None, mesh=None):
         self.nodes.setdefault(node, {})
@@ -157,15 +159,15 @@ class Asset:
                 m = weld(ms[k][0])
                 if not m.tris:
                     continue
-                q = 2.0 ** -14  # 0.06 mm grid: compresses well, still float positions
+                q = self.grid  # 0.06 mm grid: compresses well, still float positions
                 v = (np.round(m.v / q) * q).astype(np.float32)
                 m.n = fixn(m)
-                at = {"POSITION": acc(v, 5126, "VEC3", 34962, True), "NORMAL": acc(unit(m.n).astype(np.float32), 5126, "VEC3", 34962)}
+                at = {"POSITION": acc(v, 5126, "VEC3", 34962, True), "NORMAL": acc((unit(m.n) if not self.nq else np.round(unit(m.n) * 32767 / self.nq) * self.nq / 32767).astype(np.float32), 5126, "VEC3", 34962)}
                 if k in UV_MATS:
                     uv = m.uv if m.uv is not None else boxuv(m)
                     at["TEXCOORD_0"] = acc((np.round(uv * 4096) / 4096).astype(np.float32), 5126, "VEC2", 34962)
                 ao = np.ones(len(v)) if m.ao is None else m.ao
-                at["_AO"] = acc((np.round(np.clip(ao, 0, 1) * 256) / 256).astype(np.float32), 5126, "SCALAR", 34962)
+                at["_AO"] = acc((np.round(np.clip(ao, 0, 1) * (64 if self.nq else 256)) / (64 if self.nq else 256)).astype(np.float32), 5126, "SCALAR", 34962)
                 ix = m.f.ravel()
                 ix = ix.astype(np.uint16) if len(v) < 65535 else ix.astype(np.uint32)
                 prims.append({"attributes": at, "indices": acc(ix, 5123 if ix.dtype == np.uint16 else 5125, "SCALAR", 34963), "material": mat(k)})

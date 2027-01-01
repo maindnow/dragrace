@@ -1,6 +1,6 @@
 /** Upgrades, fine tuning and performance figures. */
-import { CAR_IDS, QUARTER_MILE, UPGRADE_IDS } from '../core/types';
-import type { CarId, CarPerf, CarSpec, CarVisual, FineTune, Lang, OwnedCar, UpgradeId, Upgrades } from '../core/types';
+import { CAR_IDS, RACE_DISTANCE, UPGRADE_IDS } from '../core/types';
+import type { RaceFormat, CarId, CarPerf, CarSpec, CarVisual, FineTune, Lang, OwnedCar, UpgradeId, Upgrades } from '../core/types';
 import { CAR_SPECS } from './cars';
 import { CarSim, STEP, torqueAt } from './dynamics';
 import { Driver } from './ai';
@@ -80,6 +80,7 @@ const CAR_GRIP: Record<CarId, [number, number]> = {
   hibana: [1.03, 1.03], stormjaw: [0.95, 1], kagero: [1, 1], duskrider: [1.19, 1.04], yamori: [1, 1],
   gravelhorn: [1.45, 1.02], akatombo: [1.52, 1.04], kumotori: [1.06, 1.056], vexhammer: [1.74, 1.335], amagumo: [1.62, 1.0],
   tsumuji: [1.06, 1.0], coldharrow: [1.14, 1.01], oboro: [1.02, 1.02], slagrunner: [1.42, 1.05],
+  bramblefang: [1.12, 1.03], gallowmane: [1.363, 1.03], yoarashi: [1.04, 1.03], nightrasp: [1.5, 1.2], tetsuarashi: [1.45, 1.04],
 };
 const NITRO_TORQUE = [0, 0.1, 0.15, 0.2, 0.26, 0.32];
 const NITRO_SECONDS = [0, 2.5, 3, 3.5, 4, 4.5];
@@ -132,14 +133,34 @@ export function applyUpgrades(spec: CarSpec, upgrades: Upgrades, tune: FineTune,
 
 export interface IdealRun { et: number; trapKmh: number; zeroTo100: number; sixtyFt: number }
 
-/** flawless driver: warm tyres, perfect launch, perfect shifts, no reaction time */
-export function idealRun(eff: EffectiveSpec, wet = false): IdealRun {
+/** 1000 m are driven with a longer final drive, otherwise every car would sit on the limiter from 600 m on */
+const LONG_GEARING = 0.8;
+export const forFormat = (eff: EffectiveSpec, format: RaceFormat): EffectiveSpec =>
+  (format === 'kilometre' ? { ...eff, finalDrive: eff.finalDrive * LONG_GEARING } : eff);
+
+/** flawless driver: warm tyres, perfect launch, perfect shifts, no reaction time. `eff` is the plain build, see forFormat */
+export function idealRun(build: EffectiveSpec, wet = false, format: RaceFormat = 'quarter'): IdealRun {
+  const eff = forFormat(build, format), distance = RACE_DISTANCE[format];
+  return run(eff, wet, distance, format === 'roll' ? rollGear(eff, wet).best : 0);
+}
+
+/** the gear to floor it in at 80 km/h, and what every other gear costs in seconds */
+export function rollGear(eff: EffectiveSpec, wet = false): { best: number; loss: Record<number, number> } {
+  const times = new CarSim(eff, wet).rollGears().map(g => ({ g, t: run(eff, wet, 130, g).et }));
+  const best = times.reduce((a, b) => (b.t < a.t ? b : a));
+  return { best: best.g, loss: Object.fromEntries(times.map(x => [x.g, x.t - best.t])) };
+}
+
+/** gear 0 = standing start, otherwise from 80 km/h in that gear */
+function run(eff: EffectiveSpec, wet: boolean, distance: number, gear: number): IdealRun {
   const car = new CarSim(eff, wet);
   const driver = new Driver(1);
-  car.tireTemp = 0.75;
-  const throttle = driver.stageThrottle(car);
-  for (let i = 0; i < 360; i++) car.idleStep(STEP, throttle);
-  car.launch();
+  if (gear) { car.startRoll(gear, gear, 0); car.rollLaunch(0); } else {
+    car.tireTemp = 0.75;
+    const throttle = driver.stageThrottle(car);
+    for (let i = 0; i < 360; i++) car.idleStep(STEP, throttle);
+    car.launch();
+  }
   let t = 0, zeroTo100 = 0, sixtyFt = 0, et = 60, trap = 0;
   while (t < 60) {
     const input = driver.drive(car, STEP);
@@ -149,8 +170,8 @@ export function idealRun(eff: EffectiveSpec, wet = false): IdealRun {
     t += STEP;
     if (!zeroTo100 && car.v >= 100 / 3.6) zeroTo100 = t - (STEP * (car.v - 100 / 3.6)) / Math.max(1e-9, car.v - v0);
     if (!sixtyFt && car.x >= 18.288) sixtyFt = t - (STEP * (car.x - 18.288)) / (car.x - x0);
-    if (car.x >= QUARTER_MILE) {
-      const over = (car.x - QUARTER_MILE) / (car.x - x0);
+    if (car.x >= distance) {
+      const over = (car.x - distance) / (car.x - x0);
       et = t - STEP * over;
       trap = (car.v - (car.v - v0) * over) * 3.6;
       break;
@@ -191,18 +212,22 @@ export function carPerf(car: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune' | 'wor
   return perf;
 }
 
-const wetCache = new Map<string, number>();
-/** the quarter-mile time on a wet road; strong rear-wheel drive loses far more than all-wheel drive */
-export function wetEt(car: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune' | 'works'>): number {
-  const key = perfKey(car);
-  let et = wetCache.get(key);
+const timeCache = new Map<string, number>();
+/** ideal time over the distance of a format; a handicap race is a classic 402 m run with a head start */
+export function formatEt(car: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune' | 'works'>, format: RaceFormat = 'quarter', wet = false): number {
+  const f = format === 'handicap' ? 'quarter' : format;
+  if (f === 'quarter' && !wet) return carPerf(car).et;
+  const key = `${f}${wet}${perfKey(car)}`;
+  let et = timeCache.get(key);
   if (et === undefined) {
-    et = idealRun(applyUpgrades(CAR_SPECS[car.carId], car.upgrades, car.tune, car.works), true).et;
-    if (wetCache.size > 2000) wetCache.clear();
-    wetCache.set(key, et);
+    et = idealRun(applyUpgrades(CAR_SPECS[car.carId], car.upgrades, car.tune, car.works), wet, f).et;
+    if (timeCache.size > 4000) timeCache.clear();
+    timeCache.set(key, et);
   }
   return et;
 }
+/** the quarter-mile time on a wet road; strong rear-wheel drive loses far more than all-wheel drive */
+export const wetEt = (car: Pick<OwnedCar, 'carId' | 'upgrades' | 'tune' | 'works'>): number => formatEt(car, 'quarter', true);
 
 const tuneCache = new Map<string, FineTune>();
 

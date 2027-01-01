@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CarState, CarVisual, PartSlot } from '../core/types';
 import type { Assets } from './assets';
-import { applyVisual, createCarMaterials, ID, type CarMaterials, type CarTextures } from './gl/carMaterials';
+import { applyVisual, BARN, createCarMaterials, ID, type CarMaterials, type CarTextures } from './gl/carMaterials';
 import { BLACK, G, L_BAKE, L_MAIN, L_REFLECT, L_SHADOW, lin, mat } from './gl/shared';
 import { plateTexture, vinylTexture } from './gl/textures';
 
@@ -22,12 +22,14 @@ const MATERIAL_IDS: Record<string, number> = {
 const STOCK_RIM: Partial<Record<CarVisual['carId'], number>> = {
   hibana: 8, kagero: 8, yamori: 0, akatombo: 5, kumotori: 0, amagumo: 11, stormjaw: 10, gravelhorn: 10, duskrider: 11, vexhammer: 12,
   tsumuji: 3, oboro: 7, coldharrow: 9, slagrunner: 10,
+  gallowmane: 10, bramblefang: 10, nightrasp: 12, yoarashi: 3, tetsuarashi: 7,
 };
 const rimOf = (v: CarVisual): number => (v.rim.id === 0 ? STOCK_RIM[v.carId] ?? 0 : v.rim.id);
 type Bucket = 'paint' | 'opaque' | 'glass';
 interface Piece { geo: THREE.BufferGeometry; m: THREE.Matrix4; id: number }
 
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _s = new THREE.Vector3(), _nm = new THREE.Matrix3();
+const WEAK = new THREE.Vector3(1, 0.72, 0.38), WEAK4 = new THREE.Vector4(1, 0.72, 0.38, 1);
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
 /** merge pieces into one compact geometry: float pos, int16 normal, u8×4 (id, ao, u, v) */
@@ -58,7 +60,27 @@ function merge(ps: Piece[]): THREE.BufferGeometry {
 interface Parsed { front: THREE.Matrix4; nodes: Record<string, THREE.Vector3>; wheel: { r: number; w: number; pos: THREE.Vector3 }[]; pieces: { slot: PartSlot | null; n: number; p: Piece }[]; foreign: boolean }
 const parsedCache = new WeakMap<GLTF, Parsed>();
 
-function parseCar(g: GLTF): Parsed {
+/**
+ * Windscreen and rear window are modelled as opaque GlassDark with a sheet of the cabin lining right behind them, although seats, wheel and dash exist.
+ * Full model only: the panes become real glass and the lining behind them is cut out. Models with real `Glass` screens are left alone.
+ */
+function openScreens(pieces: Parsed['pieces']) {
+  const panes = pieces.filter((q) => q.p.id === ID.GlassDark), G: number[] = [];
+  const at = (p: Piece, i: number) => _v.fromBufferAttribute(p.geo.attributes.position as THREE.BufferAttribute, i).applyMatrix4(p.m);
+  for (const { p } of panes) { _nm.getNormalMatrix(p.m); for (let i = 0; i < p.geo.attributes.position.count; i++) { at(p, i); _n.fromBufferAttribute(p.geo.attributes.normal as THREE.BufferAttribute, i).applyMatrix3(_nm).normalize(); G.push(_v.x, _v.y, _v.z, _n.x, _n.y, _n.z); } p.id = ID.Glass; }
+  if (!G.length) return; let y0 = 9; for (let i = 1; i < G.length; i += 6) y0 = Math.min(y0, G[i]);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), N = new THREE.Vector3(), near = (v: THREE.Vector3) => { for (let i = 0; i < G.length; i += 6) { const x = v.x - G[i], y = v.y - G[i + 1], z = v.z - G[i + 2]; if (x * x + y * y + z * z < 0.0036 && Math.abs(N.x * G[i + 3] + N.y * G[i + 4] + N.z * G[i + 5]) > 0.8) return true; } return false; };
+  for (const { p } of pieces) {
+    const I = p.geo.index; if (p.id !== ID.Interior || !I) continue; const keep: number[] = [];
+    for (let i = 0; i < I.count; i += 3) {
+      const k = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; a.copy(at(p, k[0])); b.copy(at(p, k[1])); c.copy(at(p, k[2]));
+      if (Math.max(a.y, b.y, c.y) > y0) { N.copy(b).sub(a).cross(_v.copy(c).sub(a)).normalize(); if (near(a) || near(b) || near(c) || near(_v.copy(a).add(b).add(c).divideScalar(3))) continue; }
+      keep.push(...k);
+    }
+    if (keep.length < I.count) { const g = new THREE.BufferGeometry(); for (const n in p.geo.attributes) g.setAttribute(n, p.geo.attributes[n]); g.setIndex(keep); p.geo = g; }
+  }
+}
+function parseCar(g: GLTF, full = false): Parsed {
   const hit = parsedCache.get(g); if (hit) return hit;
   const root = g.scene; root.updateMatrixWorld(true);
   const foreign = !root.getObjectByName('wheel_FL') && !root.getObjectByName('body') && !!root.getObjectByName('WheelFrontL');
@@ -80,6 +102,7 @@ function parseCar(g: GLTF): Parsed {
     w.sort((a, b) => a.pos.z - b.pos.z || a.pos.x - b.pos.x); const f = w.slice(0, 2).sort((a, b) => a.pos.x - b.pos.x), r = w.slice(2).sort((a, b) => a.pos.x - b.pos.x); out.wheel = [f[0], f[1], r[0], r[1]];
     const y = f[0].pos.y - f[0].r, zc = (f[0].pos.z + r[0].pos.z) / 2; const sh = new THREE.Matrix4().makeTranslation(0, -y, -zc); for (const p of out.pieces) p.p.m.premultiply(sh); for (const q of out.wheel) q.pos.applyMatrix4(sh);
   }
+  if (full && !foreign) openScreens(out.pieces);
   for (let i = 0; i < 4; i++) out.wheel[i] ??= { r: 0.33, w: 0.24, pos: new THREE.Vector3(i & 1 ? 0.78 : -0.78, 0.33, i < 2 ? -1.32 : 1.32) };
   parsedCache.set(g, out); return out;
 }
@@ -145,9 +168,10 @@ export class CarRig {
   async load(v: CarVisual): Promise<void> {
     const pk = JSON.stringify(v.parts), gk = v.carId + pk, wk = v.carId + v.rim.id + '_' + v.rim.size;
     const needGeo = gk !== this.geoKey, needWheel = wk !== this.wheelKey;
+    await this.warm(v.rust > 0);
     if (needGeo || needWheel) {
       const [hi, lod, wh] = await Promise.all([this.assets.car(v.carId, false), needGeo ? this.assets.car(v.carId, true) : null, this.assets.wheels()]);
-      const P = hi ? parseCar(hi) : null;
+      const P = hi ? parseCar(hi, true) : null;
       if (needGeo) {
         this.geoKey = gk; this.clear(this.hi); this.clear(this.lo);
         if (P) { /* copy: the parsed model is cached */ this.wheels = P.wheel.map((w) => ({ ...w, pos: w.pos.clone() })); this.fitWide(hi!.scene, v); this.nodes = P.nodes; this.hi = this.build(P, v, false); this.makeDriver(P); if (lod) this.lo = this.build(parseCar(lod), v, true); } else this.hi = this.placeholder();
@@ -156,10 +180,21 @@ export class CarRig {
       this.wheelKey = wk; this.buildWheels(wh, v);
     }
     this.apply(v);
+    if (v.rust > 0 || this.blurKey.endsWith('rust')) this.bakeBlur(this.mats.wheel.uniforms.uRimR.value);
+  }
+  /** A rusty car runs on its own programs. When a barn find follows a clean car (or the other way round) they are compiled before the swap, while the old car stays on show */
+  private spare: THREE.Material[] = [];
+  private async warm(rusty: boolean) {
+    const M = this.mats; if (!this.visual || rusty === 'RUST' in M.paint.defines || this.spare.length) return;
+    const s = new THREE.Scene(), copy = new Map<THREE.Material, THREE.ShaderMaterial>();
+    for (const m of [M.paint, M.opaque, M.wheel, M.glass]) { const c = m.clone(); if (rusty) c.defines.RUST = 1; else delete c.defines.RUST; copy.set(m, c); this.spare.push(c); }   // kept: they hold on to the programs
+    for (const o of [...this.hi, this.spinM, this.calM]) { const c = o && copy.get(o.material as THREE.Material); if (c) s.add(o instanceof THREE.InstancedMesh ? new THREE.InstancedMesh(o.geometry, c, 1) : new THREE.Mesh(o.geometry, c)); }
+    await this.renderer.compileAsync(s, new THREE.PerspectiveCamera()); s.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); });
   }
   /** colours, vinyl, tint, stance … no geometry work */
   apply(v: CarVisual) {
-    this.visual = v; applyVisual(this.mats, v);
+    this.visual = v; applyVisual(this.mats, v); if (this.idx === 0) BARN.dust = v.rust ?? 0;
+    if (v.rust > 0) { const w = this.wheels, p = this.mats.palA; this.mats.arch.set(w[0].pos.z, w[2].pos.z, w[2].r * 1.10, w[2].r); for (const i of [ID.Rim, ID.RimDark]) p[i].set(p[i].x * (1 - 0.3 * v.rust) + 0.02 * v.rust, p[i].y * (1 - 0.36 * v.rust) + 0.012 * v.rust, p[i].z * (1 - 0.45 * v.rust) + 0.006 * v.rust, p[i].w); }   // the smeared rim of a fast wheel takes its colour from here
     const pu = this.mats.paint.uniforms; pu.uBox2.value.set(this.dim.front, this.dim.rear, this.dim.halfW, this.dim.height);
     pu.uVinyl.value = v.vinyl.id === 'none' ? BLACK : vinylTexture(v.vinyl.id);
     if (v.plate !== this.plateText || !this.plate) { this.plate?.dispose(); this.plate = plateTexture(v.plate || 'ZH 402'); this.plateText = v.plate; this.mats.opaque.uniforms.uPlate.value = this.plate; }
@@ -238,7 +273,7 @@ export class CarRig {
   }
   /** renders the rim once and smears it 360°/n around the axle → cheap, correct looking motion blur of the spokes */
   private bakeBlur(rad: number) {
-    const key = this.wheelKey + this.visual?.rim.color; if (key === this.blurKey || !this.spinM) return; this.blurKey = key;
+    const key = this.wheelKey + this.visual?.rim.color + (this.visual && this.visual.rust > 0 ? 'rust' : ''); if (key === this.blurKey || !this.spinM) return; this.blurKey = key;
     const R = this.renderer, src = new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType });
     this.blurRT ??= new THREE.WebGLRenderTarget(256, 256, { type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cam = new THREE.OrthographicCamera(-rad, rad, rad, -rad, 0.01, 2); cam.position.set(1, 0, 0); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
@@ -303,13 +338,16 @@ export class CarRig {
   }
   /** emissive lamps + analytic light on the surroundings. flash: 0..1 exhaust, nitro: blue flame */
   lights(brake: number, nitro: boolean, flash: number, night = 1) {
-    const B = this.mats.palB, h = this.headC, on = this.headOn * night, i = this.idx;
+    const B = this.mats.palB, h = this.headC, i = this.idx, old = (this.visual?.rust ?? 0) > 0.5;
+    // flat battery in the garage; on the road one weak yellow lamp has to do
+    const on = this.headOn * night * (old ? (this.showDriver ? 0.3 : 0) : 1), tl = old ? (this.showDriver ? 0.35 : 0) : 1;
     B[ID.HeadlightEmit].set(h.x * 11 * on, h.y * 11 * on, h.z * 11 * on, 0.8); B[ID.HeadlightGlass].set(h.x * 0.05 * on, h.y * 0.05 * on, h.z * 0.05 * on, 0);
     const t = 3.4 + brake * 12; B[ID.TailEmit].set(t, t * 0.018, t * 0.012, 0); B[ID.TailGlass].set(0.05 + brake * 1.1, 0.002, 0.0015, 0); B[ID.SignalEmit].set(0.8, 0.25, 0.015, 0);
     G.uHead.value[i].set(h.x, h.y, h.z).multiplyScalar(on); G.uNeon.value[i].copy(this.neonC).multiplyScalar(2.4); G.uTail.value[i].set(0.5 + brake * 1.6, 0.008, 0.005);
+    if (old) { for (const k of [ID.TailEmit, ID.TailGlass, ID.SignalEmit]) B[k].multiplyScalar(tl); G.uTail.value[i].multiplyScalar(tl); G.uHead.value[i].multiply(WEAK); B[ID.HeadlightEmit].multiply(WEAK4); }
     if (nitro) G.uFlash.value[i].set(0.25, 0.55, 1.6).multiplyScalar(0.7 + 0.3 * Math.sin(this.t * 90)); else G.uFlash.value[i].set(2.6, 1.1, 0.3).multiplyScalar(flash);
   }
   /** publish position for the analytic lighting */
   publish() { const p = this.group.position; G.uCarP.value[this.idx].set(p.x, p.y, p.z, this.group.visible ? 1 : 0); G.uCarD.value[this.idx].set(this.dim.halfW, this.dim.front, this.dim.rear, this.dim.height); }
-  dispose() { this.driver?.geometry.dispose(); this.clear(this.hi); this.clear(this.lo); for (const m of [this.spinM, this.spinL, this.calM, this.blurM]) if (m) { m.geometry.dispose(); m.dispose(); } this.blurRT?.dispose(); this.plate?.dispose(); for (const m of [this.mats.paint, this.mats.opaque, this.mats.wheel, this.mats.glass, this.blurMat]) m.dispose(); this.group.removeFromParent(); }
+  dispose() { this.driver?.geometry.dispose(); this.clear(this.hi); this.clear(this.lo); for (const m of [this.spinM, this.spinL, this.calM, this.blurM]) if (m) { m.geometry.dispose(); m.dispose(); } this.blurRT?.dispose(); this.plate?.dispose(); for (const m of [this.mats.paint, this.mats.opaque, this.mats.wheel, this.mats.glass, this.blurMat, ...this.spare]) m.dispose(); this.group.removeFromParent(); }
 }

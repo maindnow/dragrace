@@ -2,7 +2,7 @@
 
 Rennspiel für Android: 402 Meter Beschleunigung, nachts, in Zürich, Basel, Bern, Genf und Lausanne. Du startest, schaltest im richtigen Moment und kaufst mit dem Preisgeld bessere Teile und Autos.
 
-[![App herunterladen, Version 1.3.1, 67 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.3.1.apk)
+[![App herunterladen, Version 1.4.0, 70 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.4.0.apk)
 
 ![Zwei Autos an der Startlinie in Genf, dahinter beleuchtete Berge](docs/img/start.jpg)
 
@@ -35,8 +35,13 @@ Die Fahrschule im Spiel zeigt dir das in einer Minute.
 
 - **Karriere ohne Ende:** 25 Rennen pro Saison in fünf Städten. Die Gegner der nächsten Saison richten sich nach deinem schnellsten Auto.
 - **Herausforderungen:** Nach deinen Rennen melden sich Gegner auf der Karte, zum Beispiel für ein Regenrennen, eine Serie über drei Rennen oder Auto gegen Auto.
+- **Turnier:** Acht Fahrer, drei Runden. Wer verliert, scheidet aus.
+- **Rennarten:** 402 Meter, 201 Meter, 1000 Meter, rollender Start und Rennen mit Vorsprung
+- **Aufträge:** Zusatzziele im Rennen erhöhen das Preisgeld.
+- **Scheunenfunde:** Rostige Autos restaurierst du in fünf Schritten.
+- **Wetter:** trocken, Regen, Nebel und Morgengrauen
 - **Weitere Rennen:** schnelle Rennen, Tagesrennen und Zeitfahren
-- **14 Autos:**
+- **19 Autos:**
 
 | Asiatische Tuningszene | Muscle Cars |
 |---|---|
@@ -46,14 +51,16 @@ Die Fahrschule im Spiel zeigt dir das in einer Minute.
 | Kitsuro Akatombo | Dunmarrow Vexhammer |
 | Tenrai Kumotori | Dunmarrow Coldharrow |
 | Shirokaze Amagumo | Ironvale Slagrunner |
-| Shirokaze Tsumuji | |
-| Tenrai Oboro | |
+| Shirokaze Tsumuji | Ironvale Gallowmane |
+| Tenrai Oboro | Dunmarrow Bramblefang |
+| Tenrai Yoarashi | Dunmarrow Nightrasp |
+| Tenrai Tetsuarashi | |
 
 - **Tuning:** Leistungsteile und Feinabstimmung
 - **Styling:** Lack, Folien, Felgen, Anbauteile, Neonlicht und Kennzeichen
 - **Sprachen:** Deutsch und Englisch
 
-![Kitsuro Akatombo mit Breitbau und Neonlicht in der Garage](docs/img/garage.jpg)
+![Tenrai Tetsuarashi mit Breitbau und Neonlicht in der Garage](docs/img/garage.jpg)
 
 ## Video
 
@@ -77,4 +84,4 @@ tools/android/build.sh
 
 Dafür braucht es das Android SDK und einen eigenen Signaturschlüssel (`tools/android/keystore.sh`). Schlüssel und Passwörter gehören nicht ins Repo.
 
-Prüfsumme der App-Datei 1.3.1 (SHA-256): `4e389cae73af93b2dc1013c55c63d946c20b8a0057696b4c8e952b2ff633fb9f`
+Prüfsumme der App-Datei 1.4.0 (SHA-256): `f2f5b1853f9b33a5072b41d3c3f274f433c02fe37f69686903924c29491971cf`

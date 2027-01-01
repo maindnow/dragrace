@@ -30,7 +30,19 @@ const race = (until, id = 'd2r3') => async page => {
   await page.waitForTimeout(60);
   if (until) await dev(page, u => window.__dev.advance(u), until);
 };
+const dev2 = fn => page => dev(page, fn);
+const format = (f, until, mission, offer = 1) => async page => {
+  await dev(page, ([f, m, o]) => { window.__dev.manual(true); window.__dev.formatRace(f, 'clear', m, o); }, [f, mission, offer]);
+  await page.waitForTimeout(60);
+  if (until) await dev(page, u => window.__dev.advance(u), until);
+};
+const cup = (round, state) => async page => {
+  await dev(page, ([round, state]) => { const d = window.__dev; d.host.joinCup(); const p = d.profile(); d.setProfile({ ...p, cup: { ...p.cup, round, state } }); d.ui.show('cup'); }, [round, state]);
+};
 const wait = ms => page => page.waitForTimeout(ms);
+
+/** the handicap race of the career, as it looks once its format was explained */
+const dominik = seq(show('career'), page => page.locator('.panel-left .item', { hasText: 'Dominik' }).click(), tap('.strip .btn.primary'), wait(320));
 
 /** [name, state, steps] */
 const SCENES = [
@@ -80,6 +92,29 @@ const SCENES = [
   }],
   ['34-settings', 'rich', show('settings')],
   ['35-reset-dialog', 'rich', seq(show('settings'), tap('.btn.danger'))],
+  ['40-home-veteran', 'veteran', show('home')],
+  ['41-quick-picks', 'veteran', seq(show('quick'), tap('.stepper .btn', 1))],
+  ['42-timetrial-format', 'veteran', seq(show('timetrial'), tap('.stepper .btn', 1))],
+  ['43-versus-info', 'veteran', seq(show('career'), tap('.panel-left .item', 2), tap('.strip .btn.primary'), wait(100))],
+  ['44-versus-handicap', 'veteran', seq(dominik, tap('.dialog .btn.primary'))],
+  ['45-missions', 'veteran', seq(dominik, tap('.dialog .btn.primary'), tap('.mission'))],
+  ['46-mission-picked', 'veteran', seq(dominik, tap('.dialog .btn.primary'), tap('.mission'), tap('.missions .item'))],
+  ['50-roll-start', 'veteran', format('roll', 'rolling')],
+  ['51-roll-countdown', 'veteran', seq(format('roll', null), dev2(() => { for (let i = 0; i < 100; i++) window.__dev.step(1 / 60); }), wait(350))],
+  ['52-roll-run', 'veteran', seq(format('roll', 'launched'), wait(250))],
+  ['53-sprint', 'veteran', format('sprint', null, 'noSpin')],
+  ['54-kilometre', 'veteran', seq(format('kilometre', 'gear3'), wait(1200))],
+  ['55-handicap-banner', 'veteran', seq(format('handicap', null), dev2(() => window.__dev.step(0.1)), wait(300))],
+  ['56-handicap-waiting', 'veteran', seq(format('handicap', 'waiting', undefined, 2), dev2(() => window.__dev.step(0.02)))],
+  ['57-result-roll', 'veteran', seq(format('roll', 'result', 'allPerfect'), wait(2200))],
+  ['58-result-km', 'veteran', seq(format('kilometre', 'result', 'close', 0), wait(2200))],
+  ['60-cup-offer', 'veteran', show('cup')],
+  ['61-cup-open', 'veteran', seq(show('cup'), tap('.strip .btn.primary'), wait(300))],
+  ['62-cup-final', 'veteran', seq(cup(2, 'open'), wait(300))],
+  ['63-cup-lost', 'veteran', seq(cup(1, 'lost'), wait(300))],
+  ['64-cup-won', 'veteran', seq(cup(2, 'won'), wait(300))],
+  ['70-barn-find', 'veteran', seq(show('home'), tap('.tile', 3), wait(300))],
+  ['71-barn-steps', 'veteran', seq(show('home'), tap('.tile', 3), wait(300), tap('.strip .btn.primary'), wait(300), tap('.strip .btn.primary'), wait(400))],
   ['36-credits', 'rich', seq(show('settings'), tap('.setactions .btn', 1))],
 ];
 

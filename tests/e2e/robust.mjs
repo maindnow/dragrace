@@ -36,7 +36,7 @@ const setup = (p, patch = {}) => p.evaluate(patch => {
   if (!g.profile.cars.length) { h.buyCar('hibana'); }
   g.profile = { ...g.profile, cash: 50000, tutorialDone: true, settings: { ...g.profile.settings, quality: 'low' }, ...patch }; h.updateSettings({ quality: 'low' }); g.ui.show('home');
 }, patch);
-const START = `(o => { const g = window.neon402, rival = structuredClone(g.profile.cars[0]); g.ui.ctx.startRace({ mode: 'quick', track: 'zurich', wet: false, purse: 1000, bet: 0, pinkSlip: false,
+const START = `(o => { const g = window.neon402, rival = structuredClone(g.profile.cars[0]); g.ui.ctx.startRace({ mode: 'quick', track: 'zurich', wet: false, weather: 'clear', format: 'quarter', purse: 1000, bet: 0, pinkSlip: false,
   rival: { id: 'x', name: 'QA', crew: 'QA', boss: false, car: rival, skill: 0.5, taunt: { de: '', en: '' }, defeat: { de: '', en: '' }, color: '#fff' }, ...o }); })`;
 const start = async (p, o = {}) => { await p.evaluate(`${START}(${JSON.stringify(o)})`); await running(p); };
 const running = p => p.waitForFunction(() => window.neon402.sim && window.neon402.ui.current === 'race' && !window.neon402.loadingRace, null, { timeout: 300000, polling: 200 });
@@ -52,7 +52,7 @@ const cash = p => p.evaluate(() => window.neon402.profile.cash);
 let p = await open();
 check((await back(p)).exit === 1, 'back on the title closes the app');
 await setup(p);
-for (const s of ['dealer', 'upgrades', 'finetune', 'style', 'career', 'quick', 'daily', 'timetrial', 'settings']) {
+for (const s of ['dealer', 'upgrades', 'finetune', 'style', 'career', 'quick', 'daily', 'timetrial', 'settings', 'cup']) {
   await p.evaluate(s => window.neon402.ui.show(s), s);
   const r = await back(p);
   if (r.s !== 'home') check(false, `back from ${s} leads to ${r.s}`);
@@ -125,7 +125,7 @@ const measure = async () => {
 };
 const TRACKS = ['zurich', 'basel', 'bern', 'geneva', 'lausanne'], marks = [];
 for (let i = 1; i <= RACES; i++) {
-  await start(p, { track: TRACKS[i % 5], wet: i % 3 === 0 });
+  await start(p, { track: TRACKS[i % TRACKS.length], wet: i % 3 === 0, weather: i % 3 === 0 ? 'rain' : 'clear' });
   await run(p, 'false', [1 / 120, 1 / 60, 1 / 30][i % 3]);
   await p.waitForTimeout(400);
   await p.evaluate(() => { const g = window.neon402; g.ui.host.leaveRace(); g.ui.show('home'); });

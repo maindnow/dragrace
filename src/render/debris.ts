@@ -5,7 +5,8 @@
  */
 import * as THREE from 'three';
 import type { default as JoltNS } from 'jolt-physics/wasm';
-import type { TrackId } from '../core/types';
+import { QUARTER_MILE } from '../core/types';
+import type { SceneId } from './drafts';
 import { rng } from './gl/textures';
 import { mat } from './gl/shared';
 import { attrDefines, stdMaterial } from './gl/worldMaterials';
@@ -34,7 +35,7 @@ const CONE_H = 0.5, TYRE_R = 0.32, TYRE_W = 0.2, CUP_H = 0.12, KERB = 0.14, BAR_
 export const LANE_GUARD = 5.0;
 
 /** deterministic list, the most visible objects first, so a lower tier is a prefix of a higher one */
-export function layout(id: TrackId, n: number): Item[] {
+export function layout(id: SceneId, n: number, distance = QUARTER_MILE): Item[] {
   const R = rng(402 + id.length * 7 + id.charCodeAt(0)), out: Item[][] = [[], [], [], []], bar = (z: number) => id !== 'lausanne' || z < -196;
   const cone = (s: number, z: number) => out[Loose.Cone].push({ k: Loose.Cone, x: s * (5.95 + R() * 0.2), y: 0, z, rot: R() * 6.3, tilt: 0, s: 1, c: 0 });
   const stack = (s: number, z: number) => { for (let i = 0; i < 3; i++) out[Loose.Tyre].push({ k: Loose.Tyre, x: s * 6.12 + (R() - 0.5) * 0.05, y: TYRE_W * (i + 0.5), z: z + (R() - 0.5) * 0.05, rot: R() * 6.3, tilt: 0, s: 1, c: i === 1 && s > 0 ? 1 : 0 }); };
@@ -45,7 +46,8 @@ export function layout(id: TrackId, n: number): Item[] {
   for (const [s, z, t] of [[-1, 2.4, 1], [1, 1.2, 1], [1, -5.2, 0], [-1, -6.4, 1], [1, -10.5, 1], [-1, -9.2, 0], [1, -15, 1], [-1, -24, 1], [1, -60, 1], [-1, -118, 1], [1, -178, 1], [-1, -290, 1], [1, -372, 1]]) cup(s, z, !!t);
   for (const [s, z] of [[1, 0.5], [-1, -1.2], [1, -6], [-1, -8], [1, -14], [-1, -19], [1, -33], [-1, -48], [1, -76], [-1, -104], [1, -134], [-1, -166], [1, -196], [-1, -228], [1, -256], [-1, -284], [1, -306], [-1, -336], [1, -362], [-1, -386], [1, -46], [-1, -84], [1, -150], [-1, -212]]) litter(s, z + (R() - 0.5) * 2, out[Loose.Litter].length % 2 === 1);
   // share of each kind: 14 cones, 9 tyres, 13 cups, 24 litter = 60
-  const cut = [Math.round(n * 14 / 60), Math.round(n * 9 / 60 / 3) * 3, Math.round(n * 13 / 60), Math.round(n * 24 / 60)]; return out.flatMap((l, k) => l.slice(0, cut[k]));
+  const cut = [Math.round(n * 14 / 60), Math.round(n * 9 / 60 / 3) * 3, Math.round(n * 13 / 60), Math.round(n * 24 / 60)]; const k = distance / QUARTER_MILE; if (k !== 1) for (const l of out) for (const it of l) if (it.z < -30) { it.z = -30 + (it.z + 30) * (distance - 30) / (QUARTER_MILE - 30); }   // spread over the distance that is raced
+  return out.flatMap((l, i) => l.slice(0, cut[i]));
 }
 
 const C = (r: number, g: number, b: number) => new THREE.Vector3(r, g, b);
@@ -68,19 +70,19 @@ export interface Blast { on: boolean; x: number; z: number; front: number; rear:
 /** rigid bodies of one track */
 class World {
   private j; private bi; private ids: InstanceType<JoltModule['BodyID']>[] = []; private p; private q; private f; private at; private zero; private refs: { Release(): void }[] = []; private pp = 0; private pq = 0; private pf = 0; private pa = 0;
-  constructor(private J: JoltModule, private items: Item[], id: TrackId) {
+  constructor(private J: JoltModule, private items: Item[], id: SceneId, distance: number) {
     const s = new J.JoltSettings(); s.mMaxBodies = 128; s.mMaxBodyPairs = 1024; s.mMaxContactConstraints = 512; s.mMaxWorkerThreads = 0;
     // layer 0 static, 1 moving; static never tests static
     const o = new J.ObjectLayerPairFilterTable(2); o.EnableCollision(0, 1); o.EnableCollision(1, 1); const b0 = new J.BroadPhaseLayer(0), b1 = new J.BroadPhaseLayer(1), bp = new J.BroadPhaseLayerInterfaceTable(2, 2); bp.MapObjectToBroadPhaseLayer(0, b0); bp.MapObjectToBroadPhaseLayer(1, b1); J.destroy(b0); J.destroy(b1);
     s.mObjectLayerPairFilter = o; s.mBroadPhaseLayerInterface = bp; s.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, o, 2);
     this.j = new J.JoltInterface(s); J.destroy(s); this.bi = this.j.GetPhysicsSystem().GetBodyInterface();
     this.p = new J.RVec3(0, 0, 0); this.q = new J.Quat(0, 0, 0, 1); this.f = new J.Vec3(0, 0, 0); this.at = new J.RVec3(0, 0, 0); this.zero = new J.Vec3(0, 0, 0); this.pp = J.getPointer(this.p) >> 2; this.pq = J.getPointer(this.q) >> 2; this.pf = J.getPointer(this.f) >> 2; this.pa = J.getPointer(this.at) >> 2;
-    const wall = (x0: number, x1: number, y0: number, y1: number, z0 = -760, z1 = 60) => {
+    const wall = (x0: number, x1: number, y0: number, y1: number, z0 = Math.min(-760, -distance - 300), z1 = 60) => {
       this.f.Set((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2); const h = new J.BoxShape(this.f, 0.01); this.at.Set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); this.q.Set(0, 0, 0, 1);
       const c = new J.BodyCreationSettings(h, this.at, this.q, J.EMotionType_Static, 0); c.mFriction = 0.6; this.bi.CreateAndAddBody(c, J.EActivation_DontActivate); J.destroy(c);
     };
     wall(-40, 40, -2, 0); wall(-LANE_GUARD, LANE_GUARD, 0, 6); const tun = id === 'lausanne', zb = tun ? -194 : 24;
-    for (const d of [-1, 1]) { const w = (a: number, b: number, y0: number, y1: number, z0?: number, z1?: number) => (d > 0 ? wall(a, b, y0, y1, z0, z1) : wall(-b, -a, y0, y1, z0, z1)); w(6.5, 20, -1, KERB); w(6.82, 7.42, 0.1, 0.47, -480, zb); w(7.02, 7.22, 0.4, BAR_TOP, -480, zb); if (tun) w(7.7, 9, 0, 6, -190, 60); }
+    for (const d of [-1, 1]) { const w = (a: number, b: number, y0: number, y1: number, z0?: number, z1?: number) => (d > 0 ? wall(a, b, y0, y1, z0, z1) : wall(-b, -a, y0, y1, z0, z1)); w(6.5, 20, -1, KERB); const ze = Math.min(-480, -distance - 78); w(6.82, 7.42, 0.1, 0.47, ze, zb); w(7.02, 7.22, 0.4, BAR_TOP, ze, zb); if (tun) w(7.7, 9, 0, 6, -190, 60); }
     // rings of n corners (radius, height); few corners, so nothing rolls for ever
     const hull = (n: number, rings: number[][], cr: number) => { const h = new J.ConvexHullShapeSettings(); for (const [r, y] of rings) for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * Math.PI * 2; this.f.Set(Math.cos(a) * r, y, Math.sin(a) * r); h.mPoints.push_back(this.f); } h.mMaxConvexRadius = cr; const res = h.Create(), s = res.Get(); s.AddRef(); res.Clear(); J.destroy(h); return s; };
     const cone = hull(4, [[0.225, 0], [0.215, 0.035], [0.03, CONE_H]], 0.01), cup = hull(6, [[0.033, -CUP_H / 2], [0.046, CUP_H / 2]], 0.004); this.f.Set(0.1, 0.012, 0.14); const paper = new J.BoxShape(this.f, 0.006); this.f.Set(0.05, 0.012, 0.07); const leaf = new J.BoxShape(this.f, 0.006);
@@ -116,8 +118,8 @@ export class Debris {
   group = new THREE.Group(); items: Item[]; ready = false; /** settles when the physics runs or has failed */ loaded: Promise<void>; /** time of the last update in ms */ ms = 0; triangles = 0;
   private w: World | null = null; private dead = false; private n = new Float64Array([0, 1]);  /* time not yet simulated, random seed */ private d: Float32Array; private v: Float32Array; private mesh: THREE.InstancedMesh[] = []; private slot: Uint8Array; private blob: THREE.InstancedMesh;
   private M = new THREE.Matrix4(); private P = new THREE.Vector3(); private Q = new THREE.Quaternion(); private S = new THREE.Vector3();
-  constructor(id: TrackId, n: number, load: () => Promise<JoltModule | null> = loadJolt) {
-    const it = (this.items = layout(id, n)); this.d = new Float32Array(it.length * 7); this.v = new Float32Array(it.length * 3); this.slot = new Uint8Array(it.length); const col = new THREE.Color();
+  constructor(id: SceneId, n: number, load: () => Promise<JoltModule | null> = loadJolt, distance = QUARTER_MILE) {
+    const it = (this.items = layout(id, n, distance)); this.d = new Float32Array(it.length * 7); this.v = new Float32Array(it.length * 3); this.slot = new Uint8Array(it.length); const col = new THREE.Color();
     const geo = [coneGeo, tyreGeo, cupGeo, litterGeo], rough = [0.55, 0.9, 0.35, 0.85];
     for (let k = 0; k < 4; k++) {
       const list = it.filter((x) => x.k === k), g = geo[k](), m = new THREE.InstancedMesh(g, stdMaterial({ rough: rough[k], two: k !== Loose.Cone, sss: k === Loose.Litter ? 0.5 : 0, name: 'loose' }, attrDefines(g)), list.length);
@@ -126,7 +128,7 @@ export class Debris {
     // soft contact shadows, one quad per object
     const b = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); this.blob = new THREE.InstancedMesh(b, mat({ name: 'looseShadow', blend: 'premul', offset: -2, vs: `varying vec2 vQ; varying float vA; void main(){ vQ=position.xz; vA=instanceMatrix[1][1]; mat4 m=instanceMatrix; m[1][1]=1.; gl_Position=projectionMatrix*viewMatrix*modelMatrix*m*vec4(position,1.); }`, fs: `varying vec2 vQ; varying float vA; void main(){ float r=dot(vQ,vQ); gl_FragColor=vec4(0.,0.,0.,vA*smoothstep(1.,.12,r)); }` }), it.length);
     this.blob.frustumCulled = false; this.blob.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.blob.renderOrder = 1; this.group.add(this.blob); this.triangles += it.length * 2;
-    this.home(); this.loaded = load().then((J) => { if (!J || this.dead) return; try { this.w = new World(J, this.items, id); this.w.warm(); this.ready = true; } catch (e) { console.warn('jolt', e); } });
+    this.home(); this.loaded = load().then((J) => { if (!J || this.dead) return; try { this.w = new World(J, this.items, id, distance); this.w.warm(); this.ready = true; } catch (e) { console.warn('jolt', e); } });
   }
   private home() { this.items.forEach((it, i) => { const h = it.rot / 2; this.d.set([it.x, it.y, it.z, 0, Math.sin(h), 0, Math.cos(h)], i * 7); this.write(i); }); this.v.fill(0); this.flush(); }
   reset() { this.w?.reset(); this.n[0] = 0; this.home(); }

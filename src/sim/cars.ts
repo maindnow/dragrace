@@ -114,6 +114,46 @@ export const CAR_SPECS: Record<CarId, CarSpec> = {
       curve: [[900, 330], [2500, 600], [3500, 740], [4500, 765], [5500, 745], [6500, 700], [7500, 630], [8300, 550]] },
     gears: [3.68, 2.51, 1.94, 1.58, 1.34, 1.16, 1.0], finalDrive: 4.37, wheelRadius: 0.34, cdA: 0.68, wheelbase: 2.63, cgHeight: 0.43, frontWeight: 0.43,
   },
+  bramblefang: {
+    id: 'bramblefang', brand: 'Dunmarrow', model: 'Bramblefang', year: 1969, tier: 2, price: 17500, respect: 3, scene: 'muscle',
+    tagline: { de: 'Wenig Auto, viel Motor. Beisst gern.', en: 'Little car, lots of engine. Likes to bite.' },
+    massKg: 1540, drivetrain: 'RWD',
+    engine: { label: '5.8 L Small-Block V8', cylinders: 8, layout: 'V', idle: 850, redline: 6600, limiter: 6900, turbo: false,
+      curve: [[850, 290], [2000, 412], [3000, 475], [3900, 502], [4800, 485], [5600, 448], [6300, 402], [6900, 340]] },
+    gears: [3.15, 2.08, 1.55, 1.24, 1.0], finalDrive: 4.6, wheelRadius: 0.34, cdA: 0.82, wheelbase: 2.74, cgHeight: 0.53, frontWeight: 0.55,
+  },
+  gallowmane: {
+    id: 'gallowmane', brand: 'Ironvale', model: 'Gallowmane', year: 1967, tier: 3, price: 38500, respect: 5, scene: 'muscle',
+    tagline: { de: 'Sieben Liter unter einem Dach, das nie aufhört.', en: 'Seven litres under a roof that never ends.' },
+    massKg: 1610, drivetrain: 'RWD',
+    engine: { label: '7.0 L Big-Block V8', cylinders: 8, layout: 'V', idle: 800, redline: 6200, limiter: 6500, turbo: false,
+      curve: [[800, 430], [1800, 575], [2800, 660], [3600, 685], [4400, 665], [5200, 615], [5900, 555], [6500, 470]] },
+    gears: [3.15, 2.08, 1.55, 1.24, 1.0], finalDrive: 4.3, wheelRadius: 0.34, cdA: 0.8, wheelbase: 2.74, cgHeight: 0.52, frontWeight: 0.55,
+  },
+  yoarashi: {
+    id: 'yoarashi', brand: 'Tenrai', model: 'Yoarashi', year: 1989, tier: 3, price: 57000, respect: 6, scene: 'asia',
+    tagline: { de: 'Alt genug für Veteranenschilder. Nicht brav genug.', en: 'Old enough for classic plates. Not polite enough.' },
+    massKg: 1480, drivetrain: 'AWD',
+    engine: { label: '2.6 L Twin-Turbo I6', cylinders: 6, layout: 'I', idle: 900, redline: 8000, limiter: 8300, turbo: true,
+      curve: [[900, 180], [2500, 345], [3500, 470], [4400, 520], [5500, 512], [6800, 462], [7500, 410], [8300, 340]] },
+    gears: [3.4, 2.28, 1.74, 1.41, 1.18, 1.0], finalDrive: 4.9, wheelRadius: 0.32, cdA: 0.74, wheelbase: 2.62, cgHeight: 0.48, frontWeight: 0.57,
+  },
+  nightrasp: {
+    id: 'nightrasp', brand: 'Dunmarrow', model: 'Nightrasp', year: 2022, tier: 4, price: 78000, respect: 8, scene: 'muscle',
+    tagline: { de: 'Kompressor, Heckantrieb, Nachbarn mit Anwalt.', en: 'Supercharger, rear drive, neighbours with a lawyer.' },
+    massKg: 1780, drivetrain: 'RWD',
+    engine: { label: '6.2 L Supercharged V8', cylinders: 8, layout: 'V', idle: 750, redline: 6400, limiter: 6600, turbo: false,
+      curve: [[750, 500], [2000, 720], [3000, 830], [4000, 880], [4800, 872], [5600, 830], [6300, 765], [6600, 720]] },
+    gears: [3.2, 2.2, 1.7, 1.39, 1.17, 1.0], finalDrive: 3.7, wheelRadius: 0.34, cdA: 0.68, wheelbase: 2.81, cgHeight: 0.5, frontWeight: 0.54,
+  },
+  tetsuarashi: {
+    id: 'tetsuarashi', brand: 'Tenrai', model: 'Tetsuarashi', year: 2011, tier: 5, price: 120000, respect: 10, scene: 'asia',
+    tagline: { de: 'Rechnet schneller als du schaltest. Und sagt es dir.', en: 'Calculates faster than you shift. And tells you so.' },
+    massKg: 1740, drivetrain: 'AWD',
+    engine: { label: '3.8 L Twin-Turbo V6', cylinders: 6, layout: 'V', idle: 850, redline: 7000, limiter: 7300, turbo: true,
+      curve: [[850, 310], [2200, 590], [3200, 735], [4200, 768], [5200, 752], [6000, 706], [6700, 632], [7300, 548]] },
+    gears: [3.4, 2.28, 1.74, 1.41, 1.18, 1.0], finalDrive: 4.3, wheelRadius: 0.35, cdA: 0.68, wheelbase: 2.78, cgHeight: 0.47, frontWeight: 0.53,
+  },
 };
 
 export const STARTER_CARS: CarId[] = ['hibana', 'stormjaw'];

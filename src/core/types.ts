@@ -8,12 +8,23 @@ export const QUARTER_MILE = 402.336;
 export const EIGHTH_MILE = 201.168;
 
 /** Asian tuner scene (hibana, kagero, yamori, kumotori, akatombo, amagumo) and American muscle (stormjaw, duskrider, gravelhorn, vexhammer) */
-export type CarId = 'hibana' | 'kagero' | 'yamori' | 'kumotori' | 'akatombo' | 'amagumo' | 'stormjaw' | 'duskrider' | 'gravelhorn' | 'vexhammer' | 'tsumuji' | 'oboro' | 'coldharrow' | 'slagrunner';
-export const CAR_IDS: CarId[] = ['hibana', 'stormjaw', 'tsumuji', 'kagero', 'coldharrow', 'duskrider', 'yamori', 'gravelhorn', 'oboro', 'akatombo', 'slagrunner', 'kumotori', 'vexhammer', 'amagumo'];
+export type CarId = 'hibana' | 'kagero' | 'yamori' | 'kumotori' | 'akatombo' | 'amagumo' | 'stormjaw' | 'duskrider' | 'gravelhorn' | 'vexhammer' | 'tsumuji' | 'oboro' | 'coldharrow' | 'slagrunner'
+  | 'gallowmane' | 'bramblefang' | 'nightrasp' | 'yoarashi' | 'tetsuarashi';
+export const CAR_IDS: CarId[] = ['hibana', 'stormjaw', 'tsumuji', 'kagero', 'coldharrow', 'duskrider', 'yamori', 'gravelhorn', 'oboro', 'akatombo', 'slagrunner', 'kumotori', 'vexhammer', 'amagumo',
+  'bramblefang', 'gallowmane', 'yoarashi', 'nightrasp', 'tetsuarashi'];
 export type CarScene = 'asia' | 'muscle';
 /** closed-off streets in Swiss cities, one per career district */
 export type TrackId = 'zurich' | 'basel' | 'bern' | 'geneva' | 'lausanne';
 export const TRACK_IDS: TrackId[] = ['zurich', 'basel', 'bern', 'geneva', 'lausanne'];
+/** rain = wet road; fog = damp road that still grips like a dry one; dawn = just before sunrise, dry */
+export type Weather = 'clear' | 'rain' | 'fog' | 'dawn';
+export const WEATHERS: Weather[] = ['clear', 'rain', 'fog', 'dawn'];
+/** quarter = classic 402 m; roll = 402 m from 80 km/h; handicap = 402 m, the slower car leaves first; sprint = 201 m; kilometre = 1000 m */
+export type RaceFormat = 'quarter' | 'roll' | 'handicap' | 'sprint' | 'kilometre';
+export const RACE_FORMATS: RaceFormat[] = ['quarter', 'roll', 'handicap', 'sprint', 'kilometre'];
+export const RACE_DISTANCE: Record<RaceFormat, number> = { quarter: QUARTER_MILE, roll: QUARTER_MILE, handicap: QUARTER_MILE, sprint: EIGHTH_MILE, kilometre: 1000 };
+/** rolling start: both cars begin ROLL_LEAD m before the start line (distance -ROLL_LEAD) at ROLL_SPEED and cross it side by side on green */
+export const ROLL_SPEED = 80 / 3.6, ROLL_LEAD = 60;
 export type Lang = 'de' | 'en';
 
 /* ───────────── visuals ───────────── */
@@ -33,6 +44,7 @@ export interface CarVisual {
   caliper: string;
   headlight: string;
   plate: string;                                          // Swiss style, canton + digits, max 10 chars, e.g. 'ZH 402402'
+  rust: number;                                           // 0 (as new) .. 1 (barn find: matte, rusty)
 }
 export type PartSlot = keyof CarVisual['parts'];
 /** number of options per slot incl. stock – every car GLB ships all of them */
@@ -54,7 +66,15 @@ export interface OwnedCar { carId: CarId; visual: CarVisual; upgrades: Upgrades;
   /** true once the player has changed the fine tune by hand; otherwise it is re-optimised after every upgrade */
   tuneManual?: boolean;
   /** rivals only: a one-off race build, 1 = none, 2 = twice the power on matching tyres. Never passed on to the player. */
-  works?: number }
+  works?: number;
+  /** best times over the other formats; bestEt stays the classic 402 m */
+  bests?: Bests;
+  /** barn find: steps done so far, money put in, race count at the last step. All five done = one-off */
+  restore?: Restoration }
+export type Bests = Partial<Record<Exclude<RaceFormat, 'quarter'>, number>>;
+export type RestoreStep = 'engine' | 'chassis' | 'body' | 'paint' | 'interior';
+export const RESTORE_STEPS: RestoreStep[] = ['engine', 'chassis', 'body', 'paint', 'interior'];
+export interface Restoration { done: RestoreStep[]; paid: number; at: number }
 export interface CarSpec {
   id: CarId; brand: string; model: string; year: number; tagline: Record<Lang, string>;
   tier: 1 | 2 | 3 | 4 | 5; price: number; respect: number; // price in CHF, required respect level
@@ -97,15 +117,26 @@ export type RaceEvent =
   | { t: 'backfire'; lane: 0 | 1 } | { t: 'blowoff'; lane: 0 | 1 } | { t: 'limiter'; lane: 0 | 1 }
   | { t: 'streak'; count: number } | { t: 'split'; lane: 0 | 1; mark: '60ft' | '1/8' | '1/4'; time: number; speed: number }
   | { t: 'finish'; lane: 0 | 1; et: number; trap: number } | { t: 'phase'; phase: RacePhase };
-export interface RaceSnapshot { phase: RacePhase; time: number; raceTime: number; cars: [CarState, CarState | null] }
-export interface Bonus { id: 'win' | 'perfectLaunch' | 'perfectShifts' | 'streak' | 'photoFinish' | 'personalBest' | 'cleanRun' | 'underdog' | 'topSpeed' | 'bet' | 'firstWin' | 'wheelie' | 'carSold'; label: Record<Lang, string>; cash: number; respect: number }
+export interface RaceSnapshot { phase: RacePhase; time: number; raceTime: number; cars: [CarState, CarState | null];
+  /** seconds until the green light of each lane, negative once it is on; the lanes only differ in a handicap race */
+  wait?: [number, number] }
+export interface Bonus { id: 'win' | 'perfectLaunch' | 'perfectShifts' | 'streak' | 'photoFinish' | 'personalBest' | 'cleanRun' | 'underdog' | 'topSpeed' | 'bet' | 'firstWin' | 'wheelie' | 'carSold' | 'mission'; label: Record<Lang, string>; cash: number; respect: number }
 export interface RaceResult {
   win: boolean; foul: boolean; et: number; trapKmh: number; reaction: number; rivalEt: number | null; margin: number | null;
   sixtyFt: number; eighth: number; perfectShifts: number; shifts: number; bonuses: Bonus[]; cash: number; respect: number;
   carWon: CarId | null; levelUp: boolean; personalBest: boolean;
+  /** time at 402 m, 0 if the race is shorter */
+  quarter: number;
+  mission?: { id: MissionId; ok: boolean };
 }
-export interface Rival { id: string; name: string; crew: string; boss: boolean; car: OwnedCar; skill: number; taunt: Record<Lang, string>; defeat: Record<Lang, string>; color: string }
-export interface RaceSetup { mode: 'career' | 'quick' | 'timetrial' | 'daily' | 'challenge'; track: TrackId; wet: boolean; rival: Rival | null; purse: number; bet: number; pinkSlip: boolean; stageId?: string }
+/** optional task the player may pick before a race */
+export type MissionId = 'noNitro' | 'allPerfect' | 'close' | 'noSpin' | 'slowTrap' | 'launch' | 'comeback' | 'reaction';
+/** the one habit every named rival has */
+export type HabitId = 'hothead' | 'jumpy' | 'nervy' | 'slowpoke' | 'saver' | 'rainshy';
+export interface Rival { id: string; name: string; crew: string; boss: boolean; car: OwnedCar; skill: number; taunt: Record<Lang, string>; defeat: Record<Lang, string>; color: string;
+  /** named rivals: career race they belong to (d1r1..d5r5) and their habit */
+  who?: string; habit?: HabitId }
+export interface RaceSetup { mode: 'career' | 'quick' | 'timetrial' | 'daily' | 'challenge' | 'cup'; track: TrackId; wet: boolean; /** wet === (weather === 'rain') */ weather: Weather; format: RaceFormat; rival: Rival | null; purse: number; bet: number; pinkSlip: boolean; stageId?: string; mission?: MissionId }
 
 /* ───────────── settings / profile ───────────── */
 export type Quality = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
@@ -118,15 +149,28 @@ export interface Challenge {
   id: string; kind: ChallengeKind; track: TrackId; seed: number; round: number; // round 1..3 of a series
   et: number; purse: number;                                                    // the car it was made for (rain: its time in the wet)
   scene?: CarScene; from?: string;                                              // allowed cars; career race the rival lost
+  /** missing in saves up to 1.3.1 = classic, dry or rain by kind */ format?: RaceFormat; weather?: Weather;
   limit?: number; /** car for car: models the player already had */ owned?: CarId[];                                                               // car against car: highest price of the rival's car
 }
+/** knock-out tournament with eight drivers; everybody but the player follows from the seed */
+export interface Cup {
+  seed: number; track: TrackId; weather: Weather; format: RaceFormat;
+  /** the car as it was entered; et = its ideal time in these conditions */
+  car: OwnedCar; et: number; fee: number; purse: number;
+  round: number; state: 'open' | 'lost' | 'won';
+}
+export interface BarnFind { carId: CarId; price: number; seed: number }
 export interface Profile {
   version: 1; cash: number; respectXp: number; level: number; cars: OwnedCar[]; active: number;
   careerDone: string[];
   /** season 1 is the written career; later ones are measured against the best car at their start */
-  season: { n: number; et: number; wet: number; purse: number }; challenges: Challenge[];
-  stats: { races: number; wins: number; perfectShifts: number; bestEt: number | null; earned: number };
+  season: { n: number; et: number; wet: number; purse: number; /** ideal times over the other formats, missing in seasons begun before 1.4 */ by?: Bests }; challenges: Challenge[];
+  stats: { races: number; wins: number; perfectShifts: number; bestEt: number | null; earned: number; bests?: Bests };
   daily: { lastClaim: string | null; streak: number; challengeDone: string | null }; tutorialDone: boolean; settings: Settings;
+  cup: Cup | null; cups: { entered: number; won: number };
+  barn: BarnFind | null; /** race count when the last barn find turned up */ barnAt: number;
+  /** explanations already shown, and named rivals already met */
+  seen: string[]; met: string[];
 }
 
 /* ───────────── render contract (src/render/index.ts exports `class View implements ViewApi`) ───────────── */
@@ -142,7 +186,8 @@ export interface ViewApi {
   showGarage(car: CarVisual, focus: GarageFocus): Promise<void>;
   /** user orbit/zoom in garage, deltas in px */
   orbit(dx: number, dy: number, zoom: number): void;
-  setupRace(track: TrackId, wet: boolean, player: CarVisual, rival: CarVisual | null): Promise<void>;
+  /** distance: where the finish gantry, the finish camera and the boards stand, in m from the start line */
+  setupRace(track: TrackId, weather: Weather, player: CarVisual, rival: CarVisual | null, distance: number): Promise<void>;
   /** title screen: both cars at the start line in the rain; frame() then takes null */
   showTitle(player: CarVisual, rival: CarVisual): Promise<void>;
   setRaceCam(cam: RaceCam): void;

@@ -1,4 +1,5 @@
 /** Longitudinal model of one car. Used by RaceSim (player and rival) and by carPerf. */
+import { ROLL_LEAD, ROLL_SPEED } from '../core/types';
 import type { CarState, LaunchGrade, ShiftGrade } from '../core/types';
 import type { EffectiveSpec } from './tuning';
 import { clamp } from './rng';
@@ -37,7 +38,9 @@ export class CarSim {
   nitroLeft: number; nitroActive = false;
   launched = false; finished = false; shifting = false; burnout = false;
   launchGrade: LaunchGrade | null = null;
-  maxPitch = 0; limiterTime = 0; spinTime = 0;
+  maxPitch = 0; limiterTime = 0; spinTime = 0; nitroTime = 0;
+  /** rolling start: before the gas goes down; `rollBest` is the gear that pulls best from there */
+  rolling = false; rollBest = 0;
   flags: CarFlags = { limiter: false, blowoff: false, backfire: false, nitroChanged: false };
 
   private aSmooth = 0;
@@ -108,6 +111,8 @@ export class CarSim {
   }
 
   zone(): Zone | null {
+    // rolling start: the needle stands in the green when the right gear is in
+    if (this.rolling) { const c = this.wheelRpm(this.rollBest), p = this.spec.engine.limiter * 0.035; return { perfectLo: c - p, perfectHi: c + p, goodLo: c - p * 1.6, goodHi: c + p * 1.6 }; }
     if (!this.launched) return this.burnout ? null : this.launchZone();
     if (this.finished || this.gear >= this.spec.gears.length) return null;
     const lim = this.spec.engine.limiter, c = this.shiftPoint();
@@ -152,6 +157,39 @@ export class CarSim {
     this.slip = this.throttle;
     this.spool(dt, this.boostTarget() * 0.7);
     this.tireTemp = clamp(this.tireTemp + dt * (0.125 * this.throttle - 0.004), 0, 1.15);
+  }
+
+  /* ── rolling start ── */
+  /** gears that fit to 80 km/h */
+  rollGears(): number[] {
+    const { idle, limiter } = this.spec.engine, out: number[] = [];
+    this.v = this.v || ROLL_SPEED;
+    for (let g = 1; g <= this.spec.gears.length; g++) { const r = this.wheelRpm(g); if (r <= limiter * 0.97 && r >= idle * 1.15) out.push(g); }
+    return out.length ? out : [this.spec.gears.length];
+  }
+
+  startRoll(gear: number, best: number, x = -ROLL_LEAD): void {
+    this.rolling = true; this.x = x; this.v = ROLL_SPEED; this.gear = gear; this.rollBest = best;
+    this.tireTemp = 0.72; this.throttle = 0.2; this.rpm = this.wheelRpm(gear); this.boost = this.spec.engine.turbo ? 0.25 : 0;
+  }
+
+  /** steady 80 km/h, whatever the pedal does */
+  rollStep(dt: number): void {
+    this.x += this.v * dt; this.a = 0; this.slip = 0; this.throttle = 0.2;
+    this.rpm += (clamp(this.wheelRpm(this.gear), this.spec.engine.idle, this.spec.engine.limiter) - this.rpm) * Math.min(1, dt * 14);
+  }
+
+  rollShift(d: 1 | -1): boolean {
+    if (!this.rolling || !this.rollGears().includes(this.gear + d)) return false;
+    this.gear += d;
+    return true;
+  }
+
+  /** the gas goes down; `loss` = seconds this gear gives away against the best one */
+  rollLaunch(loss: number): LaunchGrade {
+    this.rolling = false; this.launched = true; this.clutch = false; this.launchTime = 0;
+    this.rpm = this.wheelRpm(this.gear);
+    return (this.launchGrade = loss < 0.05 ? 'perfect' : loss < 0.13 ? 'good' : this.gear > this.rollBest ? 'bog' : 'spin');
   }
 
   launch(): LaunchGrade {
@@ -271,6 +309,7 @@ export class CarSim {
     const nitro = nitroHeld && this.nitroLeft > 0 && this.throttle > 0.5 && !this.shifting && !this.finished;
     if (nitro !== this.nitroActive) { this.nitroActive = nitro; this.flags.nitroChanged = true; }
     if (nitro) {
+      this.nitroTime += dt;
       this.nitroLeft = Math.max(0, this.nitroLeft - dt / s.nitroDuration);
       this.heat += dt * 0.04 * s.nitroShot;
     }

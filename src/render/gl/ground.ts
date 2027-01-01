@@ -28,7 +28,7 @@ vec2 rings(vec2 p,float t){ vec2 o=vec2(0.), q=p*3.7, c=floor(q); vec4 h=fract(t
 const ROAD_FS = /* glsl */`
 ${FS}
 ${REFL_FN}
-uniform sampler2D uCol, uNor, uOrm, uPav, uPavN, uPud, uRub, uRip; uniform vec4 uTile; uniform vec4 uRoad; // tile: road, pave, puddle, - | half width, finish z, rain, pavement kind
+uniform sampler2D uCol, uNor, uOrm, uPav, uPavN, uPud, uRub, uRip; uniform vec4 uTile; uniform vec4 uRoad; uniform vec3 uRoadL; // tile: road, pave, puddle, - | half width, finish z, rain, pavement kind
 float line(float d,float w,float px){ return SAT((w*.5-abs(d))/px+.5); }
 void main(){
   vec3 V=viewDir(vP); float dist=length(cameraPosition-vP); vec2 p=vP.xz;
@@ -59,7 +59,7 @@ void main(){
   col*=.72+.56*nz2.b*nz.b*2.;                                      // sun, traffic and patches: slow changes over 5 .. 100 m
   // drag rubber: twin dark tracks in both lanes, strongest near the start
   float lx=ax-2.2; vec3 rb=texture2D(uRub,vec2(lx/3.+.5,p.y/12.)).rgb;
-  float rz=smoothstep(26.,4.,p.y)*(.35+.65*smoothstep(-330.,-10.,p.y));
+  float rz=smoothstep(26.,4.,p.y)*(.35+.65*smoothstep(uRoad.y*.82,-10.,p.y));
   float rub=SAT(rb.r*1.3+.35*rb.g)*rz*step(abs(lx),1.5);
   col=mix(col,vec3(.012,.012,.013),rub*.82); rough=mix(rough,.42,rub*.7);
   // markings
@@ -67,7 +67,7 @@ void main(){
   float mk=line(ax-uRoad.x+.32,.13,px)+line(p.x,.12,px)*max(step(-40.,p.y)*step(p.y,60.),step(fract(p.y/9.),.5));
   mk+=line(p.y,.10,px)*step(.35,ax)*step(ax,4.6)+line(p.y-.45,.05,px)*step(.35,ax)*step(ax,4.6);
   mk+=(line(ax-.42,.07,px)+line(ax-4.35,.07,px))*step(0.,p.y)*step(p.y,9.);
-  mk+=line(p.y+18.288,.08,px)*step(3.6,ax)*step(ax,uRoad.x-.3)+line(p.y+201.168,.14,px)*step(3.2,ax)*step(ax,uRoad.x-.3);
+  mk+=line(p.y+18.288,.08,px)*step(3.6,ax)*step(ax,uRoad.x-.3)+line(p.y+201.168,.14,px)*step(3.2,ax)*step(ax,uRoad.x-.3)*step(uRoad.y,-300.)+line(p.y+402.336,.14,px)*step(3.2,ax)*step(ax,uRoad.x-.3)*step(uRoad.y,-500.);
   float fz=p.y-uRoad.y; float ck=step(abs(fz+.6),.6)*step(ax,uRoad.x-.32); mk=mix(mk,mod(floor(p.x/.4)+floor(p.y/.4),2.),ck);
   mk=SAT(mk)*wear*(1.-side); col=mix(col,vec3(.62,.62,.58),mk); rough=mix(rough,.5,mk);
   // pavement
@@ -94,8 +94,8 @@ void main(){
   // uv = xz, so green (+v) points to +z
   vec3 N=normalize(vec3(n.x*.8,1.,n.y*.8)); float nv=max(dot(N,V),.012);
   float car=carAO(vP), sh=shadowAt(vP,1.6);
-  vec3 lamp=lampE(p)*mix(1.,sh,uKeyOcc)*mix(3.4,1.8,uWet)+vec3(1.30,1.0,.72)*mix(1.,.30,uWet)*car*mix(1.,sh,uKeyOcc*.85);
-  vec3 E=(lamp*(.6+.4*ao)*.3183+envDiffuse(vec3(0.,1.,0.))*ao)*car+headlights(vP,N)*.3183*(.35+.65*car)+carGlow(vP,N)*.3183;
+  vec3 lamp=lampE(p)*mix(1.,sh,uKeyOcc)*mix(3.4,1.8,uWet)+uRoadL*uDay.x*mix(1.,.30,uWet)*car*mix(1.,sh,uKeyOcc*.85);
+  vec3 E=(lamp*(.6+.4*ao)*.3183+envDiffuse(vec3(0.,1.,0.))*(1.+uDay.w)*ao)*car+headlights(vP,N)*.3183*(.35+.65*car)+carGlow(vP,N)*.3183;
   vec3 c=col*E+carGlow(vP,N)*(.012+.03*pud);
   // specular
   vec3 R=reflect(-V,normalize(vec3(N.x,N.y,N.z)));

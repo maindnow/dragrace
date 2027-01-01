@@ -1,10 +1,13 @@
 /** Player profile: persistence, economy reducers, level curve. All reducers are pure. */
-import { CAR_IDS, TRACK_IDS, UPGRADE_IDS } from '../core/types';
-import type { CarId, CarVisual, Challenge, ChallengeKind, FineTune, OwnedCar, Profile, RaceResult, RaceSetup, Settings, Lang, TrackId, UpgradeId } from '../core/types';
+import { CAR_IDS, RACE_FORMATS, RESTORE_STEPS, TRACK_IDS, UPGRADE_IDS, WEATHERS } from '../core/types';
+import type { Bests, CarId, CarVisual, Challenge, Cup, RaceFormat, Weather, ChallengeKind, FineTune, OwnedCar, Profile, RaceResult, RaceSetup, Settings, Lang, TrackId, UpgradeId } from '../core/types';
 import { CAR_SPECS } from './cars';
 import { autoTune, cleanUpgrades, clampTune, defaultTune, knownAutoTune, makeOwnedCar, upgradePrice } from './tuning';
 import { defaultVisual, visualCost } from './styling';
 import { CHALLENGE_KINDS, MAX_CHALLENGES, SERIES, advanceSeason, stillOpen, updateChallenges } from './league';
+import { barnPrice, buyFind, finishStep, nextStep, stepPrice, stepReady, updateBarn, withRestoration } from './barn';
+import { cupOffer, cupOpen, enterCup, updateCup } from './cup';
+import { withBest, workshopCar } from './formats';
 import { clamp } from './rng';
 
 export const START_CASH = 15000;
@@ -35,7 +38,9 @@ export function newProfile(lang: Lang = 'de'): Profile {
   return {
     version: 1, cash: START_CASH, respectXp: 0, level: 1, cars: [], active: 0, careerDone: [], season: { n: 1, et: 0, wet: 0, purse: 0 }, challenges: [],
     stats: { races: 0, wins: 0, perfectShifts: 0, bestEt: null, earned: 0 },
-    daily: { lastClaim: null, streak: 0, challengeDone: null }, tutorialDone: false, settings: defaultSettings(lang),
+    daily: { lastClaim: null, streak: 0, challengeDone: null }, tutorialDone: false,
+    cup: null, cups: { entered: 0, won: 0 }, barn: null, barnAt: 0, seen: [], met: [],
+    settings: defaultSettings(lang),
   };
 }
 
@@ -59,7 +64,7 @@ function cleanVisual(raw: unknown, carId: CarId): CarVisual {
       hood: int(parts.hood, 0, 0, 2), spoiler: int(parts.spoiler, 0, 0, 3), wide: int(parts.wide, 0, 0, 1),
     },
     neon: str(v.neon, null), tint: num(v.tint, d.tint, 0, 1), rideHeight: num(v.rideHeight, 0, 0, 1), camber: num(v.camber, 0, 0, 1),
-    caliper: str(v.caliper, d.caliper), headlight: str(v.headlight, d.headlight), plate: str(v.plate, d.plate).slice(0, 10),
+    caliper: str(v.caliper, d.caliper), headlight: str(v.headlight, d.headlight), plate: str(v.plate, d.plate).slice(0, 10), rust: num(v.rust, 0, 0, 1),
   };
 }
 
@@ -81,10 +86,32 @@ function cleanCar(raw: unknown): OwnedCar | null {
   // saves from before the flag: only a tune that is neither the default nor the automatic one is the player's own
   const manual = typeof c.tuneManual === 'boolean' ? c.tuneManual
     : (!sameTune(tune, defaultTune(id)) && !sameTune(tune, autoTune({ carId: id, upgrades: cleanUpgrades(obj(c.upgrades)) }))) || undefined;
-  return {
-    carId: id, visual: cleanVisual(c.visual, id), upgrades: cleanUpgrades(obj(c.upgrades)), tune,
+  const car: OwnedCar = {
+    carId: id, visual: { ...cleanVisual(c.visual, id), rust: 0 }, upgrades: cleanUpgrades(obj(c.upgrades)), tune,
     bestEt: etOrNull(c.bestEt), topSpeedKmh: num(c.topSpeedKmh, 0, 0, 1000), races: int(c.races, 0), wins: int(c.wins, 0),
-    ...(manual === undefined ? {} : { tuneManual: manual }),
+    ...(manual === undefined ? {} : { tuneManual: manual }), ...cleanBests(c.bests),
+  };
+  const r = c.restore === undefined ? null : obj(c.restore);
+  return r ? withRestoration(car, { done: RESTORE_STEPS.slice(0, Array.isArray(r.done) ? Math.min(5, r.done.length) : 0), paid: int(r.paid, barnPrice(id)), at: int(r.at, 0) }) : car;
+}
+
+const format = (v: unknown): RaceFormat | undefined => RACE_FORMATS.find(f => f === v);
+const weather = (v: unknown): Weather | undefined => WEATHERS.find(w => w === v);
+/** best times over the other formats; nothing at all if there are none */
+function cleanBests(raw: unknown, key = 'bests'): { bests?: Bests; by?: Bests } {
+  const o = obj(raw), out: Bests = {};
+  for (const k of Object.keys(o)) { const f = format(k), t = etOrNull(o[k]); if (f && f !== 'quarter' && t) out[f] = t; }
+  return Object.keys(out).length ? { [key]: out } : {};
+}
+const strings = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : []);
+
+function cleanCup(raw: unknown): Cup | null {
+  const c = obj(raw), car = cleanCar(c.car), track = TRACK_IDS.find(t => t === c.track);
+  if (!car || !track) return null;
+  return {
+    seed: int(c.seed, 1, 0, 2 ** 31), track, weather: weather(c.weather) ?? 'clear', format: format(c.format) ?? 'quarter', purse: int(c.purse, 500, 0, 1e6), fee: int(c.fee, 0, 0, 1e6),
+    car, et: num(c.et, 12, 4, 40), round: int(c.round, 0, 0, 2),
+    state: c.state === 'lost' || c.state === 'won' ? c.state : 'open',
   };
 }
 
@@ -92,7 +119,8 @@ function cleanChallenges(raw: unknown): Challenge[] {
   if (!Array.isArray(raw)) return [];
   return raw.map(obj).filter(c => typeof c.id === 'string' && CHALLENGE_KINDS.includes(c.kind as ChallengeKind) && TRACK_IDS.includes(c.track as TrackId)).slice(0, MAX_CHALLENGES).map(c => ({
     id: c.id as string, kind: c.kind as ChallengeKind, track: c.track as TrackId, seed: int(c.seed, 1, 0, 2 ** 31), round: int(c.round, 1, 1, SERIES),
-    et: num(c.et, 12, 6, 25), purse: int(c.purse, 500, 0, 1e6),
+    ...(format(c.format) ? { format: format(c.format) } : {}), ...(weather(c.weather) ? { weather: weather(c.weather) } : {}),
+    et: num(c.et, 12, 4, 40), purse: int(c.purse, 500, 0, 1e6),
     ...(c.scene === 'asia' || c.scene === 'muscle' ? { scene: c.scene } : {}), ...(typeof c.from === 'string' ? { from: c.from } : {}),
     ...(c.kind === 'pink' ? { limit: int(c.limit, 15000, 9000, 1e6) } : {}),
     ...(Array.isArray(c.owned) ? { owned: CAR_IDS.filter(id => (c.owned as unknown[]).includes(id)) } : {}),
@@ -110,16 +138,21 @@ export function migrateProfile(raw: unknown): Profile | null {
     const car = cleanCar(c);
     if (car && !cars.some(o => o.carId === car.carId)) cars.push(car);
   }
-  const respectXp = int(r.respectXp, 0), season = obj(r.season), n = int(season.n, 1, 1, 999);
+  const respectXp = int(r.respectXp, 0), season = obj(r.season), n = int(season.n, 1, 1, 999), careerDone = strings(r.careerDone);
+  const barn = obj(r.barn), cups = obj(r.cups), find = CAR_IDS.find(id => id === barn.carId);
   const p: Profile = {
     version: 1, cash: int(r.cash, d.cash), respectXp, level: levelForXp(respectXp), cars,
     active: int(r.active, 0, 0, Math.max(0, cars.length - 1)),
-    careerDone: Array.isArray(r.careerDone) ? [...new Set(r.careerDone.filter((x): x is string => typeof x === 'string'))] : [],
-    season: n > 1 ? { n, et: num(season.et, 9, 6, 20), wet: num(season.wet, 10, 6, 25), purse: int(season.purse, 5000, 0, 1e6) } : d.season,
+    careerDone,
+    season: n > 1 ? { n, et: num(season.et, 9, 6, 20), wet: num(season.wet, 10, 6, 25), purse: int(season.purse, 5000, 0, 1e6), ...cleanBests(season.by, 'by') } : d.season,
     challenges: cleanChallenges(r.challenges),
-    stats: { races: int(stats.races, 0), wins: int(stats.wins, 0), perfectShifts: int(stats.perfectShifts, 0), bestEt: etOrNull(stats.bestEt), earned: int(stats.earned, 0) },
+    stats: { races: int(stats.races, 0), wins: int(stats.wins, 0), perfectShifts: int(stats.perfectShifts, 0), bestEt: etOrNull(stats.bestEt), earned: int(stats.earned, 0), ...cleanBests(stats.bests) },
     daily: { lastClaim: str(daily.lastClaim, null), streak: int(daily.streak, 0, 0, 7), challengeDone: str(daily.challengeDone, null) },
     tutorialDone: bool(r.tutorialDone, false),
+    cup: cleanCup(r.cup), cups: { entered: int(cups.entered, 0), won: int(cups.won, 0) },
+    barn: find ? { carId: find, price: barnPrice(find), seed: int(barn.seed, 1) } : null, barnAt: int(r.barnAt, 0), seen: strings(r.seen),
+    // saves from before the habits: whoever was beaten has been met
+    met: [...new Set([...strings(r.met), ...careerDone.map(baseRace)])],
     settings: {
       lang: s.lang === 'en' ? 'en' : 'de',
       quality: (['auto', 'low', 'medium', 'high', 'ultra'] as const).find(q => q === s.quality) ?? 'auto',
@@ -130,6 +163,9 @@ export function migrateProfile(raw: unknown): Profile | null {
   };
   return cars.length ? advanceSeason(p) : p; // saves from before the seasons may have every race won
 }
+
+/** 's3d1r2' → 'd1r2': the rival is the same in every season */
+export const baseRace = (id: string): string => id.replace(/^s\d+/, '');
 
 export interface StorageAdapter { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
@@ -177,6 +213,8 @@ export function newestSave(...copies: (string | null)[]): SaveGame | null {
 /** the app was closed in the middle of a race with a bet or a car at stake: it is lost, like leaving through the menu */
 export function settleStake(p: Profile, stake: number, slip = ''): Profile {
   const next = { ...p, cash: Math.max(0, p.cash - stake) };
+  // a tournament race that was running is lost like any other
+  if (slip.startsWith('cup:')) return updateCup(next, slip, false);
   if (!slip || !canPinkSlip(p)) return next;
   return { ...next, cars: p.cars.filter((_, i) => i !== p.active), active: 0, challenges: p.challenges.filter(c => !slip.startsWith(`${c.id}:`)) };
 }
@@ -192,7 +230,7 @@ export function saveProfile(profile: Profile, storage: StorageAdapter | null = d
 }
 
 /* ── reducers ── */
-export type ShopError = 'cash' | 'owned' | 'max' | 'lastCar' | 'invalid';
+export type ShopError = 'cash' | 'owned' | 'max' | 'lastCar' | 'invalid' | 'restore' | 'wait';
 export interface Outcome { ok: boolean; profile: Profile; cost: number; error?: ShopError }
 const fail = (profile: Profile, error: ShopError, cost = 0): Outcome => ({ ok: false, profile, cost, error });
 const done = (profile: Profile, cost: number): Outcome => ({ ok: true, profile, cost });
@@ -207,11 +245,13 @@ export function buyCar(p: Profile, carId: CarId): Outcome {
   return done({ ...p, cash: p.cash - spec.price, cars: [...p.cars, makeOwnedCar(carId)], active: p.cars.length }, spec.price);
 }
 
+/** a barn find is worth what went into it, otherwise buying and selling finds would be a living */
+export const paidPrice = (car: OwnedCar): number => Math.min(CAR_SPECS[car.carId].price, car.restore?.paid ?? Infinity);
 /** 60 % of the car price plus 60 % of the money spent on upgrades; nobody pays more than four times a car's price for its parts */
 export function sellValue(car: OwnedCar): number {
   let spent = 0;
   for (const id of UPGRADE_IDS) for (let s = 1; s <= car.upgrades[id]; s++) spent += upgradePrice(car.carId, id, s);
-  return Math.round(CAR_SPECS[car.carId].price * 0.6 + Math.min(spent * 0.6, CAR_SPECS[car.carId].price * 4));
+  return Math.round(paidPrice(car) * 0.6 + Math.min(spent * 0.6, CAR_SPECS[car.carId].price * 4));
 }
 
 export function sellCar(p: Profile, idx: number): Outcome {
@@ -241,6 +281,7 @@ export function selectCar(p: Profile, idx: number): Outcome {
 export function buyUpgrade(p: Profile, idx: number, id: UpgradeId): Outcome {
   const car = p.cars[idx];
   if (!car || !UPGRADE_IDS.includes(id)) return fail(p, 'invalid');
+  if (workshopCar(car)) return fail(p, 'restore');
   const next = car.upgrades[id] + 1;
   if (next > 5) return fail(p, 'max');
   const cost = upgradePrice(car.carId, id, next);
@@ -254,7 +295,8 @@ export function buyUpgrade(p: Profile, idx: number, id: UpgradeId): Outcome {
 export function applyVisual(p: Profile, idx: number, visual: CarVisual): Outcome {
   const car = p.cars[idx];
   if (!car || visual.carId !== car.carId) return fail(p, 'invalid');
-  const next = cleanVisual(visual, car.carId);
+  if (workshopCar(car)) return fail(p, 'restore');
+  const next = { ...cleanVisual(visual, car.carId), rust: car.visual.rust };
   const cost = visualCost(car.visual, next);
   if (p.cash < cost) return fail(p, 'cash', cost);
   return done(withCar(p, idx, { ...car, visual: next }, cost), cost);
@@ -269,21 +311,58 @@ export function setTune(p: Profile, idx: number, tune: FineTune): Outcome {
   return done(withCar(p, idx, { ...car, tune: next, tuneManual: !auto || !sameTune(next, auto) }), 0);
 }
 
-/** pink slips need a second car to fall back on */
-export const canPinkSlip = (p: Profile): boolean => p.cars.length >= 2;
+export function buyBarn(p: Profile): Outcome {
+  const find = p.barn;
+  if (!find) return fail(p, 'invalid');
+  if (p.cars.some(c => c.carId === find.carId)) return fail(p, 'owned');
+  if (p.cash < find.price) return fail(p, 'cash', find.price);
+  return done(buyFind(p, find), find.price);
+}
+export const skipBarn = (p: Profile): Profile => ({ ...p, barn: null });
+
+/** pays for the next step of a restoration; the workshop needs a race between two steps */
+export function restoreCar(p: Profile, idx: number): Outcome {
+  const car = p.cars[idx], step = car?.restore && nextStep(car.restore);
+  if (!car || !step) return fail(p, 'invalid');
+  const cost = stepPrice(car.carId, step);
+  if (!stepReady(p, car)) return fail(p, 'wait', cost);
+  if (p.cash < cost) return fail(p, 'cash', cost);
+  return done(withCar(p, idx, finishStep(car, cost, p.stats.races), cost), cost);
+}
+
+/** entry to the next tournament with the active car, exactly as it stands there */
+export function joinCup(p: Profile): Outcome {
+  const offer = cupOffer(p);
+  if (!p.cars[p.active] || cupOpen(p)) return fail(p, 'invalid');
+  if (p.cash < offer.fee) return fail(p, 'cash', offer.fee);
+  return done(enterCup(p, offer), offer.fee);
+}
+
+export const markSeen = (p: Profile, key: string): Profile => (p.seen.includes(key) ? p : { ...p, seen: [...p.seen, key] });
+
+/** pink slips need a second car to fall back on, and nobody wants a wreck */
+export const canPinkSlip = (p: Profile): boolean => p.cars.length >= 2 && !(p.cars[p.active] && workshopCar(p.cars[p.active]));
+
+/** the car that drives this race: in a tournament the one that was entered, exactly as it was */
+export function raceCar(p: Profile, setup: RaceSetup): OwnedCar | undefined {
+  if (setup.mode !== 'cup' || !p.cup) return p.cars[p.active];
+  const entered = p.cup.car, now = p.cars.find(c => c.carId === entered.carId);
+  return now ? { ...entered, bestEt: now.bestEt, bests: now.bests, topSpeedKmh: now.topSpeedKmh, races: now.races, wins: now.wins } : entered;
+}
 
 export function applyResult(p: Profile, setup: RaceSetup, result: RaceResult): Profile {
   const cashDelta = Number.isFinite(result.cash) ? Math.round(result.cash) : 0;
   const respectXp = p.respectXp + Math.max(0, Number.isFinite(result.respect) ? Math.round(result.respect) : 0);
   const validEt = !result.foul && Number.isFinite(result.et) && result.et > 0 && result.et < 45;
-  const best = (old: number | null) => (validEt && (old === null || result.et < old) ? result.et : old);
+  const best = <T extends { bestEt: number | null; bests?: Bests }>(x: T): T => (validEt ? withBest(x, setup.format, result.et) : x);
+  const driven = setup.mode === 'cup' && p.cup ? p.cars.findIndex(c => c.carId === p.cup!.car.carId) : p.active;
   const counts = setup.mode !== 'timetrial';
   const trap = Number.isFinite(result.trapKmh) ? result.trapKmh : 0;
 
   const cash = clamp(p.cash + cashDelta, 0, MAX_CASH);
-  let cars = p.cars.map((c, i) => (i !== p.active ? c : {
-    ...c, races: c.races + 1, wins: c.wins + (counts && result.win ? 1 : 0), bestEt: best(c.bestEt), topSpeedKmh: Math.max(c.topSpeedKmh, trap),
-  }));
+  let cars = p.cars.map((c, i) => (i !== driven ? c : best({
+    ...c, races: c.races + 1, wins: c.wins + (counts && result.win ? 1 : 0), topSpeedKmh: setup.format === 'quarter' ? Math.max(c.topSpeedKmh, trap) : c.topSpeedKmh,
+  })));
   let active = p.active;
 
   // a boss already beaten gives no second car, so he must not take one either
@@ -307,13 +386,16 @@ export function applyResult(p: Profile, setup: RaceSetup, result: RaceResult): P
     ...p, cash, respectXp, level: levelForXp(respectXp), cars, active,
     careerDone: setup.mode === 'career' && result.win && stage && !p.careerDone.includes(stage) ? [...p.careerDone, stage] : p.careerDone,
     stats: {
-      races: p.stats.races + (counts ? 1 : 0), wins: p.stats.wins + (counts && result.win ? 1 : 0),
-      perfectShifts: p.stats.perfectShifts + Math.max(0, result.perfectShifts || 0), bestEt: best(p.stats.bestEt),
+      ...best(p.stats), races: p.stats.races + (counts ? 1 : 0), wins: p.stats.wins + (counts && result.win ? 1 : 0),
+      perfectShifts: p.stats.perfectShifts + Math.max(0, result.perfectShifts || 0),
       earned: p.stats.earned + Math.max(0, cashDelta),
     },
     daily: setup.mode === 'daily' && result.win && stage ? { ...p.daily, challengeDone: stage.replace('daily:', '') } : p.daily,
+    seen: p.seen.includes(setup.format) || setup.format === 'quarter' ? p.seen : [...p.seen, setup.format],
+    met: setup.rival?.who && !p.met.includes(setup.rival.who) ? [...p.met, setup.rival.who] : p.met,
   };
-  return updateChallenges(advanceSeason(next), setup, result.win);
+  const after = updateChallenges(advanceSeason(setup.mode === 'cup' && stage ? updateCup(next, stage, result.win) : next), setup, result.win);
+  return counts ? updateBarn(after) : after;
 }
 
 export const DAILY_REWARDS = [500, 750, 1000, 1500, 2000, 3000, 5000];

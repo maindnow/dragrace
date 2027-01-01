@@ -1,5 +1,5 @@
-import type { CarPerf, CarSpec, CarVisual, GarageFocus, OwnedCar, Profile, RaceResult, RaceSetup, Sfx } from '../../core/types';
-import { formatChf, levelProgress } from '../../sim';
+import type { CarPerf, CarSpec, CarVisual, GarageFocus, MissionId, OwnedCar, Profile, RaceFormat, RaceResult, RaceSetup, Sfx, Weather } from '../../core/types';
+import { formatChf, formatEt, levelProgress, type QuickPick } from '../../sim';
 import type { ActionResult, Screen, UiHost } from '../host';
 import { h, type Child } from '../dom';
 import { icon } from '../icons';
@@ -12,8 +12,8 @@ export interface Memory {
   setup?: RaceSetup;
   returnTo: Screen;
   result?: { result: RaceResult; setup: RaceSetup };
-  rival: { reaction: number | null; sixty: number | null; eighth: number | null; trap: number | null /* km/h */ };
-  dealerTab?: 'asia' | 'muscle';
+  rival: { reaction: number | null; sixty: number | null; eighth: number | null; quarter: number | null; trap: number | null /* km/h */ };
+  dealerTab?: 'asia' | 'muscle' | 'barn';
   dealerCar?: string;
   starter?: string;
   upgrade?: string;
@@ -24,6 +24,12 @@ export interface Memory {
   district?: number;
   stage?: string;
   quick?: number;
+  /** format, weather and track of the quick race and the time trial */
+  pick: QuickPick;
+  /** chosen for the race on the versus screen */
+  mission?: MissionId;
+  /** the finished tournament was looked at, show the next one */
+  cupNext?: boolean;
   bet: number;
   pink: boolean;
   city?: string;
@@ -40,6 +46,7 @@ export interface Ctx {
   rerender(): void;
   toast(msg: string, bad?: boolean): void;
   dialog(title: string, body: Child, actions: DialogAction[]): void;
+  closeDialog(): void;
   /** plays feedback for a host action; true if it worked */
   act(r: ActionResult, sfx: Sfx, okMsg?: string): boolean;
   /** show a car in the 3D garage (only calls the host when something changed) */
@@ -91,6 +98,22 @@ export function item(o: { icon?: string; name: string; sub?: Child; end?: Child;
     h('span', { class: 'grow' }, h('div', { class: 'nm' }, o.name), o.sub ? h('div', { class: 'small dim' }, o.sub) : null),
     o.end ? h('span', { class: 'end' }, o.end) : null);
 }
+
+/** 'Rollender Start · 402 Meter · Nebel' */
+/** `short`: where there is little room, the classic distance goes without saying */
+export function raceLine(s: { format: RaceFormat; weather: Weather }, short = false): string {
+  return [short && s.format === 'quarter' ? '' : t(`fmt.${s.format}` as Key), !short && (s.format === 'roll' || s.format === 'handicap') ? t('fmt.quarter') : '', t(`wx.${s.weather}` as Key)].filter(Boolean).join(' · ');
+}
+/** ideal time of a car in this race */
+export const raceTime = (car: OwnedCar, s: { format: RaceFormat; wet: boolean }): string => formatEt(car, s.format, s.wet).toFixed(2);
+
+/** one line to step through a few values */
+export function stepper(what: Key, value: string, step: (d: 1 | -1) => void, extra = ''): HTMLElement {
+  const end = (d: 1 | -1) => h('button', { class: 'btn icon', 'aria-label': t(d < 0 ? 'pick.prev' : 'pick.next', { what: t(what) }), onclick: () => step(d) }, icon(d < 0 ? 'back' : 'next', 18));
+  return h('div', { class: `stepper ${extra}` }, end(-1), h('div', { class: 'grow', 'aria-live': 'polite' }, h('div', { class: 'cap' }, t(what)), h('div', { class: 'val' }, value)), end(1));
+}
+/** value `d` places further in a list, round and round */
+export const turn = <T,>(list: readonly T[], now: T, d: number): T => list[(list.indexOf(now) + d + list.length) % list.length];
 
 /** one spec value with an optional comparison; `lowerIsBetter` flips the colour */
 export function stat(label: Key, value: string, unit: string, cmp?: { now: number; ref: number; digits?: number; lowerIsBetter?: boolean }, bar?: number): HTMLElement {

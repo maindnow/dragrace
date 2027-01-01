@@ -1,37 +1,40 @@
 /** time slip, bonuses counted up, and the pink slip when a car was won */
 import type { RaceResult, RaceSetup } from '../../core/types';
-import { CAR_SPECS, careerRaces, formatChf } from '../../sim';
+import { CAR_SPECS, MISSIONS, UNLOCKS, careerRaces, formatChf, metres, raceCar } from '../../sim';
 import { h, setText } from '../dom';
 import { icon } from '../icons';
-import { t, tr, type Key } from '../i18n';
-import { btn, screen, todayIso, wallet, type Ctx, type ScreenFactory } from './common';
+import { t, tr, trackName, type Key } from '../i18n';
+import { btn, raceLine, screen, todayIso, wallet, type Ctx, type ScreenFactory } from './common';
 
 const num = (v: number | null, digits: number, min = 0.001) => (v === null || !Number.isFinite(v) || Math.abs(v) < min ? '–' : v.toFixed(digits));
 
 function slip(ctx: Ctx, r: RaceResult, setup: RaceSetup): HTMLElement {
   const rv = ctx.mem.rival;
   const two = !!setup.rival;
-  const row = (label: Key, mine: string, theirs: string) => h('tr', null, h('th', { scope: 'row' }, t(label)), h('td', null, mine), two ? h('td', null, theirs) : null);
+  const f = setup.format, final: Key = f === 'sprint' ? 'res.eighth' : f === 'kilometre' ? 'res.kilometre' : 'res.quarter';
+  const row = (label: Key, mine: string, theirs: string) => h('tr', label === final ? { class: 'main' } : null, h('th', { scope: 'row' }, t(label)), h('td', null, mine), two ? h('td', null, theirs) : null);
   const d = new Date();
   return h('article', { class: 'slip' },
     h('header', null, h('b', { class: 'num' }, 'NEON 402'), h('span', null, t('res.slip'))),
-    h('div', { class: 'meta' }, `${t(`city.${setup.track}` as Key)} · ${todayIso().split('-').reverse().join('.')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`),
+    h('div', { class: 'meta' }, `${trackName(setup.track)} · ${todayIso().split('-').reverse().join('.')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`),
+    f === 'quarter' ? null : h('div', { class: 'meta kind' }, raceLine(setup)),
     h('table', null,
       h('thead', null, h('tr', null, h('td'), h('th', null, t('c.you')), two ? h('th', null, t('res.rival')) : null)),
       h('tbody', null,
         row('res.reaction', num(r.reaction, 3, 0), num(rv.reaction, 3, 0)),
-        row('res.60', num(r.sixtyFt, 3), num(rv.sixty, 3)),
-        row('res.eighth', num(r.eighth, 3), num(rv.eighth, 3)),
-        row('res.quarter', num(r.et, 3), num(r.rivalEt, 3)),
+        f === 'roll' ? null : row('res.60', num(r.sixtyFt, 3), num(rv.sixty, 3)),
+        f === 'sprint' ? null : row('res.eighth', num(r.eighth, 3), num(rv.eighth, 3)),
+        f === 'kilometre' ? row('res.quarter', num(r.quarter, 3), num(rv.quarter, 3)) : null,
+        row(final, num(r.et, 3), num(r.rivalEt, 3)),
         row('res.trap', num(r.trapKmh, 1), rv.trap === null ? '' : num(rv.trap, 1)))),
     h('div', { class: 'meta' }, `${t('res.shifts')}: ${r.perfectShifts}/${r.shifts}`));
 }
 
 export const result: ScreenFactory = ctx => {
   const { result: r, setup } = ctx.mem.result!;
-  const car = ctx.profile().cars.length ? ctx.car() : null;
+  const car = raceCar(ctx.profile(), setup) ?? null;
   if (car) ctx.view(car.visual, 'hero');
-  const solo = !setup.rival;
+  const solo = !setup.rival, two = !solo;
   const head: Key = r.foul ? 'res.foul' : solo ? 'res.run' : r.win ? 'res.win' : 'res.lose';
   const good = !r.foul && (r.win || solo);
   const timers: number[] = [];
@@ -61,6 +64,10 @@ export const result: ScreenFactory = ctx => {
   // the race that just ended may have brought a new challenger, or the next season
   const fresh = setup.mode === 'timetrial' ? undefined : p.challenges.find(c => c.id === `c${p.stats.races}`);
   const newSeason = setup.mode === 'career' && r.win && p.season.n > 1 && !careerRaces(p).some(x => p.careerDone.includes(x.id));
+  const counted = setup.mode !== 'timetrial';
+  const news = counted ? (Object.keys(UNLOCKS) as (keyof typeof UNLOCKS)[]).find(k => k !== 'barn' && UNLOCKS[k] === p.stats.races) : undefined;
+  const find = counted && !!p.barn && p.barnAt === p.stats.races;
+  const cupTag = setup.mode === 'cup' && p.cup ? t(p.cup.state === 'won' ? 'cup.won' : p.cup.state === 'lost' ? 'cup.lost' : 'cup.through', { round: t(`cup.r${p.cup.state === 'open' ? p.cup.round - 1 : p.cup.round}` as Key) }) : '';
   const cont = () => {
     if (r.win) ctx.mem.stage = ctx.mem.district = undefined;
     ctx.host.leaveRace();
@@ -69,20 +76,24 @@ export const result: ScreenFactory = ctx => {
   const retry = () => { ctx.host.leaveRace(); ctx.startRace(setup); };
   const share = () => {
     const spec = car ? CAR_SPECS[car.carId] : null;
-    ctx.host.share(t('res.shareText', { et: r.et.toFixed(3), city: t(`city.${setup.track}` as Key), car: spec ? `${spec.brand} ${spec.model}` : '' }));
+    ctx.host.share(t(setup.format === 'roll' ? 'res.shareRoll' : 'res.shareText', { et: r.et.toFixed(3), m: metres(setup.format), city: trackName(setup.track), car: spec ? `${spec.brand} ${spec.model}` : '' }));
   };
   // a lost pink slip or a finished daily race cannot simply be repeated
-  const canRetry = !(setup.pinkSlip) && !(setup.mode === 'challenge' && r.win) && !newSeason && !(setup.mode === 'daily' && r.win) && !!car && setup.bet <= ctx.profile().cash;
+  const canRetry = !setup.pinkSlip && setup.mode !== 'cup' && !(setup.mode === 'challenge' && r.win) && !newSeason && !(setup.mode === 'daily' && r.win) && !!car && setup.bet <= ctx.profile().cash;
 
   const el = screen(`result ${good ? 'won' : 'lost'}`,
     h('div', { class: 'shade' }),
     h('header', { class: 'res-head' },
       h('h1', { class: 'num' }, t(head)),
-      h('div', { class: 'sub' }, margin ? h('span', null, margin) : null,
+      h('div', { class: 'sub' }, two && !r.foul && (ctx.mem.rival.reaction ?? 0) < 0 ? h('span', null, t('res.theirFoul')) : margin ? h('span', null, margin) : null,
+        cupTag ? h('span', { class: `tag ${r.win ? 'amber' : 'red'}` }, cupTag) : null,
+        r.mission && !r.mission.ok ? h('span', { class: 'tag' }, t('mis.failed', { name: tr(MISSIONS[r.mission.id].name) })) : null,
         r.personalBest ? h('span', { class: 'tag amber' }, t('res.pb')) : null,
         r.levelUp ? h('span', { class: 'tag blue' }, t('res.levelUp')) : null,
         newSeason ? h('span', { class: 'tag amber' }, t('res.season', { n: p.season.n })) : null,
-        fresh ? h('span', { class: 'tag blue' }, t('res.dare', { city: t(`city.${fresh.track}` as Key) })) : null)),
+        fresh ? h('span', { class: 'tag blue' }, t('res.dare', { city: trackName(fresh.track) })) : null,
+        find ? h('span', { class: 'tag blue' }, t('new.barn')) : null,
+        news ? h('span', { class: 'tag blue' }, t(`new.${news}` as Key)) : null)),
     wallet(ctx),
     h('aside', { class: 'panel-left' }, h('div', { class: 'scroll', 'data-scroll': 'res' }, slip(ctx, r, setup))),
     h('section', { class: 'earn' },

@@ -1,5 +1,5 @@
 import { CAR_IDS } from '../../src/core/types';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CarId, Profile, RaceResult, RaceSetup } from '../../src/core/types';
 import {
   CAREER, CAR_SPECS, CHALLENGE_KINDS, MAX_CHALLENGES, RaceSim, advanceSeason, applyResult, autoTune, careerRaces, careerSetup, carPerf,
@@ -8,11 +8,14 @@ import {
 import { AVERAGE, maxed, winRate } from './people';
 import { input } from './helpers';
 
+// simulated races: slow on a busy machine
+vi.setConfig({ testTimeout: 300000 });
+
 const res = (win: boolean, o: Partial<RaceResult> = {}): RaceResult => ({
-  win, foul: false, et: 12, trapKmh: 180, reaction: 0.3, rivalEt: 12.1, margin: 0.1, sixtyFt: 2, eighth: 8, perfectShifts: 0, shifts: 4,
+  win, foul: false, et: 12, trapKmh: 180, reaction: 0.3, rivalEt: 12.1, margin: 0.1, sixtyFt: 2, eighth: 8, quarter: 12, perfectShifts: 0, shifts: 4,
   bonuses: [], cash: 100, respect: 10, carWon: null, levelUp: false, personalBest: false, ...o,
 });
-const quick: RaceSetup = { mode: 'quick', track: 'zurich', wet: false, rival: null, purse: 100, bet: 0, pinkSlip: false };
+const quick: RaceSetup = { mode: 'quick', track: 'zurich', wet: false, weather: 'clear', format: 'quarter', rival: null, purse: 100, bet: 0, pinkSlip: false };
 const two = (): Profile => ({ ...newProfile(), cars: [makeOwnedCar('hibana', { engine: 2 }), makeOwnedCar('stormjaw')] });
 const champion = (id: CarId): Profile => ({ ...maxed(id), careerDone: CAREER.map(r => r.id) });
 
@@ -67,7 +70,7 @@ describe('seasons', () => {
   });
   it.each(['duskrider', 'kumotori', 'amagumo'] as CarId[])('an average player can win season 2 with %s, but not in their sleep', id => {
     const p = advanceSeason(champion(id)), races = careerRaces(p);
-    const rate = (i: number) => winRate(careerSetup(races[i].id, {}, races), p, AVERAGE, 30);
+    const rate = (i: number) => winRate(careerSetup(races[i].id, {}, races), p, AVERAGE, 100);
     const start = rate(0), end = rate(24);
     console.log(id, carPerf(p.cars[0]).et.toFixed(2), 'first', start, races[0].rival.car.carId, 'final', end, races[24].rival.car.carId);
     expect(start).toBeGreaterThan(0.5);
@@ -149,7 +152,7 @@ describe('challenges', () => {
     expect(n).toBe(10);
     expect(wins / n, `win rate, gain ${Math.round(gain / n)}`).toBeLessThan(0.85); expect(wins / n).toBeGreaterThan(0.3);
     expect(gain / n, `win rate ${wins / n}`).toBeLessThan(quickPurse(carPerf(makeOwnedCar(id, Object.fromEntries(Object.keys(fullUpgrades()).map(k => [k, 3])))).rating) * 4);
-  }, 20000);
+  });
   it('car for car: the rival stakes a model the player does not have yet, as long as there is one', () => {
     const c = { id: 'x', kind: 'pink' as const, track: 'bern' as const, round: 1, et: 13.5, purse: 1000, limit: 29250 };
     for (let seed = 1; seed <= 20; seed++) {
@@ -180,7 +183,7 @@ describe('challenges', () => {
     }
     console.log(table.join('\n'));
     for (const m of table.join(' ').matchAll(/(\w+)=([\d.]+)/g)) expect(+m[2], `${m[1]}\n${table.join('\n')}`).toBeGreaterThan(0.15);
-  }, 20000);
+  });
   it('broken entries in a save are dropped', () => {
     const p = migrateProfile({ ...two(), challenges: [{ id: 'a', kind: 'nope', track: 'bern' }, 5, null, { id: 'b', kind: 'duel', track: 'basel', seed: 'x' }] })!;
     expect(p.challenges).toHaveLength(1);

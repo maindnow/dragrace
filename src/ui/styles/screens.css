@@ -221,6 +221,8 @@
 @media (max-height: 390px) {
   .nui .mainmenu { top: calc(var(--padt) + 52px); gap: 2px; width: 250px; }
   .nui .setrow { min-height: 48px; }
+  .nui .earn li { padding-block: 1px; } .nui .earn li b { font-size: 16px; }
+  .nui .btn.menu small { letter-spacing: .04em; }
   .nui .btn.menu { min-height: 48px; font-size: 19px; }
   .nui .btn.menu.primary { min-height: 54px; font-size: 24px; }
   .nui .nameplate .model { font-size: 26px; }
@@ -237,3 +239,72 @@
 }
 
 .nui .pinkslip .btn:not(.primary) { color: #f2f4f5; }
+
+/* step through a few values */
+.nui .quick .scroll { display: flex; flex-direction: column; }
+.nui .pickers { display: flex; flex-direction: column; margin-top: auto; }
+.nui .stepper { display: flex; align-items: center; gap: 4px; min-height: 48px; border-top: 1px solid var(--line); }
+.nui .stepper .grow { text-align: center; }
+.nui .stepper .cap { font-size: 12px; line-height: 1; }
+.nui .stepper .val { font: italic 700 18px/1.1 var(--num); text-transform: uppercase; white-space: nowrap; }
+.nui .stepper .btn.icon { width: 48px; min-height: 48px; }
+.nui .stepper .btn.icon::before { background: none; border-color: transparent; }
+
+/* home with the tournament */
+.nui .mainmenu .half { display: flex; gap: 0; }
+.nui .mainmenu .half .btn.menu { flex: 1 1 0; min-width: 0; padding: 0 10px; gap: 6px; font-size: 15px; }
+.nui .mainmenu .half .btn.menu .ic { width: 19px; }
+.nui .btn.tile .dot { position: absolute; right: 12px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--nitro); }
+.nui .tag.oneoff { margin-left: 8px; letter-spacing: .06em; color: var(--amber); }
+
+/* versus: format, head start, habit, mission */
+.nui .vs-format { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin: -14px 0; pointer-events: auto; color: var(--nitro) !important; font: 600 15px/1 var(--num) !important; letter-spacing: .14em; text-transform: uppercase; }
+.nui .vs-format i { width: 18px; height: 18px; border: 1px solid var(--nitro); border-radius: 50%; font: 700 13px/17px var(--num); letter-spacing: 0; }
+.nui .vs-lead { font-size: 22px; color: var(--xenon); text-shadow: 0 1px 6px #000; }
+.nui .vs-card .habit { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); font: 600 15px/1.25 var(--num); letter-spacing: .02em; color: var(--amber); text-wrap: balance; }
+.nui .vsmark.up { bottom: calc(var(--padb) + 124px); }
+.nui .chip.mission { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--padb) + 64px); transform: translateX(-50%); pointer-events: auto; white-space: nowrap; background: rgba(7,9,12,.8) !important; }
+.nui .missions { display: flex; flex-direction: column; width: min(460px, 100%); }
+.nui .missions .item .nm, .nui .missions .item .small { white-space: normal; }
+
+/* result: kind of race on the slip */
+.nui .slip tbody tr:nth-child(4) { background: none; }
+.nui .slip tbody tr.main { background: #D8D4C6; }
+.nui .slip .meta.kind { padding-top: 0; font-weight: 600; color: #15171B; }
+
+/* barn */
+.nui .item.step { min-height: 40px; font: 600 17px/1 var(--num); }
+.nui .item.step .price { font-size: 17px; }
+.nui .item.step.open { color: var(--dim); }
+.nui .item.step.open .price { color: var(--dim); }
+.nui .item.step.now { color: var(--xenon); }
+.nui .item.step.now .price { color: var(--amber); }
+
+/* tournament */
+.nui .bracket { position: absolute; z-index: 1; left: calc(var(--lw) + var(--sal) + 6px); right: var(--padr); top: calc(var(--padt) + 56px); bottom: calc(112px + var(--sab)); display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.nui .bcol { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0; }
+.nui .bcol .cap { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; letter-spacing: .06em; white-space: nowrap; }
+.nui .bcol.now .cap { color: var(--xenon); }
+.nui .bpairs { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; gap: 4px; }
+.nui .bpair { border-left: 2px solid var(--line2); background: rgba(7,9,12,.7); }
+.nui .bcol.now .bpair:has(.me) { border-left-color: var(--amber); }
+.nui .bro { display: flex; justify-content: space-between; align-items: center; gap: 6px; height: 25px; padding: 0 8px; font: 600 15px/1 var(--num); border-bottom: 1px solid var(--line); }
+.nui .bro span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nui .bro b { font-size: 14px; color: var(--dim); }
+.nui .bro.won { color: var(--xenon); }
+.nui .bro.won b { color: var(--xenon); }
+.nui .bro.out { color: var(--dim); }
+.nui .bro.out span { text-decoration: line-through; }
+.nui .bro.me span { color: var(--amber); }
+.nui .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 4px; }
+.nui .tagline.quote { margin: 8px 0 4px; font-size: 18px; }
+.nui .cupcar { font-size: 24px; text-transform: uppercase; }
+@media (max-height: 390px) { .nui .bro { height: 21px; font-size: 14px; } .nui .bracket { bottom: calc(108px + var(--sab)); } }
+/* narrow phones: the values shrink and the differences move below them */
+@media (max-width: 800px) {
+  .nui .strip .stats { column-gap: 10px; }
+  .nui .strip .stat .cap { font-size: 11px; letter-spacing: .03em; }
+  .nui .strip .stat .val { flex-wrap: wrap; column-gap: 3px; row-gap: 1px; }
+  .nui .strip .stat .val b, .nui .strip .stats.four .val b { font-size: 18px; }
+  .nui .strip .stat .delta { flex-basis: 100%; margin: 0 0 1px; font-size: 12px; }
+}

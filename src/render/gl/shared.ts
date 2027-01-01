@@ -39,6 +39,8 @@ export const G = {
   uStripXf: { value: v4(80, 1 / 840, 24, 11) },           // z0, 1/len, wall height, half width
   uStripUp: { value: v4(8, 12, 1, 0) },                   // plane y, half width, gain, on
   uBoxMin: { value: v4() }, uBoxMax: { value: v3() }, uBoxPos: { value: v3() }, // garage probe box, min.w = on
+  /** garage light rig, mirrored in x: A = two strips under the ceiling (x, y, half width, half length), B = light wall on each side (x, lower edge, upper edge, half length) */
+  uRigA: { value: v4(1.5, 4, 0.1, 7) }, uRigB: { value: v4(4.4, 0, 2.5, 8) }, uRigAc: { value: v3() }, uRigBc: { value: v3() },
   uCarP: { value: [v4(0, 0, 0, 0), v4(0, 0, 0, 0)] },     // x, y, z, on
   uCarD: { value: [v4(0.95, 2.2, 2.2, 1.35), v4(0.95, 2.2, 2.2, 1.35)] }, // half width, front, rear, height
   uHead: { value: [v3(), v3()] },
@@ -49,6 +51,12 @@ export const G = {
   uFog: { value: v4(0.004, 0.06, 0, 0.5) },               // density, height falloff, base height, lamp in-scatter
   uOrtho: { value: v4(0, 0, 0, 0) },                      // view dir + on, for orthographic bakes
   uWet: { value: 1 },
+  /** weather: x share of the baked lamp light that is left (dawn), y 1 = the street panorama shows sky in its gaps, z brightness of lit lamp glass */
+  uDay: { value: v4(1, 0, 1, 0) },
+  /** mean light of the street lamps on the road */
+  uRoadL: { value: new THREE.Vector3(1.30, 1.0, 0.72) },
+  /** fog weather: glow of head lamps and tail lamps in the air, mean free path in m, on */
+  uGlow: { value: v4(0, 0, 40, 0) },
   uGrain: { value: BLACK as THREE.Texture },              // the shared tileable noise (rg normal, ba two fbm), set by noiseTexture()
   uFill: { value: 1 },                                    // camera side fill light on the cars
   /** eight nearest street lamps for specular highlights (xyz + power, colour) */
@@ -102,11 +110,11 @@ uniform vec3 uKeyDir, uKeyCol;
 uniform highp sampler2DShadow uShMap; uniform mat4 uShMat; uniform vec4 uShP;
 uniform sampler2D uLightTex; uniform vec4 uLightXf;
 uniform sampler2D uStrip; uniform vec4 uStripXf, uStripUp; uniform sampler2D uGrain;
-uniform vec4 uBoxMin; uniform vec3 uBoxMax, uBoxPos;
+uniform vec4 uBoxMin, uRigA, uRigB; uniform vec3 uBoxMax, uBoxPos, uRigAc, uRigBc;
 uniform vec4 uCarP[2]; uniform vec4 uCarD[2];
 uniform vec3 uHead[2], uNeon[2], uTail[2], uFlash[2];
 uniform vec4 uLs[8]; uniform vec3 uLc[8];
-uniform vec3 uFogC; uniform vec4 uFog, uOrtho;
+uniform vec3 uFogC; uniform vec4 uFog, uOrtho, uDay, uGlow;
 ${NOISE}
 #define SAT(x) clamp(x,0.,1.)
 float pw5(float x){ float y=x*x; return y*y*x; }
@@ -119,11 +127,27 @@ vec3 lampE(vec2 xz){                                                            
   vec2 uv=vec2((xz.x-uLightXf.x)*uLightXf.z, (uLightXf.y-xz.y)*uLightXf.w);
   return texture2D(uLightTex,uv).rgb*uLightI;
 }
-vec3 stripS(float row, float z, float h, float lod){
+vec4 stripA(float row, float z, float h, float lod){
   float k = exp2(max(lod-1.,0.))/128.;
   float x=(uStripXf.x-z)*uStripXf.y; if(row==1.) x=1.-x;            // right wall is baked looking the other way
   vec2 uv=vec2(x, (row+clamp(h,k,1.-k))/3.);
-  return textureLod(uStrip,uv,lod).rgb;
+  return textureLod(uStrip,uv,lod);
+}
+vec3 stripS(float row, float z, float h, float lod){ return stripA(row,z,h,lod).rgb; }
+/**
+ * The studio lights of the garage as exact rectangles instead of probe texels: ray against plane, edges softened by the roughness and the
+ * distance, energy kept. A lacquer therefore shows one ruler-straight line where the 256 px probe drew stairs.
+ */
+float slab(float x,float hw,float w){ return smoothstep(-1.,1.,(x+hw)/w)-smoothstep(-1.,1.,(x-hw)/w); }
+vec3 rig(vec3 P, vec3 R, float r){
+  float k=.004+r*r*1.5; vec3 s=vec3(0.);
+  if(R.y>.02){ float t=(uRigA.y-P.y)/R.y; vec2 U=abs(P.xz+R.xz*t), w=k*t*(1.+abs(R.xz)/R.y);
+    s=uRigAc*slab(U.x-uRigA.x,uRigA.z,w.x)*slab(U.y,uRigA.w,w.y+.5); }
+  float t=(uRigB.x-P.x*sign(R.x))/max(abs(R.x),.02), h=P.y+R.y*t, w=k*t*(1.+abs(R.y)/max(abs(R.x),.02))+.02;
+  // dark at the floor, brightest right below the upper edge: soft gradient on the flank, crisp end on the shoulder
+  float g=SAT((h-uRigB.y)/(uRigB.z-uRigB.y)), nr=smoothstep(-1.5,1.5,cameraPosition.x*sign(R.x));   // full card on the side of the camera, only its bright upper edge beyond the car: a line across bonnet and roof
+  s+=uRigBc*(mix(0.,.04+.96*g*g*g,nr)+slab(h-uRigB.z+.09,.09,w)*mix(1.2,1.6,nr))*smoothstep(uRigB.y-.3-w,uRigB.y+.3+w,h)*smoothstep(-1.,1.,(uRigB.z-h)/w)*slab(P.z+R.z*t,uRigB.w,2.+w);
+  return s;
 }
 /** reflected radiance along R from P: probe cube, plus street panorama with correct parallax */
 vec3 radianceAt(vec3 P, vec3 R, float r){
@@ -134,6 +158,7 @@ vec3 radianceAt(vec3 P, vec3 R, float r){
     D=P+R*t-uBoxPos;
   }
   vec3 c=textureLod(uEnv, rotY(D), uEnvP.x*r*(2.-r)).rgb*uEnvP.y;
+  if(uBoxMin.w>.5) c+=rig(P,R,r);
   if(uStripUp.w>.5){
     float px=max(abs(R.x),1e-3);
     float t=(uStripXf.w-P.x*sign(R.x))/px; vec3 H=P+R*t;
@@ -142,8 +167,8 @@ vec3 radianceAt(vec3 P, vec3 R, float r){
     float wy=H.y/uStripXf.z;
     // walls
     float inw=inz*smoothstep(1.02,.9,wy)*smoothstep(160.,60.,t);
-    vec3 w=stripS(R.x<0.?0.:1., H.z, SAT(wy), min(lod,6.));
-    vec3 s=mix(c,w,inw);
+    vec4 w=stripA(R.x<0.?0.:1., H.z, SAT(wy), min(lod,6.));
+    vec3 s=uDay.y>.5?c*(1.-inw*SAT(w.a))+w.rgb*inw:mix(c,w.rgb,inw);      // bright sky: gaps between the houses show it
     // overhead lamps, wires, signs
     if(R.y>.05){
       float tu=(uStripUp.x-P.y)/R.y; vec3 U=P+R*tu;
@@ -165,7 +190,9 @@ vec3 radianceAt(vec3 P, vec3 R, float r){
   return c;
 }
 /** geometric specular anti-aliasing: tight bevels get rougher instead of sparkling */
-float aaR(vec3 N,float r){ vec3 a=dFdx(N),b=dFdy(N); float v=min((dot(a,a)+dot(b,b))*.5,.25); return sqrt(sqrt(min(r*r*r*r+v*.6,1.))); }
+float nVar(vec3 N){ vec3 a=dFdx(N),b=dFdy(N); return min((dot(a,a)+dot(b,b))*.5,.25); }
+float aaV(float v,float r){ return sqrt(sqrt(min(r*r*r*r+v*.6,1.))); }
+float aaR(vec3 N,float r){ return aaV(nVar(N),r); }
 /**
  * One wet surface for everything. por: porosity 0 (metal, car paint, glass, glazed tile) .. 1 (raw concrete, mortar),
  * asphalt .85, pavers and sandstone .75, granite and roof tiles .5. film: damp 0..1, pool: standing water 0..1.
@@ -273,14 +300,34 @@ vec3 lampIrr(vec3 P, vec3 N){
   float hy=1./(1.+max(P.y-6.,0.)*.16);
   return a*(.55+.45*N.y)*hy;
 }
+/** light of a lamp scattered towards the eye along the ray o + d t, t < L (closed form of the inverse square integral), e = size of the source */
+float inScat(vec3 q, vec3 d, float L, float e){ float b=dot(q,d), h=sqrt(max(dot(q,q)-b*b,0.)+e); return (atan((L-b)/h)+atan(b/h))/h; }
+vec3 fogGlow(vec3 d, float L){
+  vec3 s=vec3(0.);
+  for(int i=0;i<2;i++){ if(uCarP[i].w<.5) continue; vec3 q=uCarP[i].xyz-cameraPosition;
+    s+=uHead[i]*uGlow.x*(inScat(q+vec3(0.,.55,-uCarD[i].y-2.6),d,L,1.1)+1.5*inScat(q+vec3(0.,.7,-uCarD[i].y-10.),d,L,14.));
+    s+=uTail[i]*uGlow.y*inScat(q+vec3(0.,.72,uCarD[i].z+.25),d,L,.22); }
+  return s;
+}
+/** colour of dense fog in direction d: the lamps of the street light it from inside */
+vec3 fogColor(vec3 d, float l){
+  vec3 X=cameraPosition+d*min(l*.6,uGlow.z); vec2 uv=vec2((X.x-uLightXf.x)*uLightXf.z,(uLightXf.y-X.z)*uLightXf.w);
+  return uFogC*(1.-.45*SAT(d.y*1.4))+textureLod(uLightTex,uv,0.).rgb*uFog.w*exp(-max(X.y-5.,0.)*.16);
+}
 vec3 applyFog(vec3 c, vec3 P){
   if(uOrtho.w>.5) return c;
   vec3 d=P-cameraPosition; float l=length(d);
   float hf=uFog.y; float dy=d.y; float k=abs(dy)<.05?1.:(1.-exp(-clamp(hf*dy,-12.,12.)))/(hf*dy);
   float od=uFog.x*l*exp(-max(cameraPosition.y-uFog.z,0.)*hf)*k;
   float f=1.-exp(-max(od,0.));
+  if(uGlow.w>.5){ d/=l; f=1.-exp(-max(od,0.)*(1.-.75*exp(-l*.07))); return mix(c,fogColor(d,l),f)+fogGlow(d,l); }   // thinner right in front of the camera: the own car keeps its colours
   vec3 m=lampE(cameraPosition.xz+d.xz*.6);
   return mix(c, uFogC+m*uFog.w*exp(-max(P.y-9.,0.)*.12), min(f,.985));
+}
+/** bright boards: in dense fog their light reaches the eye from much further away than that of a wall */
+vec3 applyFogLit(vec3 c, vec3 P){
+  if(uGlow.w<.5||uOrtho.w>.5) return applyFog(c,P);
+  float l=distance(P,cameraPosition); return applyFog(vec3(0.),P)+c*exp(-l*uFog.x*.34);
 }
 `;
 

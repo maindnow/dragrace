@@ -26,8 +26,8 @@ export CARCONCEPT=/path/to/CarConcept.glb   # KhronosGroup/glTF-Sample-Assets, f
 
 cd tools/blender
 export PYTHONPATH=$NEON_SCRATCH/py:$PWD
-python3 cars/kumotori.py                       # full build, writes public/assets/cars/kumotori.glb + kumotori_lod.glb
-python3 cars/kumotori.py fast                  # coarse preview, writes only $NEON_SCRATCH/raw/kumotori.glb
+python3 cars/hibana.py                         # full build, writes public/assets/cars/hibana.glb + hibana_lod.glb
+python3 cars/hibana.py fast                    # coarse preview, writes only $NEON_SCRATCH/raw/hibana.glb
 python3 wheels.py
 node validate_cars.mjs                      # or: node validate_cars.mjs kumotori
 python3 render.py $NEON_SCRATCH/raw/kumotori.glb out.png --views f34,r34 --set spoiler=3,wide=1 --rim 4   # needs the bpy module
@@ -43,3 +43,14 @@ python3 render.py $NEON_SCRATCH/raw/kumotori.glb out.png --views f34,r34 --set s
 
 Seat and steering wheel are adapted from "Car Concept" by Eric Chadwick, © Darmstadt Graphics Group GmbH, CC BY 4.0,
 <https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept>. Logos were removed. See `docs/CREDITS.md`.
+
+## Panel kit (`panel/`)
+
+Second way to build a car: feature lines → smooth shells → panels with real gaps. `kumotori` is built with it, the other cars will follow.
+
+```bash
+python3 panel/build.py kumotori raw      # unreduced, writes only $NEON_SCRATCH/raw/kumotori.glb
+python3 panel/build.py kumotori          # full build with occlusion and LOD into public/assets/cars
+```
+
+Steps, file layout, previews, checks and typical mistakes: [`panel/HOWTO.md`](panel/HOWTO.md).

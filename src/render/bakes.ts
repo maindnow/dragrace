@@ -12,12 +12,14 @@ export class LightMap {
     this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.rt.texture.colorSpace = THREE.NoColorSpace;
   }
-  bake(lamps: Lamp[]) {
+  /** two: draw both faces. The map flips z, which turns the quads away from the camera: with one-sided quads the map stays black.
+   *  The race looks were graded with that black map, so only the garage switches it on. */
+  bake(lamps: Lamp[], two = false) {
     const { x0, x1, z0, z1 } = this; const g = new THREE.InstancedBufferGeometry(); const q = new THREE.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position);
     const a = new Float32Array(lamps.length * 4), b = new Float32Array(lamps.length * 4);
     lamps.forEach((l, i) => { a.set([l.x, Math.max(l.y, 0.4), l.z, l.size ?? 0.2], i * 4); b.set([l.color.x * l.power, l.color.y * l.power, l.color.z * l.power, l.down ?? 0], i * 4); });
     g.setAttribute('aA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(b, 4)); g.instanceCount = lamps.length;
-    const m = new THREE.ShaderMaterial({
+    const m = new THREE.ShaderMaterial({ side: two ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: { uX: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z0 - z1)) } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       vertexShader: `attribute vec4 aA,aB; uniform vec4 uX; varying vec2 vQ; varying vec4 vC; varying vec2 vH; void main(){ float r=aA.y*3.4+aA.w*2.+4.; vQ=position.xy*r; vH=aA.yw; vC=aB; vec2 p=vec2(aA.x+vQ.x,aA.z+vQ.y); vec2 u=vec2((p.x-uX.x)*uX.z,(uX.y-p.y)*uX.w); gl_Position=vec4(u*2.-1.,0.,1.); }`,
       fragmentShader: `varying vec2 vQ; varying vec4 vC; varying vec2 vH; void main(){ float h=vH.x; float d2=dot(vQ,vQ)+h*h+vH.y*vH.y; float c=h/sqrt(d2); float s=mix(1.,smoothstep(.22,.75,c),vC.a); float R=h*3.4+vH.y*2.+4.; float e=smoothstep(R*R,R*R*.4,dot(vQ,vQ)); gl_FragColor=vec4(vC.rgb*c*s*e/d2,1.); }`,

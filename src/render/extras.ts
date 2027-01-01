@@ -17,7 +17,7 @@ export class Extras {
   constructor(private r: THREE.WebGLRenderer, private post: Post) { }
   async enter(scene: THREE.Scene, t: Track, q: Preset, cam: THREE.Camera): Promise<void> {
     this.leave(); this.wet = t.wet; const crowd = t.group.children.find((o) => o.name === 'crowd') as THREE.InstancedMesh | undefined; if (crowd) this.walkers = new Walkers(crowd);
-    if (!on('particles')) return; if (q.debris > 0) { this.debris = new Debris(t.id, q.debris); scene.add(this.debris.group); }
+    if (!on('particles')) return; if (q.debris > 0) { this.debris = new Debris(t.id, q.debris, undefined, t.distance); scene.add(this.debris.group); }
     this.aero = new Aero(this.post, q.aero); await Promise.all([this.aero.compile(this.r, cam), this.debris && Promise.race([this.debris.loaded, new Promise((f) => setTimeout(f, 1500))])]);  // behind the loading screen, but never wait long
   }
   reset() { this.debris?.reset(); this.aero?.reset(); this.walkers?.reset(); }

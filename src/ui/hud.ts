@@ -1,15 +1,17 @@
 /** race HUD. Built once per race; update() only writes transforms, classes and changed text. */
-import { QUARTER_MILE, EIGHTH_MILE } from '../core/types';
-import type { CarState, RaceEvent, RacePhase, RaceSnapshot } from '../core/types';
-import { TIRES_WARM } from '../sim';
+import { QUARTER_MILE, EIGHTH_MILE, RACE_DISTANCE } from '../core/types';
+import type { CarState, MissionId, RaceEvent, RaceFormat, RacePhase, RaceSnapshot } from '../core/types';
+import { MISSIONS, TIRES_WARM } from '../sim';
 import { clamp, h, setText } from './dom';
 import { icon } from './icons';
-import { t, type Key } from './i18n';
+import { t, tr, type Key } from './i18n';
 import { RaceInput } from './input';
 import { Tach } from './tach';
 
 export interface HudOptions {
   input: RaceInput;
+  format: RaceFormat;
+  mission?: MissionId;
   redline: number; limiter: number; gears: number; hasNitro: boolean;
   showFps: () => string | null;
   haptic(kind: 'light' | 'medium' | 'heavy' | 'success' | 'error'): void;
@@ -48,6 +50,13 @@ export class Hud {
   private coachText = h('p');
   private coachStep = 0;
   private trackW = 0;
+  private readonly distance: number;
+  private readonly roll: boolean;
+  /** what is different in this race, large and early; a missing warm-up must not look like a mistake */
+  private banner = h('div', { class: 'banner', role: 'status' });
+  private bannerFor = 0;
+  /** handicap: seconds until the own lights turn green while the rival is already driving */
+  private clock = h('div', { class: 'waitbox' }, h('span'), h('b', { class: 'num' }));
   private sized = false;
   private phase: RacePhase = 'burnout';
   private greenAt = 0;
@@ -60,6 +69,8 @@ export class Hud {
 
   constructor(private o: HudOptions) {
     const inp = o.input;
+    this.distance = RACE_DISTANCE[o.format];
+    this.roll = o.format === 'roll';
     this.paddle = h('button', { class: 'paddle wait', 'data-silent': true }, this.flash, this.paddleTxt);
     this.downBtn = h('button', { class: 'downbtn', 'data-silent': true }, icon('down', 18), t('hud.down'));
     this.nitroBtn = h('button', { class: 'nitrobtn', 'data-silent': true, disabled: !o.hasNitro }, icon('nitro', 26), t('hud.nitro'));
@@ -67,7 +78,7 @@ export class Hud {
       this.pedalFill, h('div', { class: 'up' }, icon('up', 26)), h('div', { class: 'lbl' }, t('hud.gas')));
 
     // launch, shift and nitro vibrate through the race events in the shell
-    this.press(this.paddle, () => { if (inp.launched) inp.shiftUp(); else inp.launch(); this.blink(); });
+    this.press(this.paddle, () => { if (inp.launched || this.roll) inp.shiftUp(); else inp.launch(); this.blink(); });
     this.press(this.downBtn, () => { inp.shiftDown(); o.haptic('light'); });
     this.press(this.nitroBtn, () => { inp.nitroTouch = true; }, () => { inp.nitroTouch = false; });
     this.bindPedal();
@@ -85,23 +96,50 @@ export class Hud {
     }
 
     const mk = (m: number, label: string, end = false) => [
-      h('div', { class: end ? 'mk end' : 'mk', style: `left:${(m / QUARTER_MILE) * 100}%` }),
-      h('div', { class: 'mkl', style: `left:${(m / QUARTER_MILE) * 100}%` }, label),
+      h('div', { class: end ? 'mk end' : 'mk', style: `left:${(m / this.distance) * 100}%` }),
+      h('div', { class: 'mkl', style: `left:${(m / this.distance) * 100}%` }, label),
     ];
-    this.track.append(h('div', { class: 'mk', style: 'left:0' }), ...mk(EIGHTH_MILE, '201 m'), ...mk(QUARTER_MILE, '402 m', true), this.me);
+    this.track.append(h('div', { class: 'mk', style: 'left:0' }), ...[EIGHTH_MILE, QUARTER_MILE, 1000].filter(m => m <= this.distance + 0.01).flatMap(m => mk(m, `${Math.floor(m)} m`, m > this.distance - 0.01)), this.me);
 
     const pause = h('button', { class: 'btn icon pausebtn', 'aria-label': t('hud.pause'), onclick: () => o.onPause() }, icon('pause', 22));
     this.el = h('div', { class: 'hud' }, this.shade,
-      h('div', { class: 'progress' }, this.track), this.gap, this.tree, this.callout,
+      h('div', { class: 'progress' }, this.track), this.gap, this.tree, this.callout, this.banner, this.clock,
+      o.mission ? h('div', { class: 'task' }, icon('star', 14), tr(MISSIONS[o.mission].name)) : null,
       this.tach.el, h('div', { class: 'hint' }, this.hintP),
       this.pedal, this.nitroBtn, this.downBtn, this.paddle, pause, this.fps);
 
+    if (this.roll) this.el.classList.add('roll');
+    this.announce();
     if (o.tutorial) {
       this.coach = h('div', { class: 'coachbox' }, h('div', { class: 'cap' }, t('tut.title')), this.coachText,
         h('button', { class: 'btn sm', onclick: () => { this.coach?.remove(); this.coach = null; this.el.classList.remove('tutoring'); this.highlight(null); o.onTutorialSkip(); } }, t('tut.skip')));
       this.el.append(this.coach);
       this.el.classList.add('tutoring');
     }
+  }
+
+  /** which kind of race this is, for everything but the classic run */
+  private announce(): void {
+    const f = this.o.format;
+    this.bannerFor = f === 'quarter' || f === 'handicap' ? 0 : this.roll ? 4.2 : 3.2;
+    if (this.bannerFor) this.banner.replaceChildren(h('b', { class: 'num' }, t(`fmt.${f}` as Key)), h('span', null, t(`hud.${f}.sub` as Key)));
+    this.banner.classList.toggle('on', this.bannerFor > 0);
+  }
+
+  /** both head start messages need the snapshot, so the handicap banner waits for the first one */
+  private handicap(wait: [number, number]): void {
+    const lead = wait[1] - wait[0];
+    if (!this.banner.childElementCount && Math.abs(lead) > 0.005) {
+      this.banner.replaceChildren(h('b', { class: 'num' }, t('fmt.handicap')), h('span', null, t(lead > 0 ? 'vs.ahead' : 'vs.behind', { s: Math.abs(lead).toFixed(2) })));
+      this.bannerFor = 3.2;
+      this.banner.classList.add('on');
+    }
+    // the numbers count only once the first car is away
+    const mine = wait[1] <= 0 && wait[0] > 0, theirs = wait[0] <= 0 && wait[1] > 0;
+    if (mine !== this.clock.classList.contains('on')) this.clock.classList.toggle('on', mine);
+    if (mine) { setText(this.clock.children[0] as HTMLElement, t('hud.waiting')); setText(this.clock.children[1] as HTMLElement, wait[0].toFixed(1)); }
+    if (theirs !== this.clock.classList.contains('them')) this.clock.classList.toggle('them', theirs);
+    if (theirs) { setText(this.clock.children[0] as HTMLElement, t('hud.waits')); setText(this.clock.children[1] as HTMLElement, wait[1].toFixed(1)); }
   }
 
   private press(el: HTMLElement, down: () => void, up?: () => void): void {
@@ -174,6 +212,8 @@ export class Hud {
     for (const lane of this.lamps) for (const l of lane) l.classList.remove('on');
     for (const [k, light] of LIGHTS.entries()) if (light === 'green') for (const lane of this.lamps) lane[k].className = lane === this.lamps[1] ? 'g l1' : 'g';
     this.greenAt = 0;
+    this.banner.replaceChildren();
+    this.announce();
     this.el.classList.remove('over', 'foul');
     this.shade.getAnimations().forEach(a => a.cancel());
     this.shade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out' });
@@ -183,18 +223,24 @@ export class Hud {
     if (!this.sized) this.measure();
     const s = snap.cars[0], r = snap.cars[1];
     this.time += dt;
-    this.phase = snap.phase;
+    // the own lights count: in a handicap race the other car may already be on its way
+    const waiting = snap.phase === 'race' && !s.launched && (snap.wait?.[0] ?? 0) > 0;
+    this.phase = waiting ? 'countdown' : snap.phase;
+    // the tree is about to light up behind the banner
+    if (this.roll && snap.phase === 'countdown') this.bannerFor = Math.min(this.bannerFor, 0.01);
+    if (this.bannerFor > 0 && ((this.bannerFor -= dt) <= 0 || s.launched)) { this.bannerFor = 0; this.banner.classList.remove('on'); }
+    if (snap.wait && this.o.format === 'handicap') this.handicap(snap.wait);
     this.o.input.launched = s.launched;
     this.tach.draw(s, this.o.gears);
 
-    this.me.style.transform = `translate3d(${clamp(s.distance / QUARTER_MILE) * this.trackW}px,0,0)`;
+    this.me.style.transform = `translate3d(${clamp(s.distance / this.distance) * this.trackW}px,0,0)`;
     if (r) {
       if (!this.rv) {
         this.rv = h('div', { class: 'car rv' }, h('i'));
         this.track.append(this.rv);
         this.tree.classList.remove('solo');
       }
-      this.rv.style.transform = `translate3d(${clamp(r.distance / QUARTER_MILE) * this.trackW}px,0,0)`;
+      this.rv.style.transform = `translate3d(${clamp(r.distance / this.distance) * this.trackW}px,0,0)`;
       const d = Math.round(s.distance - r.distance);
       const show = snap.phase === 'race' || snap.phase === 'finish';
       setText(this.gap, show && d !== 0 ? `${d > 0 ? '+' : '−'}${t('hud.gap', { m: Math.abs(d) })}` : '');
@@ -209,10 +255,10 @@ export class Hud {
       this.pedal.setAttribute('aria-valuenow', String(Math.round(th * 100)));
     }
 
-    this.updatePaddle(s, snap.phase);
-    this.updateHint(s, snap);
+    this.updatePaddle(s, this.phase);
+    this.updateHint(s, this.phase, waiting);
     // the tree only matters for the countdown; it lingers just long enough to show green or red
-    const off = snap.phase !== 'countdown' && !(this.greenAt > 0 && this.time - this.greenAt < 1.2);
+    const off = this.phase !== 'countdown' && !(this.greenAt > 0 && this.time - this.greenAt < 1.2);
     if (off !== this.tree.classList.contains('off')) this.tree.classList.toggle('off', off);
     if (this.coach) this.updateCoach(s);
 
@@ -225,7 +271,10 @@ export class Hud {
   private updatePaddle(s: CarState, phase: RacePhase): void {
     const z = s.zone;
     let label: Key, cls: string;
-    if (!s.launched) {
+    if (!s.launched && this.roll) {
+      label = 'hud.up';
+      cls = z && s.rpm > z.goodHi ? 'paddle hot' : 'paddle';
+    } else if (!s.launched) {
       // the launch button also ends the burnout and, without auto staging, rolls to the line
       label = phase === 'burnout' ? (s.tireTemp >= TIRES_WARM ? 'hud.ready' : 'hud.warm') : phase === 'stage' ? 'hud.roll' : 'hud.launch';
       cls = phase === 'race' ? 'paddle hot' : phase === 'countdown' ? 'paddle ready'
@@ -245,18 +294,28 @@ export class Hud {
     }
   }
 
-  private updateHint(s: CarState, snap: RaceSnapshot): void {
+  /** rolling start: first the gear, then the gas */
+  private rollHint(s: CarState, phase: RacePhase): Key {
+    const z = s.zone, low = !!z && s.rpm < z.goodLo;
+    this.downBtn.classList.toggle('hot', low && phase !== 'race');
+    if (phase === 'race') return 'hint.rollGo';
+    if (this.o.input.throttle > 0.1) return 'hint.rollLift';
+    return low ? 'hint.rollDown' : z && s.rpm > z.goodHi ? 'hint.rollUp' : 'hint.rollReady';
+  }
+
+  private updateHint(s: CarState, phase: RacePhase, waiting: boolean): void {
     let k: Key | null = null;
     let urgent = false;
     const z = s.zone;
-    switch (snap.phase) {
+    if (this.roll && s.launched) this.downBtn.classList.remove('hot');
+    if (this.roll && !s.launched && phase !== 'finish') { k = this.rollHint(s, phase); urgent = phase === 'race'; } else switch (phase) {
       case 'burnout': k = s.tireTemp > 0.9 ? 'hint.burnoutHot' : s.tireTemp >= TIRES_WARM ? 'hint.burnoutOk' : 'hint.burnout'; break;
       case 'stage': k = this.o.autoStage ? 'hint.stage' : 'hint.stageManual'; break;
       case 'countdown':
         if (this.o.input.throttle < 0.03) k = 'hint.countdown';
         else if (z && s.rpm < z.goodLo) k = 'hint.more';
         else if (z && s.rpm > z.goodHi) k = 'hint.less';
-        else k = 'hint.hold';
+        else k = waiting ? 'hint.wait' : 'hint.hold';
         break;
       case 'race':
         if (!s.launched) { k = 'hint.go'; urgent = true; }
@@ -316,7 +375,7 @@ export class Hud {
         if (e.light === 'red') { const g = l[5]; g.className = 'r on'; return; }
         l[LIGHTS.indexOf(e.light)]?.classList.add('on');
       });
-      if (e.light === 'green') { this.greenAt = this.time || 0.001; this.o.haptic('medium'); }
+      if (e.light === 'green' && e.lane !== 1) { this.greenAt = this.time || 0.001; this.o.haptic('medium'); }
       return;
     }
     if (e.t === 'phase') { this.phase = e.phase; return; }
@@ -328,11 +387,13 @@ export class Hud {
       }
       return;
     }
+    if (e.t === 'launch' && e.lane === 1 && e.grade === 'foul') { this.say(t('g.foul'), t('hud.theirFoul'), 'good'); return; }
     if (!('lane' in e) || e.lane !== 0) return;
     if (e.t === 'launch') {
       const cls = e.grade === 'perfect' ? 'perfect' : e.grade === 'good' ? 'good' : e.grade === 'foul' ? 'bad' : 'warn';
       if (e.grade === 'foul') this.el.classList.add('foul');
-      this.say(t(`g.${e.grade}` as Key), e.grade === 'foul' ? t('g.foulAgain') : t('hud.react', { s: e.reaction.toFixed(3) }), cls);
+      const what = this.roll && e.grade === 'bog' ? 'gearHigh' : this.roll && e.grade === 'spin' ? 'gearLow' : e.grade;
+      this.say(t(`g.${what}` as Key), e.grade === 'foul' ? t('g.foulAgain') : t('hud.react', { s: e.reaction.toFixed(3) }), cls);
       this.greenAt ||= this.time || 0.001;
     } else if (e.t === 'shift') {
       const cls = e.grade === 'perfect' ? 'perfect' : e.grade === 'good' ? 'good' : e.grade === 'limiter' ? 'bad' : 'warn';

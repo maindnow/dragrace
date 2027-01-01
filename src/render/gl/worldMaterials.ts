@@ -160,7 +160,7 @@ void main(){
   vec3 Nt=normalize(N+(T*nt.x+vec3(0.,nt.y,0.))*1.7*exp(-dist*.02));
   // lamps: light comes from below above the lamp height and from above below it
   float dirl=SAT(1.+(dot(Nt,vec3(0.,1.,0.)))*clamp((6.5-vP.y)*.35,-1.,1.)*1.6);
-  vec3 E=(lampIrr(vP,N)*dirl*1.15+vBk.y*uWarm+headlights(vP,Nt))*.3183+envDiffuse(Nt)+carGlow(vP,N)*.3183;
+  vec3 E=(lampIrr(vP,N)*dirl*1.15+vBk.y*uWarm*uDay.x+headlights(vP,Nt))*.3183+envDiffuse(Nt)*(1.+4.*uDay.w)+carGlow(vP,N)*.3183;
   float fao=vBk.x;
   #ifdef OFF_AO
     fao=1.;
@@ -169,7 +169,9 @@ void main(){
   // glass
   vec3 R=reflect(-V,Nw); float nv=max(dot(Nw,V),.02); float F=.05+.95*pw5(1.-nv); 
   #if KIND==4
-    F=max(F,.22);
+    F=max(F,.22+2.2*uDay.w);   // curtain walls mirror the morning sky
+  #else
+    F=max(F,uDay.w);
   #endif
   vec3 rf=textureLod(uEnv,rotY(vec3(R.x,R.y+.06,R.z)),1.2).rgb*uEnvP.y; rf+=lampE(vP.xz+R.xz*9.)*.05*smoothstep(-.4,.3,-R.y+.2);
   c+=win*(inside*(1.-F)+rf*F);
@@ -245,7 +247,7 @@ void main(){
     microWear(vP,N,metal,col,rough);
   #endif
   float up=smoothstep(.3,.8,N.y); if(uWet>.01&&up>0.) N=normalize(mix(N,gl_FrontFacing?normalize(vN):-normalize(vN),wetSurface(col,rough,.75*(1.-metal)*smoothstep(.2,.55,rough),uWet*up,0.)));
-  vec3 E=(lamp*ao+vBk.y*uWarm+headlights(vP,N)+uKeyCol*SAT(dot(N,uKeyDir))*sh)*.3183+envDiffuse(N)*ao+carGlow(vP,N)*.3183;
+  vec3 E=(lamp*ao+vBk.y*uWarm*uDay.x+headlights(vP,N)+uKeyCol*SAT(dot(N,uKeyDir))*sh)*.3183+envDiffuse(N)*(1.+3.*uDay.w)*ao+carGlow(vP,N)*.3183;
   // wrap + back-light transmission for leaves, cloth, skin
   #ifndef OFF_SSS
   if(uSss>0.) E+=uSss*vec3(1.35,1.1,.6)*(lampIrr(vP+N*.4,-N)*.95*ao+envDiffuse(-N)*.8+headlights(vP,-N)*.3183);
@@ -281,7 +283,7 @@ export function adoptMaterial(m: THREE.Material, g: THREE.BufferGeometry): THREE
 
 /* ───────── emitters, window atlases, signs ───────── */
 export function emitterMaterial(color: THREE.Vector3, attrs: Record<string, number>) {
-  return mat({ name: 'emitter', vs: STD_VS, fs: `${FS} varying vec2 vU; varying vec4 vC; varying vec2 vBk; uniform vec3 uE; void main(){ float f=abs(dot(normalize(vN),viewDir(vP))); gl_FragColor=vec4(applyFog(uE*vC.rgb*(.45+.55*f),vP),1.); }`, defines: attrs, u: { uE: { value: color } }, side: THREE.DoubleSide });
+  return mat({ name: 'emitter', vs: STD_VS, fs: `${FS} varying vec2 vU; varying vec4 vC; varying vec2 vBk; uniform vec3 uE; void main(){ float f=abs(dot(normalize(vN),viewDir(vP))); gl_FragColor=vec4(applyFog(uE*vC.rgb*(.45+.55*f)*uDay.z,vP),1.); }`, defines: attrs, u: { uE: { value: color } }, side: THREE.DoubleSide });
 }
 export function windowAtlasMaterial(col: THREE.Texture | null, emi: THREE.Texture | null, tile: [number, number], gain: number, attrs: Record<string, number>) {
   return mat({ name: 'winAtlas', vs: STD_VS, defines: attrs, u: { uCol: val(col), uEmi: val(emi), uTile: { value: new THREE.Vector2(...tile) }, uGain: { value: gain } },
@@ -293,13 +295,18 @@ export function signMaterial(t: THREE.Texture, gain: number, flicker = 0) {
 }
 
 /* ───────── sky ───────── */
-export function skyMaterial(o: { tex: THREE.Texture | null; gain: number; horizon: THREE.Vector3; zenith: THREE.Vector3; tint: THREE.Vector3; yaw: number; hdrOnlyTop: number; win: number; lut: THREE.Texture | null; noise: THREE.Texture; moon: THREE.Vector3; moonCol: THREE.Vector3 }) {
+export function skyMaterial(o: { tex: THREE.Texture | null; gain: number; horizon: THREE.Vector3; zenith: THREE.Vector3; tint: THREE.Vector3; yaw: number; hdrOnlyTop: number; win: number; lut: THREE.Texture | null; noise: THREE.Texture; moon: THREE.Vector3; moonCol: THREE.Vector3; foggy?: boolean }) {
   return mat({
-    name: 'sky', side: THREE.BackSide, depthWrite: false, defines: o.lut ? { LUT: 1 } : {}, vs: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`,
+    name: 'sky', side: THREE.BackSide, depthWrite: false, defines: { ...(o.lut ? { LUT: 1 } : {}), ...(o.foggy ? { FOGGY: 1 } : {}) }, vs: `varying vec3 vD; ${o.foggy ? 'varying vec3 vP; varying vec3 vN; ' : ''}void main(){ vD=position; ${o.foggy ? 'vP=vN=position; ' : ''} vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`,
     u: { uT: { value: o.tex ?? BLACK }, uGain: { value: o.gain }, uHor: { value: o.horizon }, uZen: { value: o.zenith }, uYaw: { value: o.yaw }, uTint: { value: o.tint }, uTop: { value: o.hdrOnlyTop }, uWin: { value: o.win }, uHasT: { value: o.tex ? 1 : 0 }, uSky: { value: o.lut }, uNoise: { value: o.noise }, uMoon: { value: o.moon }, uMoonC: { value: o.moonCol } },
-    fs: `varying vec3 vD; uniform sampler2D uT, uNoise; uniform float uGain,uYaw,uTop,uHasT,uTime,uWin; uniform vec3 uHor,uZen,uTint,uFogC,uMoon,uMoonC; uniform vec4 uOrtho;
+    fs: `varying vec3 vD; uniform sampler2D uT, uNoise; uniform float uGain,uYaw,uTop,uHasT,uWin; uniform vec3 uHor,uZen,uTint,uMoon,uMoonC;
+    ${o.foggy ? FS : 'uniform float uTime; uniform vec3 uFogC; uniform vec4 uOrtho;'}
     ${SKY_GLSL}
     void main(){ if(uOrtho.w>.5) discard; vec3 d=normalize(vD); float h=max(d.y,0.);
+      #ifdef FOGGY
+        // the same air as in front of the houses, seen to the end: a house that is gone leaves no outline
+        float fo=1.-exp(-uFog.x*exp(-cameraPosition.y*uFog.y)/max(uFog.y*d.y,1e-4)); gl_FragColor=vec4(mix(uZen,fogColor(d,1e4),d.y<=0.?1.:fo)+fogGlow(d,1e4),1.); return;
+      #endif
       #ifdef LUT
         vec3 c=skyL(d), hz=c;                       // Rayleigh + Mie + ozone; the clouds take the light of the sky behind them
       #else
@@ -353,7 +360,8 @@ export function crowdMaterial() {
 #endif
 varying vec4 vS; varying float vId; void main(){ vec3 N=normalize(vN),V=viewDir(vP); float nv=max(dot(N,V),0.);
       if(vId>4.5){ if(vS.z<.58) discard; gl_FragColor=vec4(applyFog(vec3(.75,.88,1.)*4.,vP),1.); return; }
-      vec3 cl=vId>3.5?vec3(.16,.09,.06):mix(vec3(.018,.020,.028),h31(vS.x*77.)*vec3(.16,.12,.14),step(.45,vS.y))*(vId>2.5?vec3(.55,.62,.8):vec3(1.)); vec3 l=lampIrr(vP,N), lb=lampIrr(vP-N*.6,-N);
+      vec3 cl=vId>3.5?vec3(.16,.09,.06):mix(vec3(.018,.020,.028),h31(vS.x*77.)*vec3(.16,.12,.14),step(.45,vS.y))*(vId>2.5?vec3(.55,.62,.8):vec3(1.)); if(uDay.y>.5) cl=mix(vec3(lum(cl)),cl,vId>3.5?1.:.45)*.7;   // by daylight the clothes would look like sweets
+       vec3 l=lampIrr(vP,N), lb=lampIrr(vP-N*.6,-N);
       float rim=pow(1.-nv,3.); vec3 c=cl*(l*.3183+envDiffuse(N)+headlights(vP,N)*.3183+carGlow(vP,N)*.3183)+(vId>3.5?vec3(.25,.07,.03):vec3(.05))*lb*.10*(1.-nv)*SSS; c+=rim*(lampE(vP.xz-V.xz*1.5)*.11+envDiffuse(-V)*.5)*(.4+.6*SAT(N.y+.6)); gl_FragColor=vec4(applyFog(c,vP),1.); }`,
   });
 }

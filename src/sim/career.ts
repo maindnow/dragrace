@@ -3,11 +3,12 @@
  * plus quick races, the daily race and time trials. All people and crews are fictional.
  */
 import { CAR_IDS, UPGRADE_IDS } from '../core/types';
-import type { CarId, CarVisual, Lang, OwnedCar, Profile, RaceSetup, Rival, TrackId, UpgradeId, Upgrades } from '../core/types';
+import type { CarId, CarVisual, HabitId, Lang, OwnedCar, Profile, RaceFormat, RaceSetup, Rival, TrackId, UpgradeId, Upgrades, Weather } from '../core/types';
 import { CAR_SPECS } from './cars';
-import { applyUpgrades, autoTune, carPerf, defaultTune, makeOwnedCar, noUpgrades, wetEt } from './tuning';
+import { applyUpgrades, autoTune, carPerf, defaultTune, formatEt, makeOwnedCar, noUpgrades } from './tuning';
 import { defaultVisual } from './styling';
 import { dayNumber } from './profile';
+import { isWet, openFormats, pickFormat, pickTrack, pickWeather, unlocked } from './formats';
 import { clamp, hashString, makeRng } from './rng';
 
 type L = Record<Lang, string>;
@@ -25,6 +26,9 @@ export const DISTRICTS: District[] = [
   { n: 5, name: { de: 'Lausanne – Flon', en: 'Lausanne – Flon' }, track: 'lausanne', canton: 'VD', crew: 'Flon Syndicate',
     info: { de: 'Das Finale. Die Besten aus beiden Welten.', en: 'The final. The best of both worlds.' } },
 ];
+
+/** tracks may exist without a district of the career; races there are driven by a crew from anywhere */
+export const districtOf = (track: TrackId, seed = 0): number => (DISTRICTS.find(d => d.track === track)?.n ?? 1 + (seed % DISTRICTS.length));
 
 const PRIORITY: UpgradeId[] = ['tires', 'engine', 'weight', 'turbo', 'gearbox', 'intake', 'exhaust', 'ecu', 'suspension', 'nitro'];
 /** distributes 0..50 upgrade stages evenly, most important first */
@@ -61,6 +65,7 @@ function styled(carId: CarId, look: Look, district: number, n: number): Partial<
 /**
  * Strength goes up and down on purpose: slow cars with sharp drivers, quick cars with sloppy ones.
  * Every race can be won with a better car or with more tuning.
+ * In a handicap race no car helps, only driving, so those two rivals have to be beatable by anyone.
  * [name, car, upgrade points, skill, color, look, taunt de, taunt en, defeat de, defeat en] */
 type Row = [string, CarId, number, number, string, Look, string, string, string, string];
 const ROWS: Row[][] = [
@@ -74,7 +79,7 @@ const ROWS: Row[][] = [
   [
     ['Timo «Hafen» Wirz', 'duskrider', 0, 0.3, '#2455ff', { paint: '#1248c4' }, 'Hier riecht es nach Diesel und Niederlage.', 'It smells of diesel and defeat here.', 'Heute war es meine.', 'Today it was mine.'],
     ['Selin «Sirene» Aydin', 'kagero', 18, 0.4, '#ff1fa8', { paint: '#e0128a', vinyl: 'splash', neon: '#ff1fa8' }, 'Hör gut hin. Das sind zwei Rotoren.', 'Listen closely. Those are two rotors.', 'Du warst lauter.', 'You were louder.'],
-    ['Dominik «Donner» Graf', 'stormjaw', 20, 0.75, '#ffae00', { paint: '#0b0c10', finish: 'gloss', vinyl: 'flames' }, 'Flammen sind kein Deko. Sie sind ein Versprechen.', 'Flames are not decoration. They are a promise.', 'Versprochen ist gebrochen.', 'Promise broken.'],
+    ['Dominik «Donner» Graf', 'stormjaw', 20, 0.2, '#ffae00', { paint: '#0b0c10', finish: 'gloss', vinyl: 'flames' }, 'Flammen sind keine Deko. Sie sind ein Versprechen.', 'Flames are not decoration. They are a promise.', 'Versprochen ist gebrochen.', 'Promise broken.'],
     ['Mara «Kran» Stucki', 'yamori', 11, 0.4, '#e8f4ff', { paint: '#f2f4f5', vinyl: 'checker' }, 'Vier Räder, null Ausreden.', 'Four wheels, zero excuses.', 'Gut. Eine Ausrede habe ich doch.', 'Fine. I do have one excuse.'],
     ['Captain Rolf', 'duskrider', 13, 0.5, '#ff2030', { paint: '#6d0a18', finish: 'candy', vinyl: 'stripes', neon: '#ff2030' }, 'Im Hafen legt nur an, wer Hubraum hat.', 'Only displacement docks in this harbour.', 'Leinen los. Bern wartet.', 'Cast off. Bern is waiting.'],
   ],
@@ -86,7 +91,7 @@ const ROWS: Row[][] = [
     ['Professor Turbo', 'kumotori', 12, 0.55, '#00e5ff', { paint: '#1248c4', finish: 'candy', vinyl: 'circuit', neon: '#00e5ff' }, 'Heute Lektion eins: Allrad schlägt Ego.', 'Lesson one today: all-wheel drive beats ego.', 'Ich muss mein Skript überarbeiten.', 'I need to rewrite my notes.'],
   ],
   [
-    ['Chloé «Chrome» Favre', 'duskrider', 27, 0.6, '#e8f4ff', { paint: '#b9c0c7', finish: 'chrome' }, 'Schau dich ruhig in meinem Lack an.', 'Go ahead, look at yourself in my paint.', 'Ein Kratzer. In meiner Ehre.', 'A scratch. On my pride.'],
+    ['Chloé «Chrome» Favre', 'duskrider', 27, 0.12, '#e8f4ff', { paint: '#b9c0c7', finish: 'chrome' }, 'Schau dich ruhig in meinem Lack an.', 'Go ahead, look at yourself in my paint.', 'Ein Kratzer. In meiner Ehre.', 'A scratch. On my pride.'],
     ['Yannick «Lac» Rochat', 'akatombo', 30, 0.5, '#2455ff', { paint: '#0d1b4c', vinyl: 'splash', neon: '#2455ff' }, 'Ich fahre nur bei Sonnenuntergang. Und gewinne immer.', 'I only race at sunset. And always win.', 'Die Sonne ist untergegangen.', 'The sun has set.'],
     ['Amir «Kompressor» Haddad', 'gravelhorn', 29, 0.8, '#ff6a13', { paint: '#ff6a13', finish: 'candy', vinyl: 'flames' }, 'Sieben Liter. Frag nicht nach dem Verbrauch.', 'Seven litres. Do not ask about fuel economy.', 'Tank leer, Stolz auch.', 'Tank empty, pride too.'],
     ['Inès «Volt» Martin', 'kumotori', 21, 0.6, '#39ff14', { paint: '#15161a', finish: 'matte', vinyl: 'tribal', neon: '#39ff14' }, 'Du siehst mich nur beim Start.', 'You will only see me at the start.', 'Und am Ziel sah ich dich.', 'And at the finish I saw you.'],
@@ -101,10 +106,23 @@ const ROWS: Row[][] = [
   ],
 ];
 
-export interface CareerRace { id: string; district: number; index: number; track: TrackId; wet: boolean; purse: number; boss: boolean; rival: Rival }
+export interface CareerRace { id: string; district: number; index: number; track: TrackId; wet: boolean; weather: Weather; format: RaceFormat; purse: number; boss: boolean; rival: Rival }
 
 /** 8 of 25 races run in the rain, every city has at least one; bosses and the final stay dry */
 const WET = new Set(['d1r4', 'd2r2', 'd2r4', 'd3r2', 'd3r4', 'd4r2', 'd4r4', 'd5r3']);
+const DULL: Record<string, Weather> = { d1r3: 'dawn', d2r3: 'fog', d3r1: 'dawn', d3r3: 'fog', d4r3: 'fog', d5r1: 'dawn', d5r4: 'fog' };
+/** 8 of 25 races are driven differently, at most two per city; bosses keep the classic 402 m */
+const SPECIAL: Record<string, RaceFormat> = {
+  d1r3: 'sprint', d2r1: 'roll', d2r3: 'handicap', d3r1: 'kilometre', d4r1: 'handicap', d4r3: 'kilometre', d5r1: 'sprint', d5r2: 'roll',
+};
+/** every rival has one habit, it fits what they say */
+const HABIT: Record<string, HabitId> = {
+  d1r1: 'nervy', d1r2: 'slowpoke', d1r3: 'saver', d1r4: 'rainshy', d1r5: 'hothead',
+  d2r1: 'slowpoke', d2r2: 'rainshy', d2r3: 'hothead', d2r4: 'nervy', d2r5: 'saver',
+  d3r1: 'hothead', d3r2: 'slowpoke', d3r3: 'jumpy', d3r4: 'rainshy', d3r5: 'saver',
+  d4r1: 'nervy', d4r2: 'rainshy', d4r3: 'hothead', d4r4: 'jumpy', d4r5: 'saver',
+  d5r1: 'jumpy', d5r2: 'saver', d5r3: 'hothead', d5r4: 'jumpy', d5r5: 'nervy',
+};
 const DISTRICT_PURSE = [1500, 3000, 6000, 10500, 18000];
 
 export const CAREER: CareerRace[] = ROWS.flatMap((rows, d) => rows.map((row, i): CareerRace => {
@@ -112,12 +130,12 @@ export const CAREER: CareerRace[] = ROWS.flatMap((rows, d) => rows.map((row, i):
   const district = d + 1, index = i + 1, boss = i === 4;
   const id = `d${district}r${index}`;
   return {
-    id, district, index, track: DISTRICTS[d].track, wet: WET.has(id), boss,
+    id, district, index, track: DISTRICTS[d].track, wet: WET.has(id), weather: WET.has(id) ? 'rain' : DULL[id] ?? 'clear', format: SPECIAL[id] ?? 'quarter', boss,
     purse: Math.round((DISTRICT_PURSE[d] * (1 + 0.12 * i) * (boss ? 2 : 1)) / 100) * 100,
     rival: {
       id: `rival-${id}`, name, crew: DISTRICTS[d].crew, boss, skill, color,
       car: rivalCar(carId, points, styled(carId, look, district, index)),
-      taunt: { de: tde, en: ten }, defeat: { de: dde, en: den },
+      taunt: { de: tde, en: ten }, defeat: { de: dde, en: den }, who: id, habit: HABIT[id],
     },
   };
 }));
@@ -125,7 +143,7 @@ export const CAREER: CareerRace[] = ROWS.flatMap((rows, d) => rows.map((row, i):
 /** pink slips are only offered against district bosses */
 export function careerSetup(id: string, opts: { pinkSlip?: boolean } = {}, races = CAREER): RaceSetup {
   const r = races.find(x => x.id === id) ?? races[0];
-  return { mode: 'career', track: r.track, wet: r.wet, rival: r.rival, purse: r.purse, bet: 0, pinkSlip: !!opts.pinkSlip && r.boss, stageId: r.id };
+  return { mode: 'career', track: r.track, wet: r.wet, weather: r.weather, format: r.format, rival: r.rival, purse: r.purse, bet: 0, pinkSlip: !!opts.pinkSlip && r.boss, stageId: r.id };
 }
 
 /* ── quick race, daily, time trial ── */
@@ -139,6 +157,25 @@ const DIFFICULTY: Record<Difficulty, { offset: number; skill: number; pay: numbe
 
 /** purse of a medium quick race for a car with this performance rating */
 export const quickPurse = (rating: number): number => Math.round((600 * Math.pow(2, (clamp(rating, 100, 999) - 250) / 135)) / 50) * 50;
+
+/**
+ * What a format changes against the classic run. `gap`: how far a time gap of 402 m shrinks or grows over this distance,
+ * `skill`: factor and offset for the rival's skill, `pay`: purse. Measured so that the same player wins equally often everywhere (tests/sim/formats.test.ts).
+ */
+export const FORMAT_RULE: Record<RaceFormat, { gap: number; skill: [number, number]; pay: number }> = {
+  quarter: { gap: 1, skill: [1, 0], pay: 1 }, sprint: { gap: 0.8, skill: [1, 0], pay: 0.9 }, roll: { gap: 0.62, skill: [1, 0.06], pay: 1 },
+  handicap: { gap: 0, skill: [1.6, -0.5], pay: 1.1 }, kilometre: { gap: 1.25, skill: [1, 0], pay: 1.15 },
+};
+/**
+ * The time a rival should be good for over this format. `own` is the player's ideal time, `offset` the gap wanted over 402 m.
+ * The head start of a handicap race swallows every gap, so there the cars may differ a lot, in both directions.
+ */
+export function rivalTarget(own: number, offset: number, format: RaceFormat, u: number): number {
+  if (format !== 'handicap') return own + offset * FORMAT_RULE[format].gap;
+  const d = 0.5 + Math.abs(u - 0.5) * 2;
+  return own + (u < 0.5 ? -d * 0.8 : d);
+}
+export const formatSkill = (skill: number, format: RaceFormat): number => clamp(skill * FORMAT_RULE[format].skill[0] + FORMAT_RULE[format].skill[1], 0, 1);
 
 const NAMES = ['Ali', 'Bea', 'Cem', 'Dana', 'Elio', 'Flurin', 'Gina', 'Hannes', 'Ilir', 'Jana', 'Kim', 'Lorin', 'Mila', 'Noé', 'Oli', 'Pia', 'Quirin', 'Rahel', 'Sami', 'Tessa'];
 const ALIAS = ['Turbo', 'Blitz', 'Kobra', 'Nebel', 'Komet', 'Pfeil', 'Funke', 'Orkan', 'Ghost', 'Neon', 'Viper', 'Rakete'];
@@ -159,45 +196,65 @@ function quickCar(carId: CarId, level: number, visual: Partial<CarVisual>): Owne
 /** strongest race build a rival may turn up with, as a power factor */
 const MAX_WORKS = 2.2;
 /** only these are fast enough to be worth a proper set-up */
-const TOP_CARS: CarId[] = ['kumotori', 'vexhammer', 'amagumo'];
+const TOP_CARS: CarId[] = ['yoarashi', 'kumotori', 'nightrasp', 'vexhammer', 'tetsuarashi', 'amagumo'];
+const TOP_TIME: Record<RaceFormat, number> = { quarter: 9.5, handicap: 9.5, sprint: 6.6, roll: 7.7, kilometre: 16.6 };
+
+/** builds one model to a time: how close it gets, and the car. `builds` allows one-off race builds beyond 50 upgrade stages */
+function builder(targetEt: number, format: RaceFormat, wet: boolean, builds: boolean) {
+  const time = (c: OwnedCar) => formatEt(c, format, wet);
+  const et = (id: CarId, level: number) => time(quickCar(id, level, {}));
+  const race = (id: CarId, works: number) => { const c = quickCar(id, 50, {}); return time(works > 1 ? { ...c, works } : c); };
+  const top = (id: CarId) => (TOP_CARS.includes(id) && targetEt < TOP_TIME[format] ? 51 : 50);
+  return {
+    /** how far the wanted time lies outside the range this car can be built to */
+    miss: (id: CarId) => Math.max(0, (builds ? race(id, MAX_WORKS) : et(id, top(id))) - targetEt, targetEt - et(id, -1)),
+    /** higher levels are quicker: narrow the range down around the wanted time */
+    build(carId: CarId): { level: number; works: number } {
+      let level: number, works = 1;
+      if (builds && targetEt < et(carId, 50)) {
+        let lo = 1, hi = MAX_WORKS;
+        for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; if (race(carId, mid) > targetEt) lo = mid; else hi = mid; }
+        level = 50; works = Math.round(hi * 100) / 100;
+      } else if (targetEt >= et(carId, 0)) {
+        let lo = -1, hi = 0;
+        for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; if (et(carId, mid) > targetEt) lo = mid; else hi = mid; }
+        level = (lo + hi) / 2;
+      } else if (targetEt <= et(carId, 50)) level = Math.abs(et(carId, top(carId)) - targetEt) < et(carId, 50) - targetEt ? top(carId) : 50;
+      else {
+        let lo = 0, hi = 50;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (et(carId, mid) > targetEt) lo = mid; else hi = mid; }
+        level = Math.abs(et(carId, lo) - targetEt) < Math.abs(et(carId, hi) - targetEt) ? lo : hi;
+      }
+      return { level, works };
+    },
+  };
+}
+
+/** the car of a named rival, same model and looks, brought to a wanted time; null if the model cannot do it */
+export function rebuildCar(car: OwnedCar, targetEt: number, format: RaceFormat, wet: boolean): OwnedCar | null {
+  const b = builder(targetEt, format, wet, true);
+  if (b.miss(car.carId) > 0.05) return null;
+  const { level, works } = b.build(car.carId), built = quickCar(car.carId, level, car.visual);
+  return works > 1 ? { ...built, works } : built;
+}
 
 /**
- * a rival whose car is as close as possible to the wanted quarter-mile time.
+ * a rival whose car is as close as possible to the wanted time over this format (402 m unless given).
  * `wet`: that time is meant for a wet road. `builds`: slower models may come as one-off race builds,
  * so that a fully tuned player still meets the whole field. `taken` cars are avoided, so that offers side by side are different cars.
  */
-export function generateRival(rng: () => number, targetEt: number, skill: number, playerCar: CarId, district: number, opts: { taken?: CarId[]; wet?: boolean; builds?: boolean } = {}): Rival {
-  const { taken = [], wet = false, builds = false } = opts;
-  const time = (c: OwnedCar) => (wet ? wetEt(c) : carPerf(c).et);
-  const et = (id: CarId, level: number) => time(quickCar(id, level, {}));
-  const race = (id: CarId, works: number) => { const c = quickCar(id, 50, {}); return time(works > 1 ? { ...c, works } : c); };
+export function generateRival(rng: () => number, targetEt: number, skill: number, playerCar: CarId, district: number, opts: { taken?: CarId[]; wet?: boolean; builds?: boolean; format?: RaceFormat } = {}): Rival {
+  const { taken = [], wet = false, builds = false, format = 'quarter' } = opts;
+  const { miss, build } = builder(targetEt, format, wet, builds);
   const scene = CAR_SPECS[playerCar].scene;
   const wantOther = rng() < 0.65;
   const free = CAR_IDS.filter(id => !taken.includes(id));
-  // how far the wanted time lies outside the range this car can be built to
-  const top = (id: CarId) => (TOP_CARS.includes(id) && targetEt < 9.5 ? 51 : 50);
-  const miss = (id: CarId) => Math.max(0, (builds ? race(id, MAX_WORKS) : et(id, top(id))) - targetEt, targetEt - et(id, -1));
   const closest = Math.min(...free.map(miss));
   let pool = free.filter(id => miss(id) <= closest + 0.05);
   const rivals = pool.filter(id => (CAR_SPECS[id].scene !== scene) === wantOther);
   if (rivals.length) pool = rivals;
   const carId = pool[Math.floor(rng() * pool.length)];
-  // higher levels are quicker: narrow the range down around the wanted time
-  let level: number, works = 1;
-  if (builds && targetEt < et(carId, 50)) {
-    let lo = 1, hi = MAX_WORKS;
-    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; if (race(carId, mid) > targetEt) lo = mid; else hi = mid; }
-    level = 50; works = Math.round(hi * 100) / 100;
-  } else if (targetEt >= et(carId, 0)) {
-    let lo = -1, hi = 0;
-    for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; if (et(carId, mid) > targetEt) lo = mid; else hi = mid; }
-    level = (lo + hi) / 2;
-  } else if (targetEt <= et(carId, 50)) level = Math.abs(et(carId, top(carId)) - targetEt) < et(carId, 50) - targetEt ? top(carId) : 50;
-  else {
-    let lo = 0, hi = 50;
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (et(carId, mid) > targetEt) lo = mid; else hi = mid; }
-    level = Math.abs(et(carId, lo) - targetEt) < Math.abs(et(carId, hi) - targetEt) ? lo : hi;
-  }
+  const { level, works } = build(carId);
   const name = `${NAMES[Math.floor(rng() * NAMES.length)]} «${ALIAS[Math.floor(rng() * ALIAS.length)]}»`;
   const colors = ['#00e5ff', '#ff1fa8', '#8b3dff', '#39ff14', '#ffae00', '#ff2030'];
   const color = colors[Math.floor(rng() * colors.length)];
@@ -215,24 +272,33 @@ export function generateRival(rng: () => number, targetEt: number, skill: number
 
 const activeCar = (p: Profile): OwnedCar => p.cars[p.active] ?? makeOwnedCar('hibana');
 
-export function quickRaces(profile: Profile, seed: number): QuickOffer[] {
-  const car = activeCar(profile), perf = carPerf(car);
+/** what the player asked for in the quick race; whatever is missing is drawn, the format stays classic */
+export interface QuickPick { format?: RaceFormat; weather?: Weather; track?: TrackId }
+/** before fog and dawn were around it rained in the same share of races */
+const RAIN = { quick: 0.15, daily: 0.25 };
+
+export function quickRaces(profile: Profile, seed: number, pick: QuickPick = {}): QuickOffer[] {
+  const car = activeCar(profile), perf = carPerf(car), format = pick.format ?? 'quarter';
   const taken: CarId[] = [];
   const names: Difficulty[] = ['easy', 'medium', 'hard'];
   const found = names.map((difficulty, i) => {
     const rng = makeRng((seed >>> 0) * 31 + i);
-    const district = 1 + Math.floor(rng() * 5);
-    const rival = generateRival(rng, perf.et + DIFFICULTY[difficulty].offset, DIFFICULTY[difficulty].skill, car.carId, district, { taken });
+    const drawn = pickTrack(rng()), track = pick.track ?? drawn, u = rng();
+    const weather = pick.weather ?? pickWeather(rng(), rng(), RAIN.quick);
+    // the cars are compared on a dry road unless the player asks for rain: a shower is part of the game
+    const wet = pick.weather === 'rain';
+    const target = rivalTarget(formatEt(car, format, wet), DIFFICULTY[difficulty].offset, format, u);
+    const rival = generateRival(rng, target, DIFFICULTY[difficulty].skill, car.carId, districtOf(track, seed + i), { taken, format, wet });
     taken.push(rival.car.carId);
-    return { rival, district, wet: rng() < 0.15, et: carPerf(rival.car).et };
+    return { rival, track, weather, et: formatEt(rival.car, format, wet) };
   });
-  // the slowest car is always the easy offer, the quickest the hard one
-  found.sort((a, b) => b.et - a.et);
+  // the slowest car is always the easy offer, the quickest the hard one; in a handicap race the driver decides
+  if (format !== 'handicap') found.sort((a, b) => b.et - a.et);
   return names.map((difficulty, i) => {
-    const d = DIFFICULTY[difficulty], { district, wet, et } = found[i];
-    const rival = { ...found[i].rival, skill: d.skill };
-    const purse = Math.round((quickPurse(perf.rating) * d.pay) / 50) * 50;
-    const setup: RaceSetup = { mode: 'quick', track: DISTRICTS[district - 1].track, wet, rival, purse, bet: 0, pinkSlip: false };
+    const d = DIFFICULTY[difficulty], { track, weather, et } = found[i];
+    const rival = { ...found[i].rival, skill: formatSkill(d.skill, format) };
+    const purse = Math.round((quickPurse(perf.rating) * d.pay * FORMAT_RULE[format].pay) / 50) * 50;
+    const setup: RaceSetup = { mode: 'quick', track, wet: isWet(weather), weather, format, rival, purse, bet: 0, pinkSlip: false };
     const bets = [...new Set([0, 0.5, 1, 2].filter(m => m <= d.maxBet).map(m => Math.round(purse * m)).filter(b => b <= profile.cash))];
     return { difficulty, setup, rivalEt: et, bets };
   });
@@ -247,21 +313,23 @@ export const dailySeed = (date: string): number => hashString('neon402:' + date)
 /** same track, weather and rival type for everyone on one day; strength follows the player's car */
 export function dailyRace(profile: Profile, date: string): { setup: RaceSetup; done: boolean; seed: number } {
   const seed = dailySeed(date), rng = makeRng(seed), car = activeCar(profile), perf = carPerf(car);
-  const district = 1 + Math.floor(rng() * 5);
-  const wet = rng() < 0.25;
-  const rival = generateRival(rng, perf.et + rng() * 0.6 - 0.1, 0.55 + rng() * 0.2, car.carId, district);
+  const track = pickTrack(rng()), drawn = pickWeather(rng(), rng(), RAIN.daily);
+  const weather = isWet(drawn) || unlocked(profile, 'setup') ? drawn : 'clear', wet = isWet(weather);
+  const format = pickFormat(rng(), rng(), openFormats(profile), wet ? 0 : 0.45);
+  const target = rivalTarget(formatEt(car, format), rng() * 0.6 - 0.1, format, rng());
+  const rival = generateRival(rng, target, formatSkill(0.55 + rng() * 0.2, format), car.carId, districtOf(track, seed), { format });
   // turning the clock back does not bring a won race back
   const ahead = profile.daily.challengeDone ? dayNumber(profile.daily.challengeDone) - dayNumber(date) : NaN;
   const done = ahead >= 0 && ahead < 8;
   return {
     done, seed,
-    setup: { mode: 'daily', track: DISTRICTS[district - 1].track, wet, rival, purse: done ? 0 : quickPurse(perf.rating) * 3, bet: 0, pinkSlip: false, stageId: `daily:${date}` },
+    setup: { mode: 'daily', track, wet, weather, format, rival, purse: done ? 0 : Math.round(quickPurse(perf.rating) * 3 * FORMAT_RULE[format].pay), bet: 0, pinkSlip: false, stageId: `daily:${date}` },
   };
 }
 
 /** alone against the clock; money only for a new personal best */
-export function timeTrialSetup(profile: Profile, track: TrackId, wet = false): RaceSetup {
-  return { mode: 'timetrial', track, wet, rival: null, purse: Math.round(quickPurse(carPerf(activeCar(profile)).rating) / 3), bet: 0, pinkSlip: false };
+export function timeTrialSetup(profile: Profile, track: TrackId, weather: Weather = 'clear', format: RaceFormat = 'quarter'): RaceSetup {
+  return { mode: 'timetrial', track, wet: isWet(weather), weather, format: format === 'handicap' ? 'quarter' : format, rival: null, purse: Math.round(quickPurse(carPerf(activeCar(profile)).rating) / 3), bet: 0, pinkSlip: false };
 }
 
 /** upgrade stages a car has in total (0..50) */

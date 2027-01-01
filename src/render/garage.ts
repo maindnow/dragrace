@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Assets } from './assets';
 import { LightMap, StreetStrip, type Lamp } from './bakes';
+import { BARN } from './gl/carMaterials';
 import { G, L_BAKE, L_REFLECT, lin, mat } from './gl/shared';
 import { floorMaterial } from './gl/ground';
 import { adoptMaterial, attrDefines, coneMaterial, emitterMaterial, signMaterial, stdMaterial } from './gl/worldMaterials';
@@ -14,7 +15,11 @@ import { box, cyl, mergeGeos } from './trackside';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const HX = 8, HZ = 8.2, H = 4.9;
+/** ceiling strips: distance from the middle, height, half width, half length */
+const RIG = { x: 1.5, y: 4.0, hw: 0.07, hl: 7 };
 export class Garage {
+  /** lights the probe must not see */
+  studio: THREE.Object3D | null = null;
   group = new THREE.Group(); private lamps: Lamp[] = []; private light: LightMap; private d: { dispose(): void }[] = [];
   look: Look = { ...LOOK_BASE, exposure: 1.45, contrast: 1.07, saturation: 1.10, bloom: 0.045, vignette: 0.34, shadowTint: V(-0.001, 0.003, 0.012), highTint: V(1, 0.985, 0.955) };
   constructor(private assets: Assets, r: THREE.WebGLRenderer, private q: Preset, private noise: THREE.Texture) { this.light = new LightMap(r, -9, 9, 9, -9, 256, 256); }
@@ -38,25 +43,27 @@ export class Garage {
     // ceiling, beams, door frames, ducts, skirting
     const gs: THREE.BufferGeometry[] = [box(0, H + 0.05, 0, HX * 2, 0.1, HZ * 2)], cs = [V(0.012, 0.012, 0.014)];
     for (let z = -6; z <= 6; z += 3) { gs.push(box(0, H - 0.18, z, HX * 2, 0.34, 0.16)); cs.push(V(0.03, 0.03, 0.034)); }
+    for (const s of [-1, 1]) { gs.push(box(s * RIG.x, RIG.y + 0.06, 0, RIG.hw * 2 + 0.05, 0.09, RIG.hl * 2 + 0.06)); cs.push(V(0.05, 0.05, 0.055)); }
     for (const x of [-5.6, 5.6]) { gs.push(cyl(0, 0, 0, 0.21, HZ * 2, 20).rotateX(Math.PI / 2).translate(x, H - 0.62, 0)); cs.push(V(0.20, 0.20, 0.21)); for (let z = -7; z < 8; z += 1.4) { gs.push(cyl(0, 0, 0, 0.225, 0.05, 20).rotateX(Math.PI / 2).translate(x, H - 0.62, z)); cs.push(V(0.10, 0.10, 0.11)); } }
     for (const x of [-5.08, -1.32, 1.32, 5.08]) { gs.push(box(x, 1.7, HZ - 0.1, 0.16, 3.4, 0.2)); cs.push(V(0.04, 0.04, 0.045)); } gs.push(box(3.2, 3.4, HZ - 0.14, 3.95, 0.28, 0.28), box(-3.2, 3.4, HZ - 0.14, 3.95, 0.28, 0.28)); cs.push(V(0.04, 0.04, 0.045), V(0.04, 0.04, 0.045));
     this.furniture(gs, cs);
     const sg = mergeGeos(gs, cs); this.add(new THREE.Mesh(sg, stdMaterial({ rough: 0.42, metal: 0.0, name: 'furniture' }, attrDefines(sg))));
-    // hexagon tubes
-    const tubes: THREE.BufferGeometry[] = [], tc: THREE.Vector3[] = [], y = 4.25, R0 = 1.06, seen = new Set<string>(), white = V(0.86, 0.93, 1.0);
+    // LED profiles and neon: seen by the camera and the floor mirror. The lacquer gets the big lights as exact rectangles (rig() in shared.ts), so they stay out of the probe
+    const tubes: THREE.BufferGeometry[] = [], tc: THREE.Vector3[] = [], white = V(0.86, 0.93, 1.0);
     const tube = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, k: number, r = 0.028) => { const l = a.distanceTo(b); tubes.push(new THREE.CylinderGeometry(r, r, l - 0.05, 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)); tc.push(c.clone().multiplyScalar(k)); };
-    for (let i = -1; i <= 1; i++) for (let j = -2; j <= 2; j++) { const cx = i * R0 * 1.5, cz = (j + (i & 1 ? 0.5 : 0)) * R0 * Math.sqrt(3); for (let k = 0; k < 6; k++) { const p = (q: number) => V(cx + Math.cos(q * Math.PI / 3) * R0, y, cz + Math.sin(q * Math.PI / 3) * R0), a = p(k), b = p(k + 1), m = a.clone().add(b).multiplyScalar(0.5), id = m.x.toFixed(1) + m.z.toFixed(1); if (seen.has(id)) continue; seen.add(id); tube(a, b, white, 26, 0.032); this.lamps.push({ x: m.x, y, z: m.z, color: white, power: 3.4, size: 0.5 }); } }
     // neon lines on the walls
     const pink = lin('#ff1f6e', V(0, 0, 0)), cyan = lin('#12d6ff', V(0, 0, 0));
     tube(V(-HX + 0.08, 3.0, -HZ + 0.5), V(-HX + 0.08, 3.0, HZ - 0.5), pink, 9, 0.02); tube(V(HX - 0.08, 3.6, -HZ + 0.5), V(HX - 0.08, 3.6, HZ - 0.5), cyan, 9, 0.02); tube(V(-1.25, 0.1, HZ - 0.12), V(-1.25, 4.3, HZ - 0.12), pink, 9, 0.02); tube(V(1.25, 0.1, HZ - 0.12), V(1.25, 4.3, HZ - 0.12), cyan, 9, 0.02);
-    for (let z = -7; z <= 7; z += 2) { this.lamps.push({ x: -HX + 0.5, y: 3, z, color: pink, power: 11, size: 0.8 }, { x: HX - 0.5, y: 3.4, z, color: cyan, power: 9, size: 0.8 }); }
+    tube(V(-HX + 0.5, 3.0, -HZ + 0.08), V(HX - 0.5, 3.0, -HZ + 0.08), pink, 9, 0.02);
+    for (let z = -7; z <= 7; z += 2) { this.lamps.push({ x: -HX + 0.5, y: 3, z, color: pink, power: 6, size: 0.8 }, { x: HX - 0.5, y: 3.4, z, color: cyan, power: 5, size: 0.8 }); }
     this.lamps.push({ x: -1.25, y: 1.6, z: HZ - 0.5, color: pink, power: 10, size: 0.8 }, { x: 1.25, y: 1.6, z: HZ - 0.5, color: cyan, power: 10, size: 0.8 });
-    // light gates: LED arches around the room, they draw the long lines on the car and on the floor
-    for (const z of [-6.2, -3.1, 0, 3.1, 6.2]) { const c = z > 4 ? V(0.55, 0.85, 1) : white, X = HX - 0.1, T = H - 0.4, k = 13; tube(V(-X, 0.05, z), V(-X, T, z), c, k, 0.03); tube(V(X, 0.05, z), V(X, T, z), c, k, 0.03); tube(V(-X, T, z), V(X, T, z), c, k, 0.03);
-      for (const x of [-X + 0.35, X - 0.35]) for (const y of [1.2, 3.2]) this.lamps.push({ x, y, z, color: white, power: 9, size: 0.7 }); }
     const tg = mergeGeos(tubes, tc); this.add(new THREE.Mesh(tg, emitterMaterial(V(1, 1, 1), attrDefines(tg))));
-    // big soft box behind the camera side: long clean highlight along the body
-    const sb = mergeGeos([box(-4.6, 3.75, -5.4, 3.6, 0.04, 0.7), box(4.6, 3.75, -5.4, 3.6, 0.04, 0.7), box(-HX + 0.12, 2.3, -5.6, 0.04, 1.5, 3.4), box(HX - 0.12, 2.3, -5.6, 0.04, 1.5, 3.4)], [V(1, 1, 1), V(1, 1, 1), V(0.35, 0.4, 0.5), V(0.35, 0.4, 0.5)]); this.add(new THREE.Mesh(sb, emitterMaterial(V(1, 0.80, 0.58).multiplyScalar(5), attrDefines(sb)))); for (const x of [-4.6, 4.6]) this.lamps.push({ x, y: 3.7, z: -5.4, color: V(1, 0.78, 0.55), power: 26, size: 1.5, down: 0.3 });
+    // two strips under the ceiling along the car, one light line on each long wall
+    const lg: THREE.BufferGeometry[] = [], lc: THREE.Vector3[] = [], L = (g: THREE.BufferGeometry, k: number) => { lg.push(g); lc.push(white.clone().multiplyScalar(k)); };
+    for (const s of [-1, 1]) { L(box(s * RIG.x, RIG.y, 0, RIG.hw * 2, 0.03, RIG.hl * 2), 14); L(box(s * (HX - 0.09), 2.62, 0, 0.05, 0.09, HZ * 2 - 1.2), 9);
+      for (let z = -6; z <= 6; z += 2) this.lamps.push({ x: s * RIG.x, y: RIG.y, z, color: white, power: 8, size: 0.6 }, { x: s * (HX - 0.4), y: 2.6, z, color: white, power: 3.5, size: 0.8 });
+      for (const z of [-6.2, 6.2]) L(cyl(s * (HX - 0.1), 2.2, z, 0.03, 4.3, 8), 11); }
+    const sg2 = mergeGeos(lg, lc); this.studio = this.add(new THREE.Mesh(sg2, emitterMaterial(V(1, 1, 1), attrDefines(sg2))));
     // sign
     const t = (await A.sign('neon402')) ?? neonTexture('NEON 402', '#ff2a6d'), s = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9), signMaterial(t, 5)); s.position.set(2.27, 2.7, HZ - 0.12); s.rotation.y = Math.PI; this.add(s);
     await this.props();
@@ -89,13 +96,15 @@ export class Garage {
     g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(L.flatMap((l) => l.slice(0, 4))), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(L.flatMap((l) => l.slice(4))), 4)); g.instanceCount = L.length;
     const m = new THREE.Mesh(g, coneMaterial(0.045)); m.frustumCulled = false; m.renderOrder = 18; this.add(m, false); m.layers.disable(L_BAKE);
     // dust in the light
-    const n = 220, dg = new THREE.InstancedBufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); dg.setIndex([0, 1, 2, 0, 2, 3]); const s = new Float32Array(n * 4), R = rng(2); for (let i = 0; i < s.length; i++) s[i] = R(); dg.setAttribute('iS', new THREE.InstancedBufferAttribute(s, 4)); dg.instanceCount = n;
+    const n = 220, more = 420, dg = new THREE.InstancedBufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); dg.setIndex([0, 1, 2, 0, 2, 3]); const s = new Float32Array((n + more) * 4), R = rng(2); for (let i = 0; i < s.length; i++) s[i] = R(); dg.setAttribute('iS', new THREE.InstancedBufferAttribute(s, 4)); dg.instanceCount = n;
     const dm = new THREE.Mesh(dg, mat({ name: 'dust', blend: 'add', vs: `attribute vec4 iS; uniform float uTime; varying vec2 vQ; varying float vA; void main(){ vec3 p=vec3((iS.x-.5)*14.,.2+iS.y*4.,(iS.z-.5)*14.)+vec3(sin(uTime*.11+iS.w*40.),sin(uTime*.07+iS.x*50.)*.5,cos(uTime*.09+iS.y*40.))*.5; vec4 v=viewMatrix*vec4(p,1.); float s=.004+.006*iS.w; v.xy+=position.xy*s; vQ=position.xy; vA=smoothstep(.6,2.,-v.z)*(.4+.6*sin(uTime*.6+iS.w*30.)); gl_Position=projectionMatrix*v; }`, fs: `varying vec2 vQ; varying float vA; void main(){ float a=smoothstep(1.,0.,length(vQ)); gl_FragColor=vec4(vec3(.9,.92,1.)*a*a*vA*.55,1.); }` }));
+    dm.onBeforeRender = () => { dg.instanceCount = n + Math.round(more * BARN.dust); };   // a barn find brings its dust along
     dm.frustumCulled = false; dm.renderOrder = 19; this.add(dm, false); dm.layers.disable(L_BAKE);
   }
   bake() {
-    this.light.bake(this.lamps); StreetStrip.off(); G.uFogC.value.set(0.010, 0.012, 0.018); G.uFog.value.set(on('volumetric') ? 0.014 : 0, 0.10, 0, 0.03); G.uWet.value = 0;
+    this.light.bake(this.lamps, true); StreetStrip.off(); G.uFogC.value.set(0.010, 0.012, 0.018); G.uFog.value.set(on('volumetric') ? 0.014 : 0, 0.10, 0, 0.03); G.uWet.value = 0;
     G.uBoxMin.value.set(-HX, 0, -HZ, 1); G.uBoxMax.value.set(HX, H, HZ); G.uBoxPos.value.set(0, 1.1, -0.6);
+    G.uRigA.value.set(RIG.x, RIG.y, RIG.hw, RIG.hl); G.uRigAc.value.set(0.86, 0.93, 1.0).multiplyScalar(14); G.uRigB.value.set(4.6, 0.1, 2.6, 8); G.uRigBc.value.set(0.92, 0.96, 1.0).multiplyScalar(4);
     G.uKeyDir.value.set(-0.28, 0.93, -0.24).normalize(); G.uKeyCol.value.set(1.0, 0.95, 0.9).multiplyScalar(1.3); G.uKeyOcc.value = 0.72;
   }
   dispose() { for (const d of this.d) d.dispose(); this.light.dispose(); this.group.removeFromParent(); this.group.clear(); G.uBoxMin.value.w = 0; }

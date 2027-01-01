@@ -25,7 +25,7 @@ for (const track of ['zurich', 'basel', 'bern', 'geneva', 'lausanne']) {
   await page.evaluate(track => {
     const g = window.neon402; g.autopilot = 0.95;
     const rival = structuredClone(g.profile.cars[1]);
-    g.ui.host.startRace({ mode: 'quick', track, wet: track === 'zurich', purse: 1000, bet: 0, pinkSlip: false,
+    g.ui.host.startRace({ mode: 'quick', track, wet: track === 'zurich', weather: track === 'zurich' ? 'rain' : 'clear', format: 'quarter', purse: 1000, bet: 0, pinkSlip: false,
       rival: { id: 'x', name: 'Test', crew: 'QA', boss: false, car: rival, skill: 0.6, taunt: { de: '', en: '' }, defeat: { de: '', en: '' }, color: '#fff' } });
   }, track);
   await page.waitForFunction(() => window.neon402.sim, null, { timeout: 300000 });

@@ -1,13 +1,15 @@
 /** stylised night map of Switzerland (own drawing from rough coordinates) */
 import type { TrackId } from '../core/types';
 
-export const CITY_POS: Record<TrackId, [number, number]> = {
+/** tracks without an entry sit at the lower edge of the map */
+export const CITY_POS: Partial<Record<TrackId, [number, number]>> = {
   zurich: [8.54, 47.37], basel: [7.59, 47.56], bern: [7.44, 46.95], geneva: [6.14, 46.2], lausanne: [6.63, 46.52],
 };
 
 const W = 620, HG = 400, LON0 = 5.85, LAT0 = 47.9, KX = W / 4.75, KY = KX * 1.45;
 export const project = ([lon, lat]: [number, number]): [number, number] => [(lon - LON0) * KX, (LAT0 - lat) * KY];
-export const percent = (id: TrackId): [number, number] => { const [x, y] = project(CITY_POS[id]); return [(x / W) * 100, (y / HG) * 100]; };
+const place = (id: TrackId): [number, number] => CITY_POS[id] ?? [9.6, 45.95];
+export const percent = (id: TrackId): [number, number] => { const [x, y] = project(place(id)); return [(x / W) * 100, (y / HG) * 100]; };
 
 const BORDER = '5.96,46.13 6.06,46.24 6.10,46.33 6.07,46.46 6.13,46.56 6.45,46.77 6.43,46.93 6.66,47.02 6.95,47.24 7.06,47.34 6.90,47.36 6.99,47.49 7.14,47.49 7.38,47.43 7.52,47.52 7.59,47.59 7.68,47.53 7.82,47.59 8.10,47.56 8.23,47.61 8.42,47.57 8.56,47.62 8.45,47.68 8.57,47.80 8.73,47.75 8.86,47.69 9.17,47.66 9.42,47.58 9.56,47.49 9.67,47.45 9.65,47.36 9.53,47.27 9.48,47.17 9.50,47.05 9.62,47.06 9.88,47.01 10.13,46.85 10.23,46.93 10.38,46.99 10.47,46.93 10.49,46.62 10.39,46.55 10.24,46.63 10.05,46.54 10.16,46.42 10.14,46.23 9.96,46.38 9.72,46.29 9.54,46.31 9.45,46.50 9.25,46.45 9.28,46.33 9.16,46.17 9.01,46.03 9.02,45.82 8.91,45.83 8.79,45.98 8.86,46.07 8.72,46.10 8.60,46.12 8.45,46.25 8.44,46.46 8.30,46.41 8.14,46.29 8.09,46.14 7.87,45.93 7.55,45.98 7.10,45.87 6.90,46.04 6.79,46.14 6.86,46.35 6.80,46.39 6.55,46.45 6.30,46.39 6.25,46.31 6.31,46.20 6.12,46.14';
 const LAKES = [
@@ -23,7 +25,7 @@ const LAKES = [
 const pts = (s: string) => s.split(' ').map(p => project(p.split(',').map(Number) as [number, number]).map(v => v.toFixed(1)).join(',')).join(' ');
 
 export function mapSvg(route: TrackId[], reached: number): string {
-  const line = (ids: TrackId[]) => ids.map(id => project(CITY_POS[id]).map(v => v.toFixed(1)).join(',')).join(' ');
+  const line = (ids: TrackId[]) => ids.map(id => project(place(id)).map(v => v.toFixed(1)).join(',')).join(' ');
   let grid = '';
   for (let x = 20; x < W; x += 40) grid += `<path d="M${x} 0V${HG}"/>`;
   for (let y = 20; y < HG; y += 40) grid += `<path d="M0 ${y}H${W}"/>`;

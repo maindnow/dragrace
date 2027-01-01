@@ -65,20 +65,20 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`;
 
-export function buildTerrain(D: TerrainData, sky: Atmosphere, o: { fine: boolean; hi: boolean; cityLight: THREE.Vector3; noise: THREE.Texture }) {
-  const H = D.head, u = { uMap: { value: D.map }, uSplat: { value: D.splat }, uNoise: { value: o.noise }, uDom: { value: new THREE.Vector4(H.origin[0], H.origin[1], 1 / H.size, 0) }, uZone: { value: new THREE.Vector4(H.snow, H.tree, H.rock, 0) }, uMoon: { value: sky.moon }, uMoonE: { value: sky.moonE }, uAmb: { value: sky.ambient }, uExt: { value: sky.extinction }, uCityE: { value: o.cityLight }, uSky: { value: sky.lut } };
+export function buildTerrain(D: TerrainData, sky: Atmosphere, o: { fine: boolean; hi: boolean; cityLight: THREE.Vector3; noise: THREE.Texture; village?: number; /** the mountains stand this much further away (1000 m race) */ shift?: number }) {
+  const H = D.head, u = { uMap: { value: D.map }, uSplat: { value: D.splat }, uNoise: { value: o.noise }, uDom: { value: new THREE.Vector4(H.origin[0], H.origin[1] + (o.shift ?? 0), 1 / H.size, 0) }, uZone: { value: new THREE.Vector4(H.snow, H.tree, H.rock, 0) }, uMoon: { value: sky.moon }, uMoonE: { value: sky.moonE }, uAmb: { value: sky.ambient }, uExt: { value: sky.extinction }, uCityE: { value: o.cityLight }, uSky: { value: sky.lut } };
   const vs = `${VS} attribute float aAo; varying float vAo; void main(){ worldVert(); vAo=aAo; }`, m = mat({ name: 'terrain', vs, fs: TERRAIN_FS, u, defines: o.fine ? { FINE: 1 } : {} }), P = new THREE.BufferAttribute(D.pos, 3), A = new THREE.BufferAttribute(D.ao, 1, true), hi: THREE.Mesh[] = [], lo: THREE.Mesh[] = [];
   for (const p of H.parts) {
     if (p.lod === 'hi' && !o.hi) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', P); g.setAttribute('aAo', A); g.setIndex(new THREE.BufferAttribute(D.index.subarray(p.start, p.start + p.count), 1));
     const bx = new THREE.Box3(), v = new THREE.Vector3(); for (let i = p.start; i < p.start + p.count; i++) bx.expandByPoint(v.fromArray(D.pos, D.index[i] * 3)); g.boundingBox = bx; g.boundingSphere = bx.getBoundingSphere(new THREE.Sphere());
-    const q = new THREE.Mesh(g, m); q.scale.setScalar(H.unit); q.name = 'terrain_' + p.lod; q.renderOrder = -5; (p.lod === 'hi' ? hi : lo).push(q);
+    const q = new THREE.Mesh(g, m); q.scale.setScalar(H.unit); q.position.z = -(o.shift ?? 0); q.name = 'terrain_' + p.lod; q.renderOrder = -5; (p.lod === 'hi' ? hi : lo).push(q);
   }
   let pts: THREE.Points | null = null;
   if (H.lights) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(D.lights, 3)); g.setAttribute('aK', new THREE.BufferAttribute(D.lk, 2)); pts = new THREE.Points(g, mat({ name: 'village', blend: 'add', u,
-      vs: `attribute vec2 aK; varying vec3 vC; uniform float uTime; uniform vec3 uExt; void main(){ vec4 w=modelMatrix*vec4(position,1.); vec4 v=viewMatrix*w; float l=length(v.xyz), k=aK.x/255.; vC=(aK.y<.5?vec3(1.,.58,.24):aK.y<1.5?vec3(1.,.80,.52):vec3(.78,.88,1.))*k*(.88+.12*sin(uTime*(1.5+k*3.)+position.x))*exp(-uExt*l*1.4)*2.1; gl_Position=projectionMatrix*v; gl_PointSize=clamp(5200./l,1.5,4.)*(.75+.5*k); }`,
+      vs: `attribute vec2 aK; varying vec3 vC; uniform float uTime; uniform vec3 uExt; void main(){ vec4 w=modelMatrix*vec4(position,1.); vec4 v=viewMatrix*w; float l=length(v.xyz), k=aK.x/255.; vC=(aK.y<.5?vec3(1.,.58,.24):aK.y<1.5?vec3(1.,.80,.52):vec3(.78,.88,1.))*k*(.88+.12*sin(uTime*(1.5+k*3.)+position.x))*exp(-uExt*l*1.4)*${(2.1 * (o.village ?? 1)).toFixed(3)}; gl_Position=projectionMatrix*v; gl_PointSize=clamp(5200./l,1.5,4.)*(.75+.5*k); }`,
       fs: 'varying vec3 vC; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); gl_FragColor=vec4(vC*exp(-r*2.2)*smoothstep(1.,.6,r),1.); }' }));
-    pts.scale.setScalar(H.unit); pts.frustumCulled = false; pts.name = 'village'; pts.renderOrder = 4;
+    pts.scale.setScalar(H.unit); pts.position.z = -(o.shift ?? 0); pts.frustumCulled = false; pts.name = 'village'; pts.renderOrder = 4;
   }
   return { hi, lo, pts, material: m };
 }

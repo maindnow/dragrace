@@ -44,11 +44,14 @@ export class Post {
       float lin(float d){ float n=uNF.x,f=uNF.y; return n*f/(f-d*(f-n)); }
       vec2 ts;
       vec3 vp(vec2 u){ u=(floor(u*ts)+.5)/ts; float z=lin(texture2D(tDepth,u).r); return vec3((u*2.-1.+uProj.zw)*uProj.xy*z,-z); }
-      void main(){ ts=vec2(textureSize(tDepth,0)); vec3 P=vp(vU); if(-P.z>45.){ gl_FragColor=vec4(1.); return; }
-        vec3 a=vp(vU+vec2(uPx.x,0.))-P,b=P-vp(vU-vec2(uPx.x,0.)),c=vp(vU+vec2(0.,uPx.y))-P,d=P-vp(vU-vec2(0.,uPx.y));
+      // the middle of a half-res pixel lies exactly between two depth texels: rounding chose one or the other by column and broke the normal (vertical streaks).
+      // So every pixel stands on the centre of one depth texel
+      void main(){ ts=vec2(textureSize(tDepth,0)); vec2 g=floor(gl_FragCoord.xy), q=(g*2.+.5)/ts; vec3 P=vp(q); if(-P.z>45.){ gl_FragColor=vec4(1.); return; }
+        vec3 a=vp(q+vec2(uPx.x,0.))-P,b=P-vp(q-vec2(uPx.x,0.)),c=vp(q+vec2(0.,uPx.y))-P,d=P-vp(q-vec2(0.,uPx.y));
         vec3 N=normalize(cross(abs(a.z)<abs(b.z)?a:b, abs(c.z)<abs(d.z)?c:d));
-        float ph=ign(gl_FragCoord.xy)*6.2832, R=.55, o=0.; vec2 sc=R/(uProj.xy*-P.z)*.5;
-        for(int i=0;i<8;i++){ float r=(float(i)+.5)/8.; float t=ph+float(i)*2.4; vec2 u=vU+vec2(cos(t),sin(t))*sc*r; vec3 v=vp(u)-P; float l2=dot(v,v);
+        // one spiral of 32 samples shared by 2x2 pixels, 8 each; the four taps in the composite average exactly such a block, nothing of the pattern is left
+        float ph=mod(g.x,2.)+2.*mod(g.y,2.), R=.55, o=0.; vec2 sc=R/(uProj.xy*-P.z)*.5;
+        for(int i=0;i<8;i++){ float n=float(i)*4.+ph, r=(n+.5)/32., t=n*2.39996; vec2 u=q+vec2(cos(t),sin(t))*sc*r; vec3 v=vp(u)-P; float l2=dot(v,v);
           o+=max(dot(v,N)-.012-.0016*-P.z,0.)/(l2+.012)*max(0.,1.-l2/(R*R)); }
         float k=clamp(1.-o*.42*R*1.6,0.,1.); gl_FragColor=vec4(mix(k,1.,smoothstep(25.,45.,-P.z))); }`, this.uAO, {}, 'ssao');
     const down = /* glsl */`
@@ -137,12 +140,13 @@ void main(){
   #else
     c=S(u);
     #ifdef SHARP
-      vec3 n4=S(u+vec2(uPx.x,0.))+S(u-vec2(uPx.x,0.))+S(u+vec2(0.,uPx.y))+S(u-vec2(0.,uPx.y));
-      vec3 lo=c/(1.+c), ln=n4*.25; ln/=1.+ln; vec3 sh=clamp(lo+(lo-ln)*.38,0.,.995); c=sh/(1.-sh);
+      vec3 e=S(u+vec2(uPx.x,0.)),f=S(u-vec2(uPx.x,0.)),g4=S(u+vec2(0.,uPx.y)),h=S(u-vec2(0.,uPx.y));
+      vec3 lo=c/(1.+c), ln=(e+f+g4+h)*.25; ln/=1.+ln; vec3 a=max(max(e,f),max(g4,h)), b=min(min(e,f),min(g4,h));   // never brighter or darker than the neighbours: no dotted hairlines
+      vec3 sh=clamp(lo+(lo-ln)*.38,min(lo,b/(1.+b)),min(max(lo,a/(1.+a)),.995)); c=sh/(1.-sh);
     #endif
   #endif
   #ifdef AO
-    vec2 ap=uPx*1.6; float ao=.25*(texture2D(tAO,u+vec2(-ap.x,-ap.y*.5)).r+texture2D(tAO,u+vec2(ap.x*.5,-ap.y)).r+texture2D(tAO,u+vec2(ap.x,ap.y*.5)).r+texture2D(tAO,u+vec2(-ap.x*.5,ap.y)).r);
+    vec2 ap=uPx; float ao=.25*(texture2D(tAO,u+ap).r+texture2D(tAO,u-ap).r+texture2D(tAO,u+vec2(ap.x,-ap.y)).r+texture2D(tAO,u+vec2(-ap.x,ap.y)).r);   // one AO texel apart: every 2x2 block counts evenly
     float lu=dot(c,vec3(.3,.59,.11)); c*=mix(1.,ao,uAOI*smoothstep(1.6,.2,lu));
   #endif
   // camera + object motion blur, own box velocity for both cars → the player's car stays sharp

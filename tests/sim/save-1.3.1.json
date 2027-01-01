@@ -1,0 +1,219 @@
+{
+ "version": 1,
+ "cash": 397845,
+ "respectXp": 2147,
+ "level": 6,
+ "cars": [
+  {
+   "carId": "hibana",
+   "visual": {
+    "carId": "hibana",
+    "paint": {
+     "color": "#f2f4f5",
+     "finish": "gloss",
+     "secondary": "#0b0c10"
+    },
+    "vinyl": {
+     "id": "none",
+     "color": "#0b0c10",
+     "color2": "#f2f4f5"
+    },
+    "rim": {
+     "id": 0,
+     "color": "#b9c0c7",
+     "size": 0
+    },
+    "parts": {
+     "bumperF": 0,
+     "bumperR": 0,
+     "skirt": 0,
+     "hood": 0,
+     "spoiler": 0,
+     "wide": 0
+    },
+    "neon": null,
+    "tint": 0.2,
+    "rideHeight": 0,
+    "camber": 0,
+    "caliper": "#15161a",
+    "headlight": "#f4f8ff",
+    "plate": "ZH 402402"
+   },
+   "upgrades": {
+    "engine": 0,
+    "turbo": 0,
+    "intake": 0,
+    "exhaust": 0,
+    "ecu": 0,
+    "gearbox": 0,
+    "nitro": 0,
+    "tires": 0,
+    "weight": 0,
+    "suspension": 0
+   },
+   "tune": {
+    "finalDrive": 1,
+    "gears": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "tirePressure": 2,
+    "nitroShot": 0.5,
+    "boost": 0.5
+   },
+   "bestEt": null,
+   "topSpeedKmh": 0,
+   "races": 0,
+   "wins": 0
+  },
+  {
+   "carId": "kumotori",
+   "visual": {
+    "carId": "kumotori",
+    "paint": {
+     "color": "#1248c4",
+     "finish": "metallic",
+     "secondary": "#0b0c10"
+    },
+    "vinyl": {
+     "id": "none",
+     "color": "#0b0c10",
+     "color2": "#f2f4f5"
+    },
+    "rim": {
+     "id": 0,
+     "color": "#b9c0c7",
+     "size": 0
+    },
+    "parts": {
+     "bumperF": 0,
+     "bumperR": 0,
+     "skirt": 0,
+     "hood": 0,
+     "spoiler": 0,
+     "wide": 0
+    },
+    "neon": null,
+    "tint": 0.2,
+    "rideHeight": 0,
+    "camber": 0,
+    "caliper": "#15161a",
+    "headlight": "#f4f8ff",
+    "plate": "ZH 402402"
+   },
+   "upgrades": {
+    "engine": 1,
+    "turbo": 1,
+    "intake": 0,
+    "exhaust": 0,
+    "ecu": 0,
+    "gearbox": 0,
+    "nitro": 1,
+    "tires": 1,
+    "weight": 0,
+    "suspension": 0
+   },
+   "tune": {
+    "finalDrive": 0.825,
+    "gears": [
+     0.9299999999999999,
+     1,
+     1,
+     1,
+     1,
+     0.9299999999999999
+    ],
+    "tirePressure": 1.7,
+    "nitroShot": 0.75,
+    "boost": 0.65
+   },
+   "bestEt": 11.176929712678577,
+   "topSpeedKmh": 208.82920725413652,
+   "races": 14,
+   "wins": 14,
+   "tuneManual": true
+  }
+ ],
+ "active": 1,
+ "careerDone": [
+  "d1r1",
+  "d1r2",
+  "d1r3",
+  "d1r4",
+  "d1r5",
+  "d2r1",
+  "d2r2",
+  "d2r3",
+  "d2r4",
+  "d2r5",
+  "d3r1"
+ ],
+ "season": {
+  "n": 1,
+  "et": 0,
+  "wet": 0,
+  "purse": 0
+ },
+ "challenges": [
+  {
+   "id": "c2",
+   "kind": "rain",
+   "track": "basel",
+   "seed": 659320910,
+   "round": 1,
+   "et": 11.67,
+   "purse": 6500
+  },
+  {
+   "id": "c3",
+   "kind": "scene",
+   "track": "bern",
+   "seed": 1949089379,
+   "round": 1,
+   "et": 12.11,
+   "purse": 6500,
+   "scene": "muscle"
+  },
+  {
+   "id": "c4",
+   "kind": "revenge",
+   "track": "zurich",
+   "seed": 1831246314,
+   "round": 1,
+   "et": 10.87,
+   "purse": 6500,
+   "from": "d1r3"
+  }
+ ],
+ "stats": {
+  "races": 14,
+  "wins": 14,
+  "perfectShifts": 57,
+  "bestEt": 11.176929712678577,
+  "earned": 75645
+ },
+ "daily": {
+  "lastClaim": null,
+  "streak": 0,
+  "challengeDone": null
+ },
+ "tutorialDone": false,
+ "settings": {
+  "lang": "de",
+  "quality": "auto",
+  "music": 0.7,
+  "sfx": 0.9,
+  "haptics": true,
+  "showFps": false,
+  "autoStage": true,
+  "motionBlur": true,
+  "assist": true,
+  "raceCam": "chase"
+ },
+ "rev": 42,
+ "stake": 0
+}

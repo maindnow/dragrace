@@ -126,8 +126,10 @@ describe('economy', () => {
         const { result } = race(setup, p, 0.55, seed++);
         p = applyResult(p, setup, result);
         careerRuns++;
-        longest = Math.max(longest, result.et + Math.max(0, result.reaction));
-        shortest = Math.min(shortest, result.et + Math.max(0, result.reaction));
+        if (stage.format === 'quarter') {
+          longest = Math.max(longest, result.et + Math.max(0, result.reaction));
+          shortest = Math.min(shortest, result.et + Math.max(0, result.reaction));
+        }
         if (result.win) break;
         // lost: earn money in a quick race, the best paying one that still looks winnable
         const offers = quickRaces(p, seed);

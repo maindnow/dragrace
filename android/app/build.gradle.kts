@@ -53,8 +53,8 @@ android {
         applicationId = "ch.maind.neon402"
         minSdk = 29
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.4.0"
     }
 
     androidResources {

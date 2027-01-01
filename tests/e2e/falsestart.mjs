@@ -12,7 +12,7 @@ const r = await page.evaluate(async () => {
   g.view.setQuality('low');
   g.ui.host.buyCar('hibana');
   const cash = g.profile.cash;
-  await g.startRace({ mode: 'timetrial', track: 'zurich', wet: false, rival: null, purse: 0, bet: 0, pinkSlip: false });
+  await g.startRace({ mode: 'timetrial', track: 'zurich', wet: false, weather: 'clear', format: 'quarter', rival: null, purse: 0, bet: 0, pinkSlip: false });
   g.hidden = true;
   g.view.frame = () => {};
   const run = (stop, max = 6000) => { let n = 0; while (g.sim && !stop() && n++ < max) g.tick(1 / 60); return n / 60; };

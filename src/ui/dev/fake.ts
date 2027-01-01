@@ -1,13 +1,14 @@
 /**
  * Dev harness for dev/ui.html: the real UI and the real sim, with a fake shell instead of View/GameAudio.
- * URL: ?state=fresh|rich  &lang=de|en  &safe=40 (camera-hole inset on the left)
+ * URL: ?state=fresh|rich|veteran  &lang=de|en  &safe=40 (camera-hole inset on the left)
  */
 import { UI, type ActionResult, type UiHost } from '../index';
 import {
   RaceSim, applyResult, applyVisual, buyCar, buyUpgrade, claimDaily, makeOwnedCar, newProfile, selectCar, sellCar, setTune, tradeCar,
-  careerSetup, declineChallenge, makeChallenge, xpForLevel,
+  buyBarn, joinCup, markSeen, raceCar, restoreCar, skipBarn,
+  CAREER, careerSetup, declineChallenge, makeChallenge, quickRaces, xpForLevel,
 } from '../../sim';
-import type { Profile, RaceSetup } from '../../core/types';
+import type { MissionId, Profile, RaceFormat, RaceSetup, Weather } from '../../core/types';
 
 const q = new URLSearchParams(location.search);
 const lang = q.get('lang') === 'en' ? 'en' : 'de';
@@ -23,6 +24,12 @@ function richProfile(): Profile {
     stats: { races: 24, wins: 17, perfectShifts: 61, bestEt: 13.482, earned: 112000 },
     daily: { lastClaim: null, streak: 0, challengeDone: null },
   };
+  if (q.get('state') === 'veteran') {
+    rich.met = CAREER.map(r => r.id);
+    rich.seen = ['info:cup'];
+    rich.barn = { carId: 'oboro', price: 5200, seed: 24 };
+    rich.barnAt = 24;
+  } else rich.stats.races = 5;
   for (let i = 0; i < 3; i++) rich.challenges = [...rich.challenges, makeChallenge(rich, 20 + i)];
   return rich;
 }
@@ -47,6 +54,12 @@ const host: UiHost = {
   applyVisual: (i, v) => apply(applyVisual(profile, i, v)),
   setTune: (i, tune) => apply(setTune(profile, i, tune)),
   declineChallenge: id => { profile = declineChallenge(profile, id); },
+  joinCup: () => apply(joinCup(profile)),
+  buyBarn: () => apply(buyBarn(profile)),
+  skipBarn: () => { profile = skipBarn(profile); },
+  restoreCar: i => apply(restoreCar(profile, i)),
+  markSeen: key => { profile = markSeen(profile, key); },
+  raceSetup: () => setup,
   claimDaily: date => { const r = claimDaily(profile, date); profile = r.profile; return r; },
   updateSettings: patch => { profile = { ...profile, settings: { ...profile.settings, ...patch } }; },
   setTutorialDone: () => { profile = { ...profile, tutorialDone: true }; },
@@ -56,7 +69,7 @@ const host: UiHost = {
   startRace: s => {
     setup = s;
     paused = false;
-    sim = new RaceSim(s, profile.cars[profile.active], { seed: 7, assist: profile.settings.assist, autoStage: profile.settings.autoStage });
+    sim = new RaceSim(s, raceCar(profile, s)!, { seed: 7, assist: profile.settings.assist, autoStage: profile.settings.autoStage });
     ui.show('race');
   },
   pauseRace: p => { paused = p; },
@@ -108,10 +121,14 @@ const api = {
   sim: () => sim,
   /** stop real-time stepping so screenshots are deterministic */
   manual: (on: boolean) => { manual = on; },
+  /** one step without the bot: the player's hands are off everything */
+  step: (dt: number) => frame(dt, false),
   /** drive with the built-in bot until the predicate is true (or max seconds passed) */
-  advance(until: 'countdown' | 'launched' | 'shift' | 'gear3' | 'result', max = 60): void {
+  advance(until: 'rolling' | 'waiting' | 'countdown' | 'launched' | 'shift' | 'gear3' | 'result', max = 60): void {
     for (let t = 0; t < max && sim; t += 1 / 60) {
       const s = sim.snapshot(), c = s.cars[0];
+      if (until === 'rolling' && s.time > 0.6) break;
+      if (until === 'waiting' && s.wait![1] <= 0 && s.wait![0] > 0) break;
       if (until === 'countdown' && s.phase === 'countdown' && c.rpm > 2500) break;
       if (until === 'launched' && c.launched && s.raceTime > 0.35) break;
       if (until === 'shift' && c.launched && c.zone && c.gear >= 2 && c.rpm >= c.zone.perfectLo) break;
@@ -119,6 +136,7 @@ const api = {
       frame(1 / 60, true);
     }
   },
+  formatRace: (format: RaceFormat, weather: Weather = 'clear', mission?: MissionId, offer = 1) => host.startRace({ ...quickRaces(profile, 4, { format, weather })[offer].setup, ...(mission ? { mission } : {}) }),
   careerRace: (id: string, pinkSlip = false) => host.startRace(careerSetup(id, { pinkSlip })),
 };
 export type DevApi = typeof api;

@@ -30,8 +30,8 @@ export class StartTree {
   event(e: Extract<RaceEvent, { t: 'tree' }>) { const k = { prestage: 0, stage: 1, amber1: 2, amber2: 3, amber3: 4, green: 5, red: 6 }[e.light]; for (const s of [0, 1]) if (e.lane === 'both' || e.lane === s) { if (k >= 5) for (let i = 2; i < 5; i++) this.lv[s * 7 + i] *= 0.999; this.lv[s * 7 + k] = 1; } }
   set(lane: number, bulb: number, v: number) { this.lv[lane * 7 + bulb] = v; }
   level(lane: number, bulb: number) { return this.lv[lane * 7 + bulb]; }
-  /** ambers cool down like real filaments */
-  update(dt: number, racing: boolean) { for (let i = 0; i < 14; i++) { const k = i % 7; if (k > 1 && k < 5 && this.lv[i] < 1) this.lv[i] *= Math.exp(-dt * 12); if (racing && k < 5) this.lv[i] *= Math.exp(-dt * 6); } }
+  /** ambers cool down like real filaments; away: the lane has had its green light (with a head start the other one still waits) */
+  update(dt: number, away: readonly [boolean, boolean]) { for (let i = 0; i < 14; i++) { const k = i % 7; if (k > 1 && k < 5 && this.lv[i] < 1) this.lv[i] *= Math.exp(-dt * 12); if (away[i > 6 ? 1 : 0] && k < 5) this.lv[i] *= Math.exp(-dt * 6); } }
   reset() { this.lv.fill(0); }
   dispose() { for (const m of [this.body, this.bulbs]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } this.group.removeFromParent(); }
 }
@@ -48,8 +48,8 @@ export class Gantry {
     const g = mergeGeos(gs), m = new THREE.Mesh(g, stdMaterial({ base: new THREE.Vector3(0.34, 0.35, 0.37), rough: 0.4, metal: 0.8 }, attrDefines(g)));
     const { c, x } = canvas2d(1024, 256); this.x = x; this.tex = new THREE.CanvasTexture(c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
     // one board per side of the truss: the finish camera looks at the back
-    const face = () => new THREE.PlaneGeometry(2 * half * 0.92, half * 0.46).translate(0, H + 0.35, s + 0.08), bg = mergeGeos([face(), face().rotateY(Math.PI)]), b = new THREE.Mesh(bg, mat({ name: 'led', side: THREE.DoubleSide, u: { uT: { value: this.tex } }, vs: `${VS} varying vec2 vU; void main(){ worldVert(); vU=uv; }`, fs: `${FS} varying vec2 vU; uniform sampler2D uT; void main(){ vec2 u=vU; if(!gl_FrontFacing) u.x=1.-u.x; vec3 t=texture2D(uT,u).rgb; vec2 q=u*vec2(384.,96.); float px=fwidth(q.x); float d=length(fract(q)-.5); float led=mix(smoothstep(.5,.3,d)*1.7,1.,smoothstep(.25,.7,px)); gl_FragColor=vec4(applyFog(t*led*3.2+vec3(.004),vP),1.); }` }));
-    const lg = mergeGeos([box(0, H - 0.06, s, 2 * W, 0.05, 0.05), box(-W, H / 2, s + 0.05, 0.05, H, 0.05), box(W, H / 2, s + 0.05, 0.05, H, 0.05)]), ac = new THREE.Color(accent), l = new THREE.Mesh(lg, mat({ name: 'ledbar', u: { uE: { value: new THREE.Vector3(ac.r, ac.g, ac.b).multiplyScalar(7) } }, vs: `${VS} void main(){ worldVert(); }`, fs: `${FS} uniform vec3 uE; void main(){ gl_FragColor=vec4(applyFog(uE,vP),1.); }` }));
+    const face = () => new THREE.PlaneGeometry(2 * half * 0.92, half * 0.46).translate(0, H + 0.35, s + 0.08), bg = mergeGeos([face(), face().rotateY(Math.PI)]), b = new THREE.Mesh(bg, mat({ name: 'led', side: THREE.DoubleSide, u: { uT: { value: this.tex } }, vs: `${VS} varying vec2 vU; void main(){ worldVert(); vU=uv; }`, fs: `${FS} varying vec2 vU; uniform sampler2D uT; void main(){ vec2 u=vU; if(!gl_FrontFacing) u.x=1.-u.x; vec3 t=texture2D(uT,u).rgb; vec2 q=u*vec2(384.,96.); float px=fwidth(q.x); float d=length(fract(q)-.5); float led=mix(smoothstep(.5,.3,d)*1.7,1.,smoothstep(.25,.7,px)); gl_FragColor=vec4(applyFogLit(t*led*3.2+vec3(.004),vP),1.); }` }));
+    const lg = mergeGeos([box(0, H - 0.06, s, 2 * W, 0.05, 0.05), box(-W, H / 2, s + 0.05, 0.05, H, 0.05), box(W, H / 2, s + 0.05, 0.05, H, 0.05)]), ac = new THREE.Color(accent), l = new THREE.Mesh(lg, mat({ name: 'ledbar', u: { uE: { value: new THREE.Vector3(ac.r, ac.g, ac.b).multiplyScalar(7) } }, vs: `${VS} void main(){ worldVert(); }`, fs: `${FS} uniform vec3 uE; void main(){ gl_FragColor=vec4(applyFogLit(uE,vP),1.); }` }));
     this.meshes.push(m, b, l); for (const q of this.meshes) { q.layers.enable(L_REFLECT); q.layers.enable(L_BAKE); this.group.add(q); } this.group.position.z = z; void boards; this.draw();
   }
   time(lane: 0 | 1, et: number, kmh: number) { this.lines[lane] = [et.toFixed(3), Math.round(kmh) + ' km/h']; this.draw(); }

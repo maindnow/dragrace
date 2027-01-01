@@ -2,12 +2,14 @@
  * What keeps the career going: a new season after every final, and challenges that turn up on the map after a race.
  * Both are stored as a few numbers in the profile; rivals are rebuilt from those, always the same way.
  */
-import { CAR_IDS } from '../core/types';
-import type { CarId, CarScene, Challenge, ChallengeKind, Lang, OwnedCar, Profile, RaceSetup, Rival } from '../core/types';
-import { CAREER, DISTRICTS, generateRival, quickPurse, type CareerRace } from './career';
+import { CAR_IDS, RACE_FORMATS, TRACK_IDS } from '../core/types';
+import type { Bests, CarId, CarScene, Challenge, ChallengeKind, Lang, OwnedCar, Profile, RaceFormat, RaceSetup, Rival } from '../core/types';
+import { CAREER, districtOf, FORMAT_RULE, formatSkill, generateRival, quickPurse, rivalTarget, type CareerRace } from './career';
+import { openFormats, pickFormat, pickWeather, unlocked } from './formats';
 import { CAR_SPECS } from './cars';
-import { carPerf, makeOwnedCar, wetEt } from './tuning';
-import { canPinkSlip } from './profile';
+import { carPerf, formatEt, makeOwnedCar, wetEt } from './tuning';
+import { canPinkSlip, paidPrice } from './profile';
+import { cupStage } from './cup';
 import { clamp, hashString, makeRng } from './rng';
 
 type L = Record<Lang, string>;
@@ -28,24 +30,38 @@ const TAUNTS: L[] = [
 let cache: { key: string; races: CareerRace[] } | null = null;
 /** seconds the rivals of one city are slower (+) or quicker (-): easy and hard nights take turns before the boss */
 const SWING = [0.05, -0.1, 0.16, -0.12, 0];
+/** races of a season that leave the classic 402 m: by city, never the boss, which one and which format changes every season */
+const SPECIALS = [1, 2, 2, 2, 1];
+function seasonFormat(n: number, r: CareerRace): RaceFormat {
+  const nth = (r.index - 1 + 4 * 25 - n * 3 - r.district) % 4, others = RACE_FORMATS.filter(f => f !== 'quarter');
+  return r.boss || nth >= SPECIALS[r.district - 1] ? 'quarter' : others[(n + r.district + nth * 2) % others.length];
+}
 /** the 25 races of the season the player is in; the cast returns with cars measured against the player's best one */
 export function careerRaces(p: Profile): CareerRace[] {
   const s = p.season;
   if (s.n <= 1) return CAREER;
-  const key = `${s.n}/${s.et}/${s.wet}/${s.purse}`;
+  const key = JSON.stringify(s);
   if (cache?.key === key) return cache.races;
   const races = CAREER.map((r, i): CareerRace => {
     const id = `s${s.n}${r.id}`, rng = makeRng(hashString(id)), f = i / (CAREER.length - 1);
     // an average player wins the first races nearly always, the final about every third time
-    const skill = clamp(0.45 + 0.14 * f + Math.min(0.1, 0.015 * (s.n - 2)) + (r.boss ? 0.02 : 0), 0, 0.9);
-    const wet = !r.boss && rng() < 0.3, target = (wet ? s.wet : s.et) + 0.45 - 0.2 * f + SWING[r.index - 1] - (r.boss ? 0.03 : 0);
+    const level = clamp(0.45 + 0.14 * f + Math.min(0.1, 0.015 * (s.n - 2)), 0, 0.9);
+    // seasons begun before 1.4 know only the time over 402 m and stay classic
+    const format = s.by ? seasonFormat(s.n, r) : 'quarter', plain = format === 'quarter';
+    // 20 races without a boss, 30 % of them wet as ever: where 8 are driven differently, every other one of the rest
+    const wet = !r.boss && plain && rng() < (s.by ? 0.5 : 0.3), line = TAUNTS[Math.floor(rng() * TAUNTS.length)];
+    const weather = wet ? 'rain' as const : s.by && !r.boss ? pickWeather(1, rng(), 0) : 'clear' as const;
+    const own = wet ? s.wet : plain || format === 'handicap' ? s.et : s.by![format]!, 
+      // a better car does not help in a handicap race, so it must never be a wall
+      skill = format === 'handicap' ? Math.min(0.2, formatSkill(level, format)) : formatSkill(level, format);
+    const target = rivalTarget(own, 0.45 - 0.2 * f + SWING[r.index - 1] + (r.boss ? 0.02 : 0), format, rng());
     let car: OwnedCar | null = null;
     const rival: Rival = {
-      ...r.rival, id: `rival-${id}`, skill, taunt: TAUNTS[Math.floor(rng() * TAUNTS.length)],
+      ...r.rival, id: `rival-${id}`, skill, taunt: line,
       // finding a fitting car takes a few simulated runs, so it waits until someone looks at this race
-      get car() { return (car ??= generateRival(makeRng(hashString(id + 'car')), target, skill, r.rival.car.carId, r.district, { wet, builds: !r.boss }).car); },
+      get car() { return (car ??= generateRival(makeRng(hashString(id + 'car')), target, skill, r.rival.car.carId, r.district, { wet, builds: !r.boss, format }).car); },
     };
-    return { ...r, id, wet, purse: round(s.purse * (1 + 1.2 * f) * (r.boss ? 2 : 1), 100), rival };
+    return { ...r, id, wet, weather, format, purse: round(s.purse * (1 + 1.2 * f) * (r.boss ? 2 : 1), 100), rival };
   });
   cache = { key, races };
   return races;
@@ -54,8 +70,9 @@ export function careerRaces(p: Profile): CareerRace[] {
 /** opens the next season once every race of the current one is won */
 export function advanceSeason(p: Profile): Profile {
   if (!careerRaces(p).every(r => p.careerDone.includes(r.id))) return p;
-  const car = fastest(p), perf = carPerf(car);
-  return { ...p, season: { n: p.season.n + 1, et: Math.round(perf.et * 100) / 100, wet: Math.round(wetEt(car) * 100) / 100, purse: round(quickPurse(perf.rating) * 1.3, 100) } };
+  const car = fastest(p), perf = carPerf(car), t = (f: RaceFormat) => Math.round(formatEt(car, f) * 100) / 100;
+  const by: Bests = { sprint: t('sprint'), roll: t('roll'), kilometre: t('kilometre') };
+  return { ...p, season: { n: p.season.n + 1, et: Math.round(perf.et * 100) / 100, wet: Math.round(wetEt(car) * 100) / 100, purse: round(quickPurse(perf.rating) * 1.3, 100), by } };
 }
 
 export const careerRace = (p: Profile, id: string): CareerRace | undefined => careerRaces(p).find(r => r.id === id);
@@ -97,18 +114,24 @@ export function makeChallenge(p: Profile, seed: number): Challenge {
   let kinds = CHALLENGE_KINDS.filter(k => !open.some(c => c.kind === k) && (k !== 'pink' || canPinkSlip(p)) && (k !== 'revenge' || beaten.length > 0));
   if (!kinds.length) kinds = ['duel'];
   const kind = kinds[Math.floor(rng() * kinds.length)];
-  const free = DISTRICTS.filter(d => !open.some(c => c.track === d.track));
-  const track = free[Math.floor(rng() * free.length)].track;
+  const free = TRACK_IDS.filter(t => !open.some(c => c.track === t));
+  const track = free[Math.floor(rng() * free.length)];
   const other: CarScene = CAR_SPECS[car.carId].scene === 'asia' ? 'muscle' : 'asia';
   // for the other scene the rival is measured against the best car the player has there
   const theirs = p.cars.filter(c => CAR_SPECS[c.carId].scene === other).map(c => carPerf(c)).sort((a, b) => a.et - b.et)[0];
+  const mine = kind === 'scene' ? p.cars.filter(c => CAR_SPECS[c.carId].scene === other).sort((a, b) => carPerf(a).et - carPerf(b).et)[0] : car;
   const ref = kind === 'scene' ? theirs ?? { ...perf, et: perf.et + 1.2 } : perf;
+  const number = Math.floor(rng() * 2 ** 31), spread = (rng() - 0.5) * 0.16, from = beaten[Math.floor(rng() * beaten.length)];
+  // cars change hands over the classic distance only, and nobody is asked to buy a car for a format they do not know
+  const plain = kind === 'rain' || kind === 'pink' || !mine;
+  const format = pickFormat(rng(), rng(), openFormats(p), plain ? 0 : 0.4), dull = pickWeather(1, rng(), 0);
+  const own = kind === 'rain' ? wetEt(car) : format === 'quarter' ? ref.et : formatEt(mine, format);
   return {
-    id: `c${seed}`, kind, track, seed: Math.floor(rng() * 2 ** 31), round: 1,
-    et: Math.round(((kind === 'rain' ? wetEt(car) : ref.et) + (rng() - 0.5) * 0.16) * 100) / 100, purse: quickPurse(ref.rating),
+    id: `c${seed}`, kind, track, seed: number, round: 1, format, weather: kind === 'rain' ? 'rain' : unlocked(p, 'setup') ? dull : 'clear',
+    et: Math.round((own + spread) * 100) / 100, purse: quickPurse(ref.rating),
     ...(kind === 'scene' ? { scene: other } : {}),
-    ...(kind === 'pink' ? { limit: Math.round(CAR_SPECS[car.carId].price * 1.5), owned: p.cars.map(x => x.carId) } : {}),
-    ...(kind === 'revenge' ? { from: beaten[Math.floor(rng() * beaten.length)] } : {}),
+    ...(kind === 'pink' ? { limit: Math.round(paidPrice(car) * 1.5), owned: p.cars.map(x => x.carId) } : {}),
+    ...(kind === 'revenge' ? { from } : {}),
   };
 }
 
@@ -117,6 +140,7 @@ const stage = (c: Challenge): string => `${c.id}:${c.round}`;
 /** true if this race can still be won for money: challenges and the daily race pay once */
 export function stillOpen(p: Profile, setup: RaceSetup): boolean {
   if (setup.mode === 'challenge') return p.challenges.some(c => stage(c) === setup.stageId);
+  if (setup.mode === 'cup') return p.cup?.state === 'open' && cupStage(p.cup) === setup.stageId;
   return setup.mode !== 'daily' || !p.daily.challengeDone || setup.stageId !== `daily:${p.daily.challengeDone}`;
 }
 
@@ -135,16 +159,17 @@ const setups = new Map<string, RaceSetup>();
 export function challengeSetup(c: Challenge): RaceSetup {
   const key = JSON.stringify(c), known = setups.get(key);
   if (known) return known;
-  const rule = KINDS[c.kind], district = DISTRICTS.findIndex(d => d.track === c.track) + 1;
+  const rule = KINDS[c.kind], district = districtOf(c.track, c.seed), format = c.format ?? 'quarter', weather = c.weather ?? (c.kind === 'rain' ? 'rain' : 'clear');
   const old = c.from ? CAREER.find(r => r.id === c.from)?.rival : undefined;
-  const target = c.et + rule.offset - 0.1 * (c.round - 1), skill = rule.skill + 0.03 * (c.round - 1);
+  const target = rivalTarget(c.et, rule.offset - 0.1 * (c.round - 1), format, makeRng(c.seed + c.round)());
+  const skill = formatSkill(rule.skill + 0.03 * (c.round - 1), format);
   const drawn = generateRival(makeRng(c.seed + c.round * 7919), target, skill, old?.car.carId ?? (c.seed % 2 ? 'hibana' : 'stormjaw'), district, {
-    wet: c.kind === 'rain', builds: c.kind !== 'pink',
+    wet: c.kind === 'rain', format, builds: c.kind !== 'pink',
     taken: c.kind === 'pink' ? notAtStake(c) : [],
   });
-  const rival: Rival = { ...drawn, ...(old ? { name: old.name, crew: old.crew, color: old.color, defeat: old.defeat } : {}), id: `rival-${c.id}`, taunt: LINES[c.kind] };
+  const rival: Rival = { ...drawn, ...(old ? { name: old.name, crew: old.crew, color: old.color, defeat: old.defeat, who: old.who, habit: old.habit } : {}), id: `rival-${c.id}`, taunt: LINES[c.kind] };
   const pay = rule.pay * (c.kind === 'series' ? [1, 1.5, 3][c.round - 1] : 1);
-  const setup: RaceSetup = { mode: 'challenge', track: c.track, wet: c.kind === 'rain', rival, purse: round(c.purse * pay, 50), bet: 0, pinkSlip: c.kind === 'pink', stageId: stage(c) };
+  const setup: RaceSetup = { mode: 'challenge', track: c.track, wet: weather === 'rain', weather, format, rival, purse: round(c.purse * pay * FORMAT_RULE[format].pay, 50), bet: 0, pinkSlip: c.kind === 'pink', stageId: stage(c) };
   if (setups.size > 24) setups.clear();
   setups.set(key, setup);
   return setup;

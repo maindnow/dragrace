@@ -3,9 +3,9 @@ import type { CarId, CarVisual, FineTune, GarageFocus, Profile, RaceSetup, Setti
 
 export type Screen =
   | 'title' | 'starter' | 'home' | 'dealer' | 'upgrades' | 'finetune' | 'style'
-  | 'career' | 'quick' | 'daily' | 'timetrial' | 'versus' | 'race' | 'result' | 'settings';
+  | 'career' | 'quick' | 'daily' | 'timetrial' | 'versus' | 'race' | 'result' | 'settings' | 'cup';
 
-export type ActionError = 'cash' | 'owned' | 'max' | 'lastCar' | 'invalid';
+export type ActionError = 'cash' | 'owned' | 'max' | 'lastCar' | 'invalid' | 'restore' | 'wait';
 export interface ActionResult { ok: boolean; cost?: number; error?: ActionError }
 export type Haptic = 'light' | 'medium' | 'heavy' | 'success' | 'error';
 
@@ -21,6 +21,14 @@ export interface UiHost {
   applyVisual(index: number, visual: CarVisual): ActionResult;
   setTune(index: number, tune: FineTune): ActionResult;
   declineChallenge(id: string): void;
+  /** entry to the next tournament with the active car */
+  joinCup(): ActionResult;
+  buyBarn(): ActionResult;
+  skipBarn(): void;
+  /** pays for the next step of a restoration */
+  restoreCar(index: number): ActionResult;
+  /** an explanation was shown */
+  markSeen(key: string): void;
   claimDaily(date: string): { claimed: boolean; reward: number; streak: number };
   updateSettings(patch: Partial<Settings>): void;
   setTutorialDone(): void;
@@ -36,6 +44,8 @@ export interface UiHost {
   /* ── race ── */
   /** host builds the sim + view, calls ui.show('race') and then ui.hud()/ui.raceEvent()/ui.result() */
   startRace(setup: RaceSetup): void;
+  /** the race that is running; the shell may start one without the UI */
+  raceSetup(): RaceSetup | null;
   pauseRace(paused: boolean): void;
   /** both cars are through: the result stands, so there is nothing to restart */
   raceDecided?(): boolean;

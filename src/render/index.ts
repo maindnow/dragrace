@@ -1,6 +1,7 @@
 /** NEON 402 renderer. `View` implements the shared contract in core/types.ts. */
 import * as THREE from 'three';
-import { QUARTER_MILE, type CarState, type CarVisual, type GarageFocus, type Quality, type RaceCam, type RaceEvent, type RacePhase, type RaceSnapshot, type TrackId, type ViewApi, type ViewStats } from '../core/types';
+import type { SceneId } from './drafts';
+import { QUARTER_MILE, type CarState, type CarVisual, type GarageFocus, type Quality, type RaceCam, type RaceEvent, type RacePhase, type RaceSnapshot, type ViewApi, type ViewStats, type Weather } from '../core/types';
 import { Assets } from './assets';
 import { KeyShadow, PlanarReflection } from './bakes';
 import { GarageCam, RaceCams } from './cameras';
@@ -27,7 +28,7 @@ export class View implements ViewApi {
   private cars: [CarRig | null, CarRig | null] = [null, null]; private fx: [CarFx | null, CarFx | null] = [null, null];
   private gcam = new GarageCam(); private rcam = new RaceCams(); private smoke!: Smoke; private sparks!: Sparks; private rain: Rain | null = null; private glares!: Glares; private extras!: Extras;
   private pmrem!: THREE.PMREMGenerator; private envRT: THREE.WebGLRenderTarget | null = null; private baseRT: THREE.WebGLRenderTarget | null = null;
-  private mb = true; private busy = 0; private lost = false; private seq = 0; private last: { g?: [CarVisual, GarageFocus]; r?: [TrackId, boolean, CarVisual, CarVisual | null] } = {};
+  private mb = true; private busy = 0; private lost = false; private seq = 0; private last: { g?: [CarVisual, GarageFocus]; r?: [SceneId, Weather, CarVisual, CarVisual | null, number] } = {};
   private phase: RacePhase = 'stage'; private prevVP = new THREE.Matrix4(); private vp = new THREE.Matrix4(); private prevCar = [new THREE.Vector3(), new THREE.Vector3()]; private hasPrev = false; private flash = 0; private fade = 1;
   private smokeAcc = [0, 0]; private tmp = new THREE.Vector3(); private center = new THREE.Vector3(); private camVel = new THREE.Vector3(); private camPrev = new THREE.Vector3(); private info = { calls: 0, tris: 0 }; private cssW = 0; private cssH = 0; private dt = 1 / 60; private garageKey = '';
 
@@ -94,7 +95,7 @@ export class View implements ViewApi {
     try {
       if (this.ad.commit()) this.stale = true; await this.clearStage((p) => /garage_floor|concrete_wall|brick|shutter|fx\/|neon402/.test(p));
       const g = new Garage(this.assets, this.renderer, this.preset, this.tex.noise); this.garage = g; this.scene.add(g.group); this.camera.far = 60; await Promise.all([g.build(), this.car(1, null), this.car(0, car)]);
-      this.assets.releaseCars([car.carId]); g.bake(); this.poseGarage(); await this.rebuildEnv('garage', new THREE.Vector3(0, 1.1, -0.6), 40); this.post.applyLook(this.look(g.look)); this.gcam.jump(); this.mode = 'garage'; await this.warm();
+      this.assets.releaseCars([car.carId]); g.bake(); this.poseGarage(); if (g.studio) g.studio.visible = false; await this.rebuildEnv('garage', new THREE.Vector3(0, 1.1, -0.6), 40); if (g.studio) g.studio.visible = true; G.uEnvP.value.z = 1.5; this.post.applyLook(this.look(g.look)); this.gcam.jump(); this.mode = 'garage'; await this.warm();
     } finally { this.busy--; }
   }
   private look(l: Garage['look']) { return on('grade') ? l : { ...l, contrast: 1, saturation: 1, lift: new THREE.Vector3(), gain: new THREE.Vector3(1, 1, 1), shadowTint: new THREE.Vector3(), highTint: new THREE.Vector3(1, 1, 1), vignette: 0, grain: 0 }; }
@@ -103,21 +104,21 @@ export class View implements ViewApi {
   setInsets(left: number, bottom: number): void { const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1; this.gcam.insets(Math.min(0.6, left / w), Math.min(0.5, bottom / h)); this.rcam.insets(Math.min(0.6, left / w)); }
   orbit(dx: number, dy: number, zoom: number): void { this.gcam.orbit(dx, dy, zoom); }
 
-  setupRace(track: TrackId, wet: boolean, player: CarVisual, rival: CarVisual | null): Promise<void> { this.last = { r: [track, wet, player, rival] }; return this.turn(() => this.buildRace(track, wet, player, rival)); }
-  private async buildRace(track: TrackId, wet: boolean, player: CarVisual, rival: CarVisual | null): Promise<void> {
+  setupRace(track: SceneId, weather: Weather, player: CarVisual, rival: CarVisual | null, distance: number): Promise<void> { this.last = { r: [track, weather, player, rival, distance] }; return this.turn(() => this.buildRace(track, weather, player, rival, distance)); }
+  private async buildRace(track: SceneId, weather: Weather, player: CarVisual, rival: CarVisual | null, distance: number): Promise<void> {
     this.busy++;
     try {
-      if (this.ad.commit()) this.stale = true; const same = !this.stale && this.mode === 'race' && this.track?.id === track && this.track.wet === wet;
+      if (this.ad.commit()) this.stale = true; const same = !this.stale && this.mode === 'race' && this.track?.id === track && this.track.weather === weather && this.track.distance === distance;
       if (!same) {
-        await this.clearStage((p) => /fx\/|textures\/road|signs\//.test(p)); const t = new Track(this.assets, this.renderer, track, wet, this.preset, this.tex.noise); this.track = t; this.scene.add(t.group);
-        await Promise.all([t.build(() => undefined), this.car(0, player), this.car(1, rival)]); this.camera.far = t.far; this.scene.updateMatrixWorld(true); t.bake(this.scene); await this.rebuildEnv(track, new THREE.Vector3(0, 1.4, -14), t.far);
-        if (wet && on('particles')) { this.rain = new Rain(this.preset.rain); this.scene.add(this.rain.mesh); } await this.extras.enter(this.scene, t, this.preset, this.camera);
+        await this.clearStage((p) => /fx\/|textures\/road|signs\//.test(p)); const t = new Track(this.assets, this.renderer, track, weather, this.preset, this.tex.noise, distance); this.track = t; this.scene.add(t.group);
+        await Promise.all([t.build(() => undefined), this.car(0, player), this.car(1, rival)]); this.camera.far = t.far; this.scene.updateMatrixWorld(true); t.bake(this.scene); await this.rebuildEnv(track, new THREE.Vector3(0, 1.4, t.probeZ), t.far); G.uEnvP.value.y = t.mood.spec ?? 1; G.uEnvP.value.z = t.mood.fill ?? 1; t.reveal();
+        if (t.wet && on('particles')) { this.rain = new Rain(this.preset.rain); this.scene.add(this.rain.mesh); } await this.extras.enter(this.scene, t, this.preset, this.camera);
       } else { await Promise.all([this.car(0, player), this.car(1, rival)]); this.track!.gantry.reset(); this.track!.tree.reset(); }
-      this.assets.releaseCars([player.carId, ...(rival ? [rival.carId] : [])]); this.post.applyLook(this.look(this.track!.look)); this.rcam.reset(); G.uFill.value = 1; this.extras.reset(); this.smoke.clear(); this.sparks.clear(); this.phase = 'stage'; this.hasPrev = false; this.track!.cheer = 0.45;
+      this.assets.releaseCars([player.carId, ...(rival ? [rival.carId] : [])]); this.post.applyLook(this.look(this.track!.look)); this.rcam.finish = distance; this.rcam.reset(); G.uFill.value = 1; this.extras.reset(); this.smoke.clear(); this.sparks.clear(); this.phase = 'stage'; this.hasPrev = false; this.track!.cheer = 0.45;
       for (const c of this.cars) if (c) { c.headOn = 1; c.setDriver(true); } this.mode = 'race'; if (!same) await this.warm();
     } finally { this.busy--; }
   }
-  async showTitle(player: CarVisual, rival: CarVisual): Promise<void> { this.rcam.set('title'); await this.setupRace('zurich', true, player, rival); }
+  async showTitle(player: CarVisual, rival: CarVisual): Promise<void> { this.rcam.set('title'); await this.setupRace('zurich', 'rain', player, rival, QUARTER_MILE); }
   private leave() { this.extras?.leave(); this.garage?.dispose(); this.garage = null; this.track?.dispose(); this.track = null; this.rain?.dispose(); this.rain = null; this.mode = 'none'; this.smoke?.clear(); this.sparks?.clear(); this.garageKey = ''; }
   /** compile every program and draw once behind the loading screen, so the first real frame does not hitch */
   private async warm() {
@@ -163,16 +164,16 @@ export class View implements ViewApi {
       const c = this.cars[0]; if (c) { c.update(dt, null, 0); c.lights(0, false, 0); c.publish(); this.fx[0]?.update(dt, false, G.uHead.value[0], 0); this.gcam.update(dt, cam, c.dim); }
       U.uAOI.value = 0.8; U.uMB.value = 0; U.uCA.value = 0; U.uFlash.value.set(0, 0, 0); U.uHeat.value.w = 0;
     } else if (this.mode === 'race' && snap && this.track) {
-      const T = this.track, S = snap.cars; this.phase = snap.phase; const me = S[0];
+      const T = this.track, S = snap.cars; this.phase = snap.phase; const me = S[0], w = snap.wait, race = snap.phase === 'race'; const green = this.green; green[0] = race && !(w && w[0] > 0); green[1] = race && !(w && w[1] > 0);
       for (const i of [0, 1] as const) {
         const c = this.cars[i], s = S[i]; if (!c) continue; c.group.visible = !!s; if (!s) { c.publish(); continue; }
         c.group.position.set(i ? LANE_X : -LANE_X, 0, -s.distance - 0.55 - c.wheels[0].pos.z - c.wheels[0].r * 0.2);
-        const braking = s.finished || (s.throttle < 0.02 && s.speed > 1) || (snap.phase !== 'race' && !s.launched); c.update(dt, s, braking ? 1 : 0); const f = this.fx[i]!.update(dt, s.nitroActive, G.uHead.value[i], on('volumetric') ? (T.wet ? 1.25 : 0.8) : 0, s.nitroLeft); c.lights(braking ? 1 : 0, s.nitroActive, f); c.publish();
+        const braking = s.finished || (s.launched ? s.throttle < 0.02 && s.speed > 1 : s.speed < 1 && !green[i]); c.update(dt, s, braking ? 1 : 0); const f = this.fx[i]!.update(dt, s.nitroActive, G.uHead.value[i], on('volumetric') ? (T.wet ? 1.25 : 0.8 * (T.mood.beam ?? 1)) : 0, s.nitroLeft); c.lights(braking ? 1 : 0, s.nitroActive, f); c.publish();
         if (i) c.setLod(!this.rcam.finishCam && Math.abs(c.group.position.z - cam.position.z) > this.preset.lodDist);   // distance only: start, chase and finish show the full model
         c.setWheelLod(Math.abs(c.group.position.z - cam.position.z) > 13);
         this.emit(c, s, i, snap.phase, dt); this.glare(c, braking);
       }
-      this.rcam.update(dt, cam, this.shift(me), S[1] && this.cars[1] ? this.shift2(S[1]) : null, snap.phase, this.cars[0]!.dim); const z = this.cars[0]!.group.position.z; T.updateKey(-LANE_X, z); T.updateLamps(cam.position.z); T.cullReflection(cam.position.z); T.update(dt, snap.phase === 'race'); this.extras.update(dt, this.cars, S, snap.phase, cam.position.z);
+      this.rcam.update(dt, cam, this.shift(me), S[1] && this.cars[1] ? this.shift2(S[1]) : null, snap.phase, this.cars[0]!.dim); const z = this.cars[0]!.group.position.z; T.updateKey(-LANE_X, z); T.updateLamps(cam.position.z); T.cullReflection(cam.position.z); T.update(dt, green); this.extras.update(dt, this.cars, S, snap.phase, cam.position.z);
       const hero = this.rcam.heroCam; G.uFill.value += ((hero ? 4.5 : 1) - G.uFill.value) * Math.min(1, dt * 6); for (const c of this.cars) if (c) c.headOn += ((hero ? 0.3 : 1) - c.headOn) * Math.min(1, dt * 6);
       const nit = this.rcam.nitroPush; this.flash *= Math.exp(-dt * 6); U.uCA.value = nit * 0.016 + Math.min(1, me.speed / 90) * 0.004; U.uFlash.value.set(0.03, 0.07, 0.20).multiplyScalar(nit * 0.12 + this.flash * 0.3); U.uHeat.value.w = 0;
       const c0 = this.cars[0]!; if (me.throttle > 0.3 || me.nitroActive) { const n = c0.nodes.exhaust_R; this.tmp.set(c0.group.position.x + (n.x + c0.nodes.exhaust_L.x) / 2, 0.55, c0.group.position.z + n.z + 0.4).project(cam); if (this.tmp.z < 1) U.uHeat.value.set(this.tmp.x * 0.5 + 0.5, this.tmp.y * 0.5 + 0.5, 0.16, 0.7 + nit); }
@@ -181,6 +182,7 @@ export class View implements ViewApi {
     this.glares.end(); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); this.camVel.copy(cam.position).sub(this.camPrev).divideScalar(this.dt); this.camPrev.copy(cam.position); if (this.rain && this.hasPrev && this.camVel.lengthSq() < 2e4) this.rain.vel.lerp(this.camVel, 0.3);
     this.matrices();
   }
+  /** lanes that have had their green light */ private green: [boolean, boolean] = [false, false];
   private meCam: CarState = { ...IDLE_CAR }; private riCam: CarState = { ...IDLE_CAR };
   /** cameras follow the drawn car, not the front bumper on the line */
   private shift(s: CarState): CarState { const m = Object.assign(this.meCam, s); m.distance = -this.cars[0]!.group.position.z; return m; }
@@ -236,4 +238,3 @@ function U0(p: Post, f: number) { p.u.uFade.value = f; }
 const IDLE_CAR: CarState = { distance: 0, speed: 0, accel: 0, rpm: 1000, gear: 1, throttle: 0, slip: 0, nitroLeft: 1, nitroActive: false, boost: 0, tireTemp: 0.5, pitch: 0, engineHealth: 1, shifting: false, launched: false, finished: false, zone: null };
 const IDLE: RaceSnapshot = { phase: 'stage', time: 0, raceTime: 0, cars: [{ ...IDLE_CAR }, { ...IDLE_CAR }] };
 const IDLE_SOLO: RaceSnapshot = { ...IDLE, cars: [IDLE.cars[0], null] };
-void QUARTER_MILE;

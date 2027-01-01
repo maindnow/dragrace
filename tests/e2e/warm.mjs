@@ -20,7 +20,7 @@ for (const track of cities) {
     const car = id => ({ carId: id, visual: { ...visual, carId: id }, upgrades: { ...window.upgrades }, tune: window.tune, bestEt: null, paid: 0 });
     if (!window.upgrades) { const own = g.profile.cars[0] ?? (g.profile = { ...g.profile, cash: 90000, tutorialDone: true }, g.ui.host.buyCar('hibana'), g.profile.cars[0]); window.upgrades = { ...own.upgrades, nitro: 2, turbo: 1 }; window.tune = own.tune; }
     g.profile = { ...g.profile, cars: [car('kumotori')], active: 0 }; g.autopilot = 0.95; g.hidden = false;
-    g.ui.host.startRace({ mode: 'quick', track, wet: true, purse: 0, bet: 0, pinkSlip: false, rival: { id: 'x', name: 'Test', crew: '', boss: false, car: car('vexhammer'), skill: 0.8, taunt: { de: '', en: '' }, defeat: { de: '', en: '' }, color: '#fff' } });
+    g.ui.host.startRace({ mode: 'quick', track, wet: true, weather: 'rain', format: 'quarter', purse: 0, bet: 0, pinkSlip: false, rival: { id: 'x', name: 'Test', crew: '', boss: false, car: car('vexhammer'), skill: 0.8, taunt: { de: '', en: '' }, defeat: { de: '', en: '' }, color: '#fff' } });
     await wait(() => g.sim && !g.loadingRace && g.ui.current === 'race'); g.hidden = true;
     const names = () => g.view.renderer.info.programs.map(p => p.cacheKey), before = new Set(names()), late = new Set();
     let calls = 0, tris = 0, n = 0, drawn = 0; const step = g.view.frame;
