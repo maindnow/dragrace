@@ -13,6 +13,8 @@ import { UI, type ActionResult, type Screen, type UiHost } from './ui';
 
 const MAX_DT = 0.05;
 const SLOWMO = 0.35;
+/** seconds from the finish line to the result */
+const OUTRO = 3;
 /** false start: seconds until the picture is dark and the cars stand on the line again */
 const FOUL_CUT = 1.7, FOUL_FADE = 0.3, FOUL_GAS = 0.75, FOUL_SLOWMO = 0.7;
 /** rolling start: the picture stands still while the announcement is read */
@@ -124,7 +126,11 @@ export class Game {
       if (this.foulFor < FOUL_CUT - FOUL_FADE && this.foulFor + real >= FOUL_CUT - FOUL_FADE) this.ui.blackout(FOUL_FADE);
       this.foulFor += real;
       if (this.foulFor >= FOUL_CUT) this.restartRace();
-    } else if (sim.done) this.finishRace(sim, setup);
+    } else {
+      // the scene after the finish always lasts as long, however far back the opponent is
+      if (this.finishAt >= 0 && snap.time - this.finishAt >= OUTRO) for (const e of sim.settle()) if (e.t === 'finish' || e.t === 'phase') this.onRaceEvent(e, snap);
+      if (sim.done) this.finishRace(sim, setup);
+    }
   }
 
   private onRaceEvent(e: RaceEvent, snap: RaceSnapshot): void {
@@ -291,7 +297,8 @@ export class Game {
 
   /** leaving after the start tree counts as a defeat, otherwise bets and pink slips would be free */
   private forfeit(sim: RaceSim, setup: RaceSetup): void {
-    // both cars are through: leaving during the coast-down keeps the real result
+    // the player is through: leaving during the coast-down keeps the real result
+    sim.settle();
     if (sim.decided) { this.commit(applyResult(this.profile, setup, sim.result(this.profile))); return; }
     const phase = sim.phase, started = this.fouls > 0 || phase === 'countdown' || phase === 'race';
     if (!started || !this.atStake(setup)) return;
@@ -348,6 +355,8 @@ export class Game {
   /** once both cars are through, every save holds the result, also the one Android asks for when the app goes to the background */
   private save(): void {
     const { sim, setup } = this;
+    // closing the app right behind the line must not cost the win: the result is worked out now and the stake is settled with it
+    if (sim?.home && !sim.decided) { sim.settle(); this.stake = 0; this.slip = ''; }
     const profile = sim?.decided && setup ? applyResult(this.profile, setup, sim.result(this.profile)) : this.profile;
     const data = packSave({ profile, rev: ++this.rev, stake: this.stake, slip: this.slip });
     saveProfile(data);
@@ -397,7 +406,7 @@ export class Game {
       viewInsets: (left, bottom) => (this.view as ViewWithInsets).setInsets?.(left, bottom),
       orbit: (dx, dy, zoom) => this.view.orbit(dx, dy, zoom),
       startRace: setup => { void this.startRace(setup); },
-      raceDecided: () => !!this.sim?.decided,
+      raceDecided: () => !!this.sim?.home,
       pauseRace: p => {
         this.paused = p;
         if (p) { this.audio.suspend(); native.stopVibration(); } else { this.audio.resume(); this.last = performance.now(); }

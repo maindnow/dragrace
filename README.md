@@ -2,7 +2,7 @@
 
 Rennspiel für Android: 402 Meter Beschleunigung, nachts, in Zürich, Basel, Bern, Genf und Lausanne. Du startest, schaltest im richtigen Moment und kaufst mit dem Preisgeld bessere Teile und Autos.
 
-[![App herunterladen, Version 1.5.0, 76 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.5.0.apk)
+[![App herunterladen, Version 1.5.1, 76 MB](docs/img/download.svg)](https://github.com/maindnow/dragrace/raw/claude/neon402-v1/release/neon402-1.5.1.apk)
 
 ![Zwei Autos an der Startlinie in Genf, dahinter beleuchtete Berge](docs/img/start.jpg)
 
@@ -94,4 +94,4 @@ tools/android/build.sh
 
 Dafür braucht es das Android SDK und einen eigenen Signaturschlüssel (`tools/android/keystore.sh`). Schlüssel und Passwörter gehören nicht ins Repo.
 
-Prüfsumme der App-Datei 1.5.0 (SHA-256): `7e1eae017a8304614acb7e4b4753c90d4b57055863639f3bd38b6974a47e51c7`
+Prüfsumme der App-Datei 1.5.1 (SHA-256): `ff36fc58eeffa001f83f4bede46154fb642f6f36a5878c7a736a5f0363cb5b8b`

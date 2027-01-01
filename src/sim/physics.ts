@@ -110,8 +110,18 @@ export class RaceSim {
   /** both cars are over the line, the result stands */
   get decided(): boolean { return this.phase === 'finish'; }
 
+  /** the player is over the line: nothing can change the result any more, even if the opponent still drives (see settle) */
+  get home(): boolean { return this.lanes[0].car.finished; }
+
   /** true once both cars have finished and coasted out */
   get done(): boolean { return this.phase === 'finish' && this.coast >= COAST; }
+
+  /** drives the other car home without showing it: the player is through long ago, nobody waits for a slow opponent */
+  settle(): RaceEvent[] {
+    const idle: DriverInput = { throttle: 0, shiftUp: false, shiftDown: false, nitro: false, launch: false }, out: RaceEvent[] = [];
+    while (this.lanes[0].car.finished && !this.done) out.push(...this.step(0.25, idle));
+    return out;
+  }
 
   step(dt: number, input: DriverInput): RaceEvent[] {
     if (input.shiftUp) this.pendingUp = true;

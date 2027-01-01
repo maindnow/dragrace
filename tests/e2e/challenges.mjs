@@ -18,7 +18,7 @@ const start = async () => { await page.waitForTimeout(400); await page.locator('
 const run = cond => page.evaluate(cond => { const g = window.neon402, f = g.view.frame; g.hidden = true; g.view.frame = () => {}; g.autopilot = 1; const stop = new Function('g', `return ${cond}`); let n = 0; while (g.sim && !stop(g) && n++ < 9000) g.tick(1 / 60); g.view.frame = f; g.autopilot = null; g.hidden = false; return g.sim?.snapshot().phase; }, cond);
 
 await prepare([{ id: 'x', kind: 'duel', track: 'bern', seed: 5, round: 1, et: 13.5, purse: 2000 }]);
-await start(); await run('g.sim.decided');
+await start(); await run('g.sim.home');   // the opponent is still on his way
 const menu = await page.evaluate(() => { const g = window.neon402; g.ui.back(); return [...document.querySelectorAll('.pausebox .btn')].map(b => b.textContent); });
 check(menu.length === 3 && !menu.some(m => /Neu starten/.test(m)), `no restart once the race is decided: ${menu.join(', ')}`);
 await page.locator('.pausebox .danger').click();
@@ -42,12 +42,12 @@ const own = await state();
 await prepare(pink); await start();
 const theirs = await page.evaluate(() => window.neon402.setup.rival.car.carId);
 check(!own.cars.includes(theirs), `the rival stakes a model the player does not have: ${theirs}`);
-check((await run('g.sim.decided')) === 'finish', 'the race for the cars is won');
+check((await run('g.sim.home')) === 'race', 'the player is through, the opponent still drives');
 // Android asks for a save when the app goes to the background; it must hold the result too
 await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
 await page.reload(); await ready();
 const kept = await state();
-check(kept.cars.join() === [...own.cars, theirs].join() && !kept.open.includes('x'), `closing the app right after the finish keeps the won car: ${own.cars} → ${kept.cars}`);
+check(kept.cars.join() === [...own.cars, theirs].join() && !kept.open.includes('x') && kept.cash >= own.cash, `closing the app right after the finish keeps the won car: ${own.cars} → ${kept.cars}`);
 
 // the same model again: sold, and the screen says so
 await page.evaluate(id => window.neon402.commit({ ...window.neon402.profile, active: window.neon402.profile.cars.findIndex(c => c.carId === id) }), 'amagumo');

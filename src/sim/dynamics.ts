@@ -332,7 +332,7 @@ export class CarSim {
     const mEff = s.massKg * 1.03 + s.inertia * g * g;
     const drag = 0.5 * 1.2 * s.cdA * this.v * this.v;
     const roll = this.v > 0.05 ? s.massKg * G * 0.012 * (0.4 + 1.1 / s.tirePressure) : 0;
-    const brake = this.finished && this.v > 15 ? s.massKg * 1.5 : 0;
+    const brake = this.finished && this.v > 15 ? s.massKg * 9 : 0;   // hard on the brakes: the street ends about 350 m behind the finish
     const v0 = this.v;
     this.v = Math.max(0, v0 + ((force - drag - roll - brake) / mEff) * dt);
     this.a = (this.v - v0) / dt;
