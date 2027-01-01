@@ -33,4 +33,4 @@ def tuning(c, nose, rear):
     ducktail(c, "part_spoiler_1", 1.78, lambda x: 2.035 - .180 * (x / .58) ** 2.2, .600, .060)
     wing(c, "part_spoiler_2", 1.720, 1.045, .700, .215, .44, attack=9, plate=(.035, .035), mat="Paint", stand="Gloss", plate_mat="Paint", droop=.020, sweep=-.05, th=.12, foot_z=1.80)
     wing(c, "part_spoiler_3", 1.700, 1.225, .800, .270, .36, flap=.38, attack=8, plate=(.140, .120), post="swan", foot_z=1.76)
-    flares(c, front=.046, rear=.052, offset=(.026, .031))
+    flares(c, front=.046, rear=.052, offset=(.026, .029), dr=-.001)
